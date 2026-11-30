@@ -301,9 +301,16 @@ export const realApi = {
     await request<null>('DELETE', `/notes/${encodeURIComponent(noteId)}/versions/${ts}`);
   },
 
-  async getTrash(): Promise<TrashPage> {
-    const res = await request<TrashPage>('GET', '/trash', { query: { depth: 8 } });
-    return res.data;
+  /**
+   * 回收站列表。`depth` 上限 3（后端功能设计 06 §7 为避免一次拉全树）；
+   * `depth=0` 只回 total，供左树计数。原先传 8 会被后端 400 `TRASH_PARAM_INVALID`，
+   * 回收站因此一条都不显示。
+   */
+  async getTrash(params: { path?: string; depth?: number } = {}): Promise<TrashPage> {
+    const res = await request<Partial<TrashPage>>('GET', '/trash', {
+      query: { path: params.path, depth: params.depth ?? 3 },
+    });
+    return { items: res.data.items ?? [], total: res.data.total ?? 0 };
   },
 
   async restoreTrash(input: { note_id?: string; path?: string }): Promise<{ job_id: string }> {
