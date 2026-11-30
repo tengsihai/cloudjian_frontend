@@ -20,7 +20,11 @@ export function TrashPage() {
   const { toast } = useToast();
   const { track } = useTaskCenter();
   const queryClient = useQueryClient();
-  const trash = useQuery({ queryKey: ['trash'], queryFn: () => api.getTrash() });
+  // depth 上限 3：超过 3 层的回收站内容按当前 path 逐级取，与后端功能设计 06 一致
+  const trash = useQuery({
+    queryKey: ['trash', 'list', currentPath],
+    queryFn: () => api.getTrash({ path: currentPath, depth: 3 }),
+  });
   const [selected, setSelected] = useState<string | null>(null);
   const [batch, setBatch] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);

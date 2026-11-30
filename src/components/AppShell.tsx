@@ -43,7 +43,7 @@ export function AppShell() {
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const trash = useQuery({ queryKey: ['trash', 'count'], queryFn: () => api.getTrash() });
+  const trash = useQuery({ queryKey: ['trash', 'count'], queryFn: () => api.getTrash({ depth: 0 }) });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

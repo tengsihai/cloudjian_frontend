@@ -1346,7 +1346,7 @@ export const mockApi = {
     saveDb(db);
   },
 
-  async getTrash(): Promise<TrashPage> {
+  async getTrash(params: { path?: string; depth?: number } = {}): Promise<TrashPage> {
     await delay(150);
     const db = loadDb();
     const noteItems: TrashItem[] = db.trashedNotes.map((item) => ({
@@ -1367,8 +1367,18 @@ export const mockApi = {
       days_left: 30,
       has_children: true,
     }));
-    const items = [...noteItems, ...dirItems].sort((a, b) => b.deleted_at - a.deleted_at);
-    return { items, total: items.length };
+    const total = noteItems.length;
+    const depth = params.depth ?? 3;
+    if (depth === 0) return { items: [], total };
+    const path = (params.path ?? '').trim();
+    const items = [...noteItems, ...dirItems]
+      .filter((item) => {
+        if (!path) return item.path.split('/').filter(Boolean).length <= depth;
+        if (!item.path.startsWith(`${path}/`)) return false;
+        return item.path.slice(path.length + 1).split('/').filter(Boolean).length <= depth;
+      })
+      .sort((a, b) => b.deleted_at - a.deleted_at);
+    return { items, total };
   },
 
   async restoreTrash(input: { note_id?: string; path?: string }): Promise<{ job_id: string }> {
