@@ -177,9 +177,9 @@ export function SettingsPage() {
                     value={draft.editor_mode}
                     onChange={(event) => setDraft({ ...draft, editor_mode: event.target.value as EditorMode })}
                   >
-                    <option value="ir">所见即所得</option>
+                    <option value="ir">编辑（源码）</option>
                     <option value="split">分屏</option>
-                    <option value="sv">纯文本</option>
+                    <option value="sv">纯文本（源码）</option>
                   </select>
                 </div>
                 <div>
