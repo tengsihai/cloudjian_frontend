@@ -903,6 +903,69 @@ export const mockApi = {
     return { path: full };
   },
 
+  async moveDir(input: {
+    source_path: string;
+    target_path: string;
+    mode: 'move' | 'rename';
+  }): Promise<{ job_id: string }> {
+    await delay(120);
+    const db = loadDb();
+    const source = input.source_path.trim().replace(/^\/+|\/+$/g, '');
+    const rawTarget = input.target_path.trim().replace(/^\/+|\/+$/g, '');
+    if (!source || !rawTarget) throw new ApiError(400, '目录路径不合法', 'DIR_PATH_INVALID');
+    const own = ownDirPaths(db);
+    if (!own.has(source)) throw new ApiError(404, '目录不存在', 'DIR_NOT_FOUND');
+
+    // rename 的 target 是完整新路径，move 的 target 是目标父目录
+    const target = input.mode === 'rename' ? rawTarget : `${rawTarget ? `${rawTarget}/` : ''}${basename(source)}`;
+    if (under(target, source)) throw new ApiError(400, '不能移动到自身子目录', 'DIR_MOVE_INTO_SELF');
+    const parent = dirname(target);
+    if (parent && !own.has(parent)) throw new ApiError(404, '目录不存在', 'DIR_NOT_FOUND');
+    const duplicated =
+      [...own].some((dir) => dir !== source && dirname(dir) === parent && basename(dir) === basename(target)) ||
+      db.notes.some(
+        (item) =>
+          item.owner_uuid === db.me.user_uuid && item.category_path === parent && item.slug === basename(target),
+      );
+    if (duplicated) throw new ApiError(409, '目录已存在', 'DIR_EXISTS');
+
+    db.dirs = (db.dirs ?? []).map((dir) => (under(dir, source) ? `${target}${dir.slice(source.length)}` : dir));
+    db.notes = db.notes.map((item) =>
+      item.owner_uuid === db.me.user_uuid && under(item.category_path, source)
+        ? { ...item, category_path: `${target}${item.category_path.slice(source.length)}`, updated_at: Date.now() }
+        : item,
+    );
+    db.shares = db.shares.map((share) =>
+      share.target_type === 'dir' && share.target_dir && under(share.target_dir, source)
+        ? { ...share, target_dir: `${target}${share.target_dir.slice(source.length)}` }
+        : share,
+    );
+
+    const jobId = uid('job');
+    db.jobs.push({ job_id: jobId, type: 'move_dir', status: 'done', progress: 1, total: 1 });
+    saveDb(db);
+    return { job_id: jobId };
+  },
+
+  async deleteDir(input: { path: string }): Promise<{ job_id: string }> {
+    await delay(120);
+    const db = loadDb();
+    const path = input.path.trim().replace(/^\/+|\/+$/g, '');
+    if (!path) throw new ApiError(400, '目录路径不合法', 'DIR_PATH_INVALID');
+    if (!ownDirPaths(db).has(path)) throw new ApiError(404, '目录不存在', 'DIR_NOT_FOUND');
+
+    const trashed = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, path));
+    db.notes = db.notes.filter((item) => !(item.owner_uuid === db.me.user_uuid && under(item.category_path, path)));
+    db.trashedNotes.push(...trashed);
+    db.trashedDirs = [...(db.trashedDirs ?? []), { path, name: basename(path), deleted_at: Date.now() }];
+    db.dirs = (db.dirs ?? []).filter((dir) => !under(dir, path));
+
+    const jobId = uid('job');
+    db.jobs.push({ job_id: jobId, type: 'trash_dir', status: 'done', progress: 1, total: trashed.length });
+    saveDb(db);
+    return { job_id: jobId };
+  },
+
   async createNote(input: {
     title?: string;
     category_path: string;

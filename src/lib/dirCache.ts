@@ -31,6 +31,15 @@ export function readDirCache(userUuid: string, path: string): DirItem[] | undefi
   return Array.isArray(entry?.items) ? entry.items : undefined;
 }
 
+/** 目录被改名或删除后整份作废：旧路径的 key 不会再被读到，留着只会误导下一次渲染。 */
+export function clearDirCache(userUuid: string): void {
+  try {
+    localStorage.removeItem(key(userUuid));
+  } catch {
+    // 清缓存失败不影响主流程
+  }
+}
+
 export function writeDirCache(userUuid: string, path: string, items: DirItem[]): void {
   try {
     const store = load(userUuid);

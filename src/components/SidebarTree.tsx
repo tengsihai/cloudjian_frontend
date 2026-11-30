@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   DeleteOutlined,
+  EditOutlined,
   FileTextOutlined,
   FolderOutlined,
   InboxOutlined,
@@ -10,10 +11,13 @@ import {
 } from '@ant-design/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../app/AuthContext';
-import { readDirCache, writeDirCache } from '../lib/dirCache';
+import { useTaskCenter } from '../app/TaskCenter';
+import { errorText, useToast } from '../app/ToastContext';
+import { clearDirCache, readDirCache, writeDirCache } from '../lib/dirCache';
 import { canNavigate, requestNewNote } from '../lib/events';
 import type { DirItem, ShareItem } from '../lib/types';
-import { baseName, dirName } from '../lib/paths';
+import { baseName, dirName, joinPath } from '../lib/paths';
+import { ConfirmDialog } from './Overlays';
 
 function caret(open: boolean) {
   return open ? '▾' : '▸';
@@ -110,7 +114,14 @@ function MineDirNode({
   const go = useTreeNavigate();
   const { session } = useAuth();
   const userUuid = session?.user.user_uuid ?? 'anonymous';
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { track } = useTaskCenter();
   const [open, setOpen] = useState(currentDir === item.path || currentDir.startsWith(`${item.path}/`));
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState(item.name);
+  const [deleting, setDeleting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const children = useQuery({
     queryKey: ['dirs', 'mine', userUuid, item.path],
     queryFn: () => api.getDirs({ scope: 'mine', path: item.path }),
@@ -135,6 +146,68 @@ function MineDirNode({
   function selectDir() {
     setOpen(true);
     if (currentDir !== item.path || !!activeNote) go(`/notes?dir=${encodeURIComponent(item.path)}`);
+  }
+
+  /** 改名 / 删除后旧路径的缓存全部作废，回收站计数也要重新拉。 */
+  function refreshTree() {
+    clearDirCache(userUuid);
+    void queryClient.invalidateQueries({ queryKey: ['dirs'] });
+    void queryClient.invalidateQueries({ queryKey: ['notes'] });
+    void queryClient.invalidateQueries({ queryKey: ['trash'] });
+    void queryClient.invalidateQueries({ queryKey: ['shares'] });
+  }
+
+  function startRename() {
+    setDraft(item.name);
+    setRenaming(true);
+  }
+
+  async function submitRename() {
+    if (!renaming) return;
+    const name = draft.trim();
+    if (name === item.name) {
+      setRenaming(false);
+      return;
+    }
+    if (!name || /[\\/]/.test(name) || name.startsWith('.')) {
+      toast('目录名不能为空，不能含 / 或 \\，也不能以 . 开头', 'error');
+      return;
+    }
+    const oldPath = item.path;
+    const targetPath = joinPath(dirName(oldPath), name);
+    try {
+      const { job_id } = await api.moveDir({ source_path: oldPath, target_path: targetPath, mode: 'rename' });
+      setRenaming(false);
+      track(job_id, `正在重命名「${item.name}」…`, () => {
+        refreshTree();
+        if (currentDir === oldPath) {
+          go(`/notes?dir=${encodeURIComponent(targetPath)}`);
+        } else if (currentDir.startsWith(`${oldPath}/`)) {
+          go(`/notes?dir=${encodeURIComponent(`${targetPath}${currentDir.slice(oldPath.length)}`)}`);
+        }
+      });
+      toast('已开始重命名目录');
+    } catch (err) {
+      toast(`重命名失败：${errorText(err)}`, 'error');
+    }
+  }
+
+  async function removeDir() {
+    setDeleting(true);
+    const oldPath = item.path;
+    try {
+      const { job_id } = await api.deleteDir({ path: oldPath });
+      setConfirming(false);
+      track(job_id, `正在删除「${item.name}」…`, () => {
+        refreshTree();
+        if (currentDir === oldPath || currentDir.startsWith(`${oldPath}/`)) go('/notes');
+      });
+      toast('目录已移入回收站');
+    } catch (err) {
+      toast(`删除失败：${errorText(err)}`, 'error');
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -164,11 +237,56 @@ function MineDirNode({
           {caret(open)}
         </button>
         <FolderOutlined />
-        <span className="tree-label">{item.name}</span>
-        <TreeAddButton
-          label={`在「${item.name}」下新建笔记`}
-          onClick={() => requestNewNote({ dir: item.path })}
-        />
+        {renaming ? (
+          <input
+            className="tree-rename"
+            value={draft}
+            autoFocus
+            aria-label="新目录名"
+            onClick={(event) => event.stopPropagation()}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Enter') void submitRename();
+              if (event.key === 'Escape') setRenaming(false);
+            }}
+            onBlur={() => setRenaming(false)}
+          />
+        ) : (
+          <span className="tree-label" title={item.path}>{item.name}</span>
+        )}
+        {!renaming && (
+          <>
+            <button
+              type="button"
+              className="tree-add"
+              title={`重命名「${item.name}」`}
+              aria-label={`重命名「${item.name}」`}
+              onClick={(event) => {
+                event.stopPropagation();
+                startRename();
+              }}
+            >
+              <EditOutlined />
+            </button>
+            <button
+              type="button"
+              className="tree-add danger"
+              title={`删除「${item.name}」`}
+              aria-label={`删除「${item.name}」`}
+              onClick={(event) => {
+                event.stopPropagation();
+                setConfirming(true);
+              }}
+            >
+              <DeleteOutlined />
+            </button>
+            <TreeAddButton
+              label={`在「${item.name}」下新建笔记`}
+              onClick={() => requestNewNote({ dir: item.path })}
+            />
+          </>
+        )}
       </div>
       {open && children.data?.items.map((child) =>
         child.type === 'dir' ? (
@@ -183,6 +301,15 @@ function MineDirNode({
           <MineNoteNode key={child.path} item={child} depth={depth + 1} activeNote={activeNote} />
         ),
       )}
+      <ConfirmDialog
+        open={confirming}
+        title="删除目录"
+        body={`「${item.name}」及其中的全部笔记会移入回收站，30 天内可恢复。`}
+        confirmText="删除"
+        busy={deleting}
+        onConfirm={() => void removeDir()}
+        onClose={() => setConfirming(false)}
+      />
     </>
   );
 }
