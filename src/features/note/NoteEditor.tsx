@@ -626,7 +626,7 @@ export function NoteEditor({
                     bracketMatching: true,
                     closeBrackets: true,
                   }}
-                  extensions={[markdown(), editorTheme]}
+                  extensions={[markdown(), EditorView.lineWrapping, editorTheme]}
                   onCreateEditor={(view) => {
                     viewRef.current = view;
                   }}
