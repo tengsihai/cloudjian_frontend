@@ -16,6 +16,18 @@ const LANG_OPTIONS: Array<{ value: UiLang; label: string }> = [
 
 const TZ_OPTIONS = ['Asia/Shanghai', 'Asia/Tokyo', 'UTC', 'Europe/London', 'America/New_York'];
 
+/** 只比可编辑字段：接口响应还带 version / updated_at，整对象比较会把保存后的版本号算成「脏」。 */
+function sameProfile(a: Profile, b: Profile) {
+  return (
+    a.ui_lang === b.ui_lang &&
+    a.tz === b.tz &&
+    a.theme === b.theme &&
+    a.editor_mode === b.editor_mode &&
+    a.list_sort === b.list_sort &&
+    a.page_size === b.page_size
+  );
+}
+
 export function SettingsPage() {
   const navigate = useNavigate();
   const { profile, loaded, saveProfile, applyTheme } = usePreferences();
@@ -35,7 +47,7 @@ export function SettingsPage() {
     savedThemeRef.current = profile.theme;
   }, [profile.theme]);
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(profile);
+  const dirty = !sameProfile(draft, profile);
   dirtyRef.current = dirty;
 
   useEffect(() => {
@@ -58,7 +70,9 @@ export function SettingsPage() {
   async function save() {
     setSaving(true);
     try {
-      await saveProfile(draft);
+      const next = await saveProfile(draft);
+      // 保存后以服务端返回为准（含 version），否则 draft 还停在旧对象上
+      setDraft(next);
       toast('设置已保存');
     } catch (err) {
       toast(`保存失败：${errorText(err)}`, 'error');
