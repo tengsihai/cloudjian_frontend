@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Tooltip } from 'antd';
-import { FolderAddOutlined, FolderOutlined, PlusOutlined, ShareAltOutlined } from '@ant-design/icons';
+import { Dropdown, Tooltip } from 'antd';
+import { DownOutlined, FileAddOutlined, FolderAddOutlined, FolderOutlined, PlusOutlined, ShareAltOutlined } from '@ant-design/icons';
 import { api } from '../lib/api';
 import { canNavigate, onNewNote, setNavGuard } from '../lib/events';
 import { baseName } from '../lib/paths';
@@ -129,21 +129,31 @@ function MinePane({ dir }: { dir: string }) {
               </button>
             </Tooltip>
           )}
-          <Tooltip title={dir ? `在「${baseName(dir)}」下新建目录` : '在根目录新建目录'}>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="新建目录"
-              onClick={() => setNewDirParent(dir)}
-            >
-              <FolderAddOutlined />
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                {
+                  key: 'note',
+                  icon: <FileAddOutlined />,
+                  label: dir ? `在「${baseName(dir)}」下新建笔记` : '新建笔记',
+                },
+                {
+                  key: 'dir',
+                  icon: <FolderAddOutlined />,
+                  label: dir ? `在「${baseName(dir)}」下新建目录` : '新建目录',
+                },
+              ],
+              onClick: ({ key }) => {
+                if (key === 'note') setNewDir(dir);
+                if (key === 'dir') setNewDirParent(dir);
+              },
+            }}
+          >
+            <button type="button" className="btn sm primary" aria-haspopup="menu">
+              <PlusOutlined /> 新建 <DownOutlined />
             </button>
-          </Tooltip>
-          <Tooltip title={dir ? `在「${baseName(dir)}」下新建笔记` : '在根目录新建笔记'}>
-            <button type="button" className="btn sm primary" onClick={() => setNewDir(dir)}>
-              <PlusOutlined /> 新建
-            </button>
-          </Tooltip>
+          </Dropdown>
         </div>
         {dir && (
           <div className="meta-line tree-location" title={dir}>

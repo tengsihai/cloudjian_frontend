@@ -59,6 +59,7 @@ export function NoteEditor({
   const draftKey = `cloudjian.draft.${noteId}`;
   const previewRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
 
   const [loaded, setLoaded] = useState(false);
   const [title, setTitle] = useState('');
@@ -383,6 +384,7 @@ export function NoteEditor({
     ? note.category_path || '未分类'
     : sharedLocation(note.relative_path, note.share_root_name);
   const showEdit = mode !== 'preview' && canEdit;
+  const lineCount = Math.max(1, (content || '').split('\n').length);
   const showPreview = mode !== 'edit' || !canEdit;
   const saveState = saving ? '保存中…' : saveError ? '保存失败' : dirty ? '有未保存修改' : '已保存';
   const saveClass = saving ? '' : saveError ? 'dirty' : dirty ? 'dirty' : 'saved';
@@ -590,17 +592,27 @@ export function NoteEditor({
             }}
           >
             {showEdit && (
-              <textarea
-                ref={textareaRef}
-                className="md-input"
-                value={content}
-                spellCheck={false}
-                placeholder="开始写点什么，支持 Markdown…"
-                onChange={(event) => {
-                  setContent(event.target.value);
-                  setDirty(true);
-                }}
-              />
+              <div className="md-input-wrap">
+                <div className="md-lines" ref={gutterRef} aria-hidden>
+                  {Array.from({ length: lineCount }, (_, index) => (
+                    <div key={index}>{index + 1}</div>
+                  ))}
+                </div>
+                <textarea
+                  ref={textareaRef}
+                  className="md-input"
+                  value={content}
+                  spellCheck={false}
+                  placeholder="开始写点什么，支持 Markdown…"
+                  onScroll={(event) => {
+                    if (gutterRef.current) gutterRef.current.scrollTop = event.currentTarget.scrollTop;
+                  }}
+                  onChange={(event) => {
+                    setContent(event.target.value);
+                    setDirty(true);
+                  }}
+                />
+              </div>
             )}
             {showPreview && (
               <div

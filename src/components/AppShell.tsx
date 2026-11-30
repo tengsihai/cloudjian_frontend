@@ -10,6 +10,8 @@ import {
   FileTextOutlined,
   GlobalOutlined,
   LogoutOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
   SettingOutlined,
@@ -42,6 +44,15 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('cloudjian.sidebar.collapsed') === '1');
+
+  function toggleSidebar() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('cloudjian.sidebar.collapsed', next ? '1' : '0');
+      return next;
+    });
+  }
 
   const trash = useQuery({ queryKey: ['trash', 'count'], queryFn: () => api.getTrash() });
 
@@ -125,14 +136,23 @@ export function AppShell() {
 
   return (
     <TaskCenterProvider>
-      <div className="app-shell">
-      <aside className="sidebar">
+      <div className={`app-shell${collapsed ? ' side-collapsed' : ''}`}>
+      <aside className={`sidebar${collapsed ? ' collapsed' : ''}`}>
         <div className="brand">
           <div className="brand-mark">云</div>
           <div className="brand-name">
             云笺
             <small>CloudJian</small>
           </div>
+          <button
+            type="button"
+            className="icon-btn side-toggle"
+            aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
+            title={collapsed ? '展开侧边栏' : '收起侧边栏'}
+            onClick={toggleSidebar}
+          >
+            {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+          </button>
         </div>
 
         <nav className="nav">
@@ -144,7 +164,7 @@ export function AppShell() {
             }}
           >
             <FileTextOutlined />
-            我的笔记
+            <span className="nav-label">我的笔记</span>
           </Link>
           <Link
             to="/shared"
@@ -154,7 +174,7 @@ export function AppShell() {
             }}
           >
             <ShareAltOutlined />
-            共享给我
+            <span className="nav-label">共享给我</span>
           </Link>
           <Link
             to="/trash"
@@ -164,7 +184,7 @@ export function AppShell() {
             }}
           >
             <DeleteOutlined />
-            回收站
+            <span className="nav-label">回收站</span>
             <span className="count">{trashCount}</span>
           </Link>
           <Link
@@ -175,7 +195,7 @@ export function AppShell() {
             }}
           >
             <SettingOutlined />
-            个人设置
+            <span className="nav-label">个人设置</span>
           </Link>
           {isAdmin && (
             <Link
@@ -186,7 +206,7 @@ export function AppShell() {
               }}
             >
               <SafetyCertificateOutlined />
-              管理后台
+              <span className="nav-label">管理后台</span>
             </Link>
           )}
         </nav>

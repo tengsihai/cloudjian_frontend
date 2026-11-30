@@ -1965,3 +1965,83 @@ input[type="checkbox"] {
     min-width: 1080px;
   }
 }
+
+/* ── Sidebar collapse ─────────────────────────────────────── */
+.app-shell.side-collapsed {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.sidebar.collapsed .brand {
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 0;
+}
+
+.sidebar.collapsed .brand-name,
+.sidebar.collapsed .nav-label,
+.sidebar.collapsed .nav .count,
+.sidebar.collapsed .nav-grp,
+.sidebar.collapsed .tree,
+.sidebar.collapsed .side-user .meta,
+.sidebar.collapsed .side-user > .sp {
+  display: none;
+}
+
+.sidebar.collapsed .nav {
+  padding: 4px 6px;
+}
+
+.sidebar.collapsed .nav a {
+  justify-content: center;
+  padding: 8px 0;
+  gap: 0;
+}
+
+.sidebar.collapsed .side-user {
+  justify-content: center;
+  padding: 12px 0;
+}
+
+/* ── Editor line numbers ──────────────────────────────────── */
+.md-input-wrap {
+  display: flex;
+  min-width: 0;
+}
+
+.md-lines {
+  flex: none;
+  width: 48px;
+  padding: 18px 8px 18px 0;
+  border-right: 1px solid var(--subtle);
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.75;
+  text-align: right;
+  user-select: none;
+}
+
+.md-lines > div {
+  height: 22.75px;
+}
+
+.md-input-wrap .md-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Index rebuild banner ─────────────────────────────────── */
+.index-banner p {
+  margin: 0;
+  line-height: 1.75;
+}
+
+.index-banner p + p {
+  margin-top: 6px;
+}
+
+.index-banner code {
+  font-size: 12px;
+}

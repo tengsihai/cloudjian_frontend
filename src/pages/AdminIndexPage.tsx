@@ -32,7 +32,7 @@ export function AdminIndexPage() {
       <div className="page-head">
         <div>
           <h1>索引重建</h1>
-          <p>从正文重新生成列表、搜索、引用等派生索引，不修改笔记正文。</p>
+          <p>从正文重新生成列表、搜索、引用等辅助索引，不修改笔记正文。</p>
         </div>
         <span className="sp" />
         <button type="button" className="btn primary" disabled={busy} onClick={() => void submit()}>
@@ -40,9 +40,9 @@ export function AdminIndexPage() {
         </button>
       </div>
 
-      <div className="banner" style={{ borderRadius: 'var(--r-sm)', border: 0, marginBottom: 14 }}>
-        只重建派生索引（<code>index.parquet</code>、搜索段、<code>_refs.json</code>、<code>note_map</code> 等），<b>绝不修改正文</b>。
-        同一时刻全局只允许一个重建任务；已有任务时提交会返回 409。
+      <div className="banner index-banner" style={{ borderRadius: 'var(--r-sm)', border: 0, marginBottom: 14 }}>
+        <p>只重建辅助索引（<code>index.msgpack</code>、搜索段、<code>_refs.msgpack</code>、<code>note_map</code> 等），<b>绝不修改正文</b>。</p>
+        <p>同一时刻全局只允许一个重建任务；已有任务时提交会返回 409。</p>
       </div>
 
       <div className="card">
