@@ -849,22 +849,8 @@ textarea.field {
   grid-template-columns: 1fr 1fr;
 }
 
-.editor-body.split .md-input {
+.editor-body.split .md-cm {
   border-right: 1px solid var(--subtle);
-}
-
-.md-input {
-  width: 100%;
-  min-height: 520px;
-  padding: 18px 20px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink-1);
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.75;
-  resize: none;
 }
 
 .md-preview {
@@ -2002,34 +1988,24 @@ input[type="checkbox"] {
   padding: 12px 0;
 }
 
-/* ── Editor line numbers ──────────────────────────────────── */
-.md-input-wrap {
+/* ── CodeMirror editor ────────────────────────────────────── */
+.md-cm {
   display: flex;
-  min-width: 0;
-}
-
-.md-lines {
-  flex: none;
-  width: 48px;
-  padding: 18px 8px 18px 0;
-  border-right: 1px solid var(--subtle);
-  overflow: hidden;
-  background: var(--surface);
-  color: var(--ink-3);
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.75;
-  text-align: right;
-  user-select: none;
-}
-
-.md-lines > div {
-  height: 22.75px;
-}
-
-.md-input-wrap .md-input {
   flex: 1;
   min-width: 0;
+}
+
+.md-cm > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.md-cm .cm-editor {
+  height: 100%;
+}
+
+.md-cm .cm-scroller {
+  overflow: auto;
 }
 
 /* ── Index rebuild banner ─────────────────────────────────── */
