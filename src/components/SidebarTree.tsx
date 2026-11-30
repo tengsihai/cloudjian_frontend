@@ -329,7 +329,7 @@ function MineNoteNode({ item, depth, activeNote }: { item: DirItem; depth: numbe
     >
       <span className="tree-caret" />
       <FileTextOutlined />
-      <span className="tree-label">{item.name.replace(/\.md$/, '')}</span>
+      <span className="tree-label">{item.title?.trim() || item.name.replace(/\.md$/, '')}</span>
     </button>
   );
 }
@@ -502,7 +502,7 @@ function SharedDirNode({
           >
             <span className="tree-caret" />
             <FileTextOutlined />
-            <span className="tree-label">{child.name.replace(/\.md$/, '')}</span>
+            <span className="tree-label">{child.title?.trim() || child.name.replace(/\.md$/, '')}</span>
           </button>
         ),
       )}
@@ -609,7 +609,7 @@ function SharedChildDir({
           >
             <span className="tree-caret" />
             <FileTextOutlined />
-            <span className="tree-label">{child.name.replace(/\.md$/, '')}</span>
+            <span className="tree-label">{child.title?.trim() || child.name.replace(/\.md$/, '')}</span>
           </button>
         ),
       )}
