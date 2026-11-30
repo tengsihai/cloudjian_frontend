@@ -520,6 +520,22 @@ textarea.field {
   color: var(--accent);
 }
 
+.tree-add.danger:hover {
+  color: var(--danger);
+}
+
+.tree-rename {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink-1);
+  font-size: 13px;
+}
+
 .tree-node:hover .tree-add,
 .tree-node.on .tree-add {
   display: inline-flex;

@@ -14,16 +14,8 @@ export interface AuthSession {
   idToken: string;
   expiresAt: number;
   user: SessionUser;
-  /** Cognito NEW_PASSWORD_REQUIRED 挑战待完成 */
+  /** 首登/重置后待强制改密（真实环境由后端 428 触发，mock 由演示账号标记） */
   mustChangePassword?: boolean;
-}
-
-/** 登录成功但需要先完成 NEW_PASSWORD_REQUIRED 挑战。 */
-export class PasswordChangeRequiredError extends Error {
-  constructor() {
-    super('首次登录需要设置新密码');
-    this.name = 'PasswordChangeRequiredError';
-  }
 }
 
 interface DemoAccount {
@@ -56,7 +48,6 @@ const pool = useCognito
   ? new CognitoUserPool({ UserPoolId: USER_POOL_ID, ClientId: CLIENT_ID })
   : null;
 
-let pendingUser: CognitoUser | null = null;
 let currentUser: CognitoUser | null = null;
 
 function encodeDemoToken(user: SessionUser) {
@@ -145,15 +136,16 @@ export async function signIn(username: string, password: string): Promise<AuthSe
       },
       onFailure: (err) => reject(new Error(authErrorMessage(err))),
       newPasswordRequired: () => {
-        pendingUser = cognitoUser;
-        reject(new PasswordChangeRequiredError());
+        // 开号/重置已改为永久密码，正常流程走不到这里；存量临时密码用户需
+        // 管理员重置密码后再登录（见共同文档 04「重置密码」）。
+        reject(new Error('账号需要管理员重置密码后再登录'));
       },
     });
   });
 }
 
-export function hasPendingPasswordChallenge(): boolean {
-  return pendingUser !== null;
+export function saveSession(session: AuthSession): void {
+  localStorage.setItem(AUTH_KEY, JSON.stringify(session));
 }
 
 export function getSession(): AuthSession | null {
@@ -183,7 +175,6 @@ export function signOut() {
     // Cognito 侧失败不影响本地清理
   }
   currentUser = null;
-  pendingUser = null;
   localStorage.removeItem(AUTH_KEY);
 }
 
@@ -193,6 +184,13 @@ export function onUnauthorized() {
   const here = `${window.location.pathname}${window.location.search}`;
   if (!here.startsWith('/login')) {
     window.location.assign(`/login?redirect=${encodeURIComponent(here)}`);
+  }
+}
+
+/** 后端 428 PASSWORD_CHANGE_REQUIRED：会话保留，跳强制改密页。 */
+export function onPasswordChangeRequired() {
+  if (window.location.pathname !== '/change-password') {
+    window.location.assign('/change-password');
   }
 }
 
@@ -209,36 +207,10 @@ export function validatePassword(password: string): string | null {
   return null;
 }
 
-/** 完成首登/重置后的强制改密：真实环境走 Cognito 挑战，mock 环境更新本地会话。 */
-export async function completePasswordChange(password: string): Promise<AuthSession> {
-  const error = validatePassword(password);
-  if (error) throw new Error(error);
-
-  if (pendingUser) {
-    const user = pendingUser;
-    await new Promise<void>((resolve, reject) => {
-      user.completeNewPasswordChallenge(
-        password,
-        {},
-        {
-          onSuccess: () => resolve(),
-          onFailure: (err) => reject(new Error(authErrorMessage(err))),
-        },
-      );
-    });
-    pendingUser = null;
-    return sessionFromCognito(user);
-  }
-
-  const session = getSession();
-  if (!session) throw new Error('会话已失效，请重新登录');
-  const next: AuthSession = {
-    ...session,
-    mustChangePassword: false,
-    user: { ...session.user, must_change_password: false },
-  };
-  localStorage.setItem(AUTH_KEY, JSON.stringify(next));
-  return next;
+/** mock 环境：改密成功后清掉演示账号的待改密标记（真实环境由后端注册表清除）。 */
+export function markDemoPasswordChanged(username: string): void {
+  const account = DEMO_ACCOUNTS[username.trim()];
+  if (account) account.mustChangePassword = false;
 }
 
 export const DEMO_LOGIN_HINT = useCognito

@@ -95,6 +95,24 @@ export const realApi = {
     return res.data;
   },
 
+  async moveDir(input: {
+    source_path: string;
+    target_path: string;
+    mode: 'move' | 'rename';
+  }): Promise<{ job_id: string }> {
+    const res = await request<{ job_id: string }>('POST', '/dirs/move', {
+      body: { source_path: input.source_path, target_path: input.target_path, mode: input.mode },
+    });
+    return res.data;
+  },
+
+  async deleteDir(input: { path: string }): Promise<{ job_id: string }> {
+    const res = await request<{ job_id: string }>('DELETE', '/dirs', {
+      body: { path: input.path },
+    });
+    return res.data;
+  },
+
   async getNotes(params: {
     category_path?: string;
     all?: boolean;

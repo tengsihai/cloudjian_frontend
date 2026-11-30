@@ -7,6 +7,9 @@ import {
   type ReactNode,
 } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { api } from '../lib/api';
+import { useCognito, useRealApi } from '../lib/config';
+import { HttpError } from '../lib/http';
 import * as authLib from '../lib/auth';
 import type { AuthSession } from '../lib/auth';
 
@@ -14,7 +17,7 @@ interface AuthContextValue {
   session: AuthSession | null;
   signIn: (username: string, password: string) => Promise<AuthSession>;
   signOut: () => void;
-  changePassword: (password: string) => Promise<AuthSession>;
+  changePassword: (previous: string, proposed: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -23,7 +26,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(() => authLib.getSession());
 
   const signIn = useCallback(async (username: string, password: string) => {
-    const next = await authLib.signIn(username, password);
+    let next = await authLib.signIn(username, password);
+    // 首登/重置后待改密由注册表驱动：登录后探一次接口，428 就直接进改密页，
+    // 不先渲染工作台（真实接口才有该语义，mock 由演示账号标记）。
+    if (useRealApi) {
+      try {
+        await api.getProfile();
+      } catch (err) {
+        if (err instanceof HttpError && err.status === 428) {
+          next = { ...next, mustChangePassword: true };
+          authLib.saveSession(next);
+        } else if (err instanceof HttpError && err.status === 401) {
+          // 刚拿到的 Token 仍被判失效：不要落一个僵尸会话
+          throw err;
+        }
+      }
+    }
     setSession(next);
     return next;
   }, []);
@@ -33,11 +51,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   }, []);
 
-  const changePassword = useCallback(async (password: string) => {
-    const next = await authLib.completePasswordChange(password);
-    setSession(next);
-    return next;
-  }, []);
+  const changePassword = useCallback(
+    async (previous: string, proposed: string) => {
+      await api.changePassword(previous, proposed);
+      // mock 环境没有注册表，本地清待改密标记；真实环境由后端回写
+      if (!useCognito) authLib.markDemoPasswordChanged(session?.user.username ?? '');
+    },
+    [session],
+  );
 
   const value = useMemo(
     () => ({ session, signIn, signOut, changePassword }),
