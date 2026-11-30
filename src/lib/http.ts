@@ -1,5 +1,5 @@
 import { API_BASE } from './config';
-import { getAccessToken, onUnauthorized } from './auth';
+import { getAccessToken, onPasswordChangeRequired, onUnauthorized } from './auth';
 
 export class HttpError extends Error {
   readonly status: number;
@@ -58,6 +58,7 @@ export async function request<T>(
   });
 
   if (response.status === 401) onUnauthorized();
+  if (response.status === 428) onPasswordChangeRequired();
 
   const text = await response.text();
   let payload: unknown = null;

@@ -1,29 +1,30 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../app/AuthContext';
-import { hasPendingPasswordChallenge, validatePassword } from '../lib/auth';
+import { validatePassword } from '../lib/auth';
 
 /**
  * 首登 / 管理员重置密码后的强制改密页。
- * 真实环境由 Cognito `NEW_PASSWORD_REQUIRED` 挑战完成，前端直连 Cognito；
- * mock 阶段由 `completePasswordChange` 在本地完成同等状态迁移。
+ * 注册表 `must_change_password=true` 时，除本页改密接口外的 JWT 路由一律
+ * 428，前端由此跳到本页；改密走 `POST /profile/password`，不再直连 Cognito
+ * NEW_PASSWORD_REQUIRED 挑战（共同文档 02 §3.3、04「修改密码」）。
  */
 export function ChangePasswordPage() {
-  const { session, changePassword } = useAuth();
-  const navigate = useNavigate();
+  const { session, changePassword, signOut } = useAuth();
+  const [previous, setPrevious] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const pending = hasPendingPasswordChallenge();
-  if (!session && !pending) return <Navigate to="/login" replace />;
-  if (session && !session.mustChangePassword) return <Navigate to="/notes" replace />;
+  if (done) return <Navigate to="/login?changed=1" replace />;
+  if (!session) return <Navigate to="/login" replace />;
 
   const policyError = password ? validatePassword(password) : null;
   const mismatch = confirm.length > 0 && confirm !== password;
-  const canSubmit = !busy && !policyError && !mismatch && password.length > 0 && confirm.length > 0;
+  const canSubmit = !busy && !!previous && !policyError && !mismatch && password.length > 0 && confirm.length > 0;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -31,8 +32,10 @@ export function ChangePasswordPage() {
     setBusy(true);
     setError(null);
     try {
-      await changePassword(password);
-      navigate('/notes', { replace: true });
+      await changePassword(previous, password);
+      // 改密写入 password_changed_at 后本次 Token 立即失效，必须重新登录
+      setDone(true);
+      signOut();
     } catch (err) {
       setError(err instanceof Error ? err.message : '改密失败，请稍后重试');
     } finally {
@@ -53,13 +56,27 @@ export function ChangePasswordPage() {
       <section className="login-right">
         <form className="login-card" onSubmit={(event) => void submit(event)}>
           <h2>设置新密码</h2>
-          <p className="sub">账号：{session?.user.username ?? '新账号'}</p>
+          <p className="sub">账号：{session.user.username}</p>
 
           {error && (
             <div className="banner error" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 16 }}>
               {error}
             </div>
           )}
+
+          <div className="form-row" style={{ marginBottom: 14 }}>
+            <label className="label" htmlFor="prev-password">当前密码</label>
+            <input
+              id="prev-password"
+              className="field"
+              type={visible ? 'text' : 'password'}
+              value={previous}
+              autoFocus
+              autoComplete="current-password"
+              disabled={busy}
+              onChange={(event) => setPrevious(event.target.value)}
+            />
+          </div>
 
           <div className="form-row" style={{ marginBottom: 14 }}>
             <label className="label" htmlFor="new-password">新密码</label>
@@ -70,7 +87,6 @@ export function ChangePasswordPage() {
                 style={{ paddingRight: 58 }}
                 type={visible ? 'text' : 'password'}
                 value={password}
-                autoFocus
                 autoComplete="new-password"
                 disabled={busy}
                 onChange={(event) => setPassword(event.target.value)}
@@ -109,7 +125,7 @@ export function ChangePasswordPage() {
           </div>
 
           <button className="btn primary" type="submit" disabled={!canSubmit} style={{ width: '100%' }}>
-            {busy ? '提交中…' : '设置新密码并进入'}
+            {busy ? '提交中…' : '设置新密码并重新登录'}
           </button>
 
           <div className="login-hint">改密前不能进入任何业务页面，也不能跳过。</div>
