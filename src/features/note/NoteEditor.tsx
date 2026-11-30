@@ -92,7 +92,7 @@ export function NoteEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [mode, setMode] = useState<ViewMode>('split');
+  const [mode, setMode] = useState<ViewMode>(() => initialMode(profile.editor_mode));
   const [tagInput, setTagInput] = useState('');
   const [conflict, setConflict] = useState<LoadedNote | null>(null);
   const [draft, setDraft] = useState<DraftPayload | null>(null);
@@ -715,6 +715,6 @@ export function NoteEditor({
 }
 
 function initialMode(mode: EditorMode): ViewMode {
-  if (mode === 'sv') return 'edit';
-  return 'split';
+  // 不再有 WYSIWYG：「所见即所得 / 纯文本」都进入全宽源码编辑，分屏单独保留
+  return mode === 'split' ? 'split' : 'edit';
 }
