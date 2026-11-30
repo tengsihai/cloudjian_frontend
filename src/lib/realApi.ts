@@ -428,11 +428,11 @@ export const realApi = {
   },
 
   async updateTeamConfig(patch: Partial<TeamConfig>): Promise<TeamConfig> {
-    const current = await this.getTeamConfig();
+    // 首次保存时配置对象可能还不存在（GET 404），不能先读再写；PUT 缺失即创建
     const res = await request<TeamConfig>('PUT', '/admin/team-config', {
       body: {
-        default_note_visibility: patch.default_note_visibility ?? current.default_note_visibility,
-        force_private: patch.force_private ?? current.force_private,
+        default_note_visibility: patch.default_note_visibility,
+        force_private: patch.force_private,
       },
     });
     return res.data;
