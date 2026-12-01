@@ -493,8 +493,10 @@ body.pane-resizing {
 }
 
 .sidebar.collapsed .side-tools {
+  flex-direction: column;
   justify-content: center;
-  padding: 6px 0 4px;
+  gap: 4px;
+  padding: 6px 0 8px;
 }
 
 .nav {
