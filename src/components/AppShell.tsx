@@ -8,7 +8,6 @@ import {
   DatabaseOutlined,
   DeleteOutlined,
   FileTextOutlined,
-  GlobalOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -17,6 +16,7 @@ import {
   SettingOutlined,
   ShareAltOutlined,
   TeamOutlined,
+  TranslationOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { api } from '../lib/api';
@@ -302,7 +302,7 @@ export function AppShell() {
             <Dropdown menu={langMenu} trigger={['click']} placement="bottomRight">
               <Tooltip title={`界面语言：${LANG_LABEL[uiLang]}`}>
                 <button type="button" className="icon-btn" aria-label="界面语言">
-                  <GlobalOutlined />
+                  <TranslationOutlined />
                 </button>
               </Tooltip>
             </Dropdown>
