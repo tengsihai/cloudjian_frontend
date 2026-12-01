@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -6,7 +6,9 @@ import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/event
 import { errorText, useToast } from '../app/ToastContext';
 import { Modal } from '../components/Overlays';
 import { NoteEditor } from '../features/note/NoteEditor';
+import { NoteListPane } from '../features/note/NoteListPane';
 import { NotesHome } from '../features/note/NotesHome';
+import { usePaneWidth } from '../lib/usePaneWidth';
 
 interface NewNoteDraft {
   dir: string;
@@ -25,6 +27,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const [dirty, setDirty] = useState(false);
   const [newNote, setNewNote] = useState<NewNoteDraft | null>(null);
   const [newNotebookParent, setNewNotebookParent] = useState<string | null>(null);
+  const listWidth = usePaneWidth('cloudjian.layout.list', 320, 240, 480);
 
   useEffect(() => {
     setDirty(false);
@@ -94,11 +97,31 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
     onError: (err) => toast(`新建笔记本失败：${errorText(err)}`, 'error'),
   });
 
+  const showList = !!dir;
+
   return (
-    <div className="workbench">
+    <div
+      className={`workbench${showList ? ' three' : ''}`}
+      style={showList ? ({ '--list': `${listWidth.width}px` } as CSSProperties) : undefined}
+    >
+      {showList && <NoteListPane scope={scope} dir={dir} shareId={shareId} activeNoteId={noteId} />}
+      {showList && (
+        <div
+          className="pane-splitter"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="调整笔记列表宽度"
+          onPointerDown={listWidth.startDrag}
+        />
+      )}
       <section className="editor-pane">
         {noteId ? (
           <NoteEditor key={noteId} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
+        ) : showList ? (
+          <div className="empty-state" style={{ height: '100%' }}>
+            <strong>从中间的列表选择一篇笔记</strong>
+            <span className="caption">或点列表右上角的 + 新建笔记。Ctrl+K 全局搜索。</span>
+          </div>
         ) : (
           <NotesHome scope={scope} dir={dir} shareId={shareId} />
         )}

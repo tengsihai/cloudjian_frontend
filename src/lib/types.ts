@@ -8,6 +8,7 @@ export type Visibility = 'private' | 'public';
 
 export interface Profile {
   ui_lang: UiLang;
+  avatar?: string | null;
   tz: string;
   theme: Theme;
   editor_mode: EditorMode;

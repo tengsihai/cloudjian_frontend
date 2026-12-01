@@ -15,6 +15,7 @@ const THEME_KEY = ['cloudjian', 'theme'].join('.');
 
 export const DEFAULT_PROFILE: Profile = {
   ui_lang: 'zh-CN',
+  avatar: null,
   tz: 'Asia/Shanghai',
   theme: 'light',
   editor_mode: 'ir',

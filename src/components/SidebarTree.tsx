@@ -5,7 +5,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   FileTextOutlined,
-  FolderOutlined,
+  BookOutlined,
   InboxOutlined,
   PlusOutlined,
   ShareAltOutlined,
@@ -107,7 +107,7 @@ export function MineTree() {
         <span className="tree-label">全部笔记</span>
       </div>
       {open &&
-        root.data?.items.map((item) =>
+        root.data?.items.filter((item) => item.type === 'dir').map((item) =>
           item.type === 'dir' ? (
             <MineDirNode key={item.path} item={item} depth={0} currentDir={currentDir} activeNote={match?.params.noteId ?? null} />
           ) : (
@@ -258,7 +258,7 @@ function MineDirNode({
         >
           {caret(open)}
         </button>
-        <FolderOutlined />
+        <BookOutlined />
         {renaming ? (
           <input
             className="tree-rename"
@@ -322,7 +322,7 @@ function MineDirNode({
           </>
         )}
       </div>
-      {open && children.data?.items.map((child) =>
+      {open && children.data?.items.filter((child) => child.type === 'dir').map((child) =>
         child.type === 'dir' ? (
           <MineDirNode
             key={child.path}
@@ -413,7 +413,7 @@ export function SharedTree() {
         <InboxOutlined />
         <span className="tree-label">共享收件箱</span>
       </button>
-      {items.map((share) =>
+      {items.filter((share) => share.target_type === 'dir').map((share) =>
         share.target_type === 'dir' ? (
           <SharedDirNode
             key={share.share_id}
@@ -504,7 +504,7 @@ function SharedDirNode({
         >
           {caret(open)}
         </button>
-        <FolderOutlined />
+        <BookOutlined />
         <span className="tree-label">{baseName(root)}</span>
         <span className={`badge ${share.level === 'edit' ? 'ok' : 'warn'}`}>
           {share.level === 'edit' ? '可编辑' : '只读'}
@@ -516,7 +516,7 @@ function SharedDirNode({
           />
         )}
       </div>
-      {open && children.data?.items.map((child) =>
+      {open && children.data?.items.filter((child) => child.type === 'dir').map((child) =>
         child.type === 'dir' ? (
           <SharedChildDir
             key={child.path}
@@ -614,7 +614,7 @@ function SharedChildDir({
         >
           {caret(open)}
         </button>
-        <FolderOutlined />
+        <BookOutlined />
         <span className="tree-label">{item.name}</span>
         {item.level === 'edit' && (
           <TreeAddButton
@@ -623,7 +623,7 @@ function SharedChildDir({
           />
         )}
       </div>
-      {open && children.data?.items.map((child) =>
+      {open && children.data?.items.filter((child) => child.type === 'dir').map((child) =>
         child.type === 'dir' ? (
           <SharedChildDir
             key={child.path}
@@ -690,7 +690,7 @@ export function TrashTree() {
           onClick={() => navigate(`/trash?path=${encodeURIComponent(dir.path)}`)}
         >
           <span className="tree-caret" />
-          <FolderOutlined />
+          <BookOutlined />
           <span className="tree-label">{dir.name}</span>
         </button>
       ))}
