@@ -153,10 +153,12 @@ export function AppShell() {
       >
       <aside className={`sidebar${rail ? ' collapsed' : ''}`}>
         <div className="brand">
-          <div className="brand-mark">云</div>
-          <div className="brand-name">
-            云笺
-            <small>CloudJian</small>
+          <div className="brand-row">
+            <div className="brand-mark">云</div>
+            <div className="brand-name">
+              云笺
+              <small>CloudJian</small>
+            </div>
           </div>
           <button
             type="button"
