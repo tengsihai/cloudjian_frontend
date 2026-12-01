@@ -100,7 +100,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
         {noteId ? (
           <NoteEditor key={noteId} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
         ) : (
-          <NotesHome scope={scope} dir={dir} shareId={shareId} />
+          <NotesHome scope={scope} />
         )}
       </section>
 

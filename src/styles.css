@@ -456,6 +456,43 @@ body.pane-resizing {
   padding: 6px 8px 12px;
 }
 
+.side-actions {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px 4px;
+}
+
+.side-action-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: left;
+}
+
+.side-action-card:hover {
+  border-color: var(--strong);
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.side-action-card .anticon {
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.sidebar.collapsed .side-actions {
+  display: none;
+}
+
 .nav {
   display: flex;
   flex-direction: column;
