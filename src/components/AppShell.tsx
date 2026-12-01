@@ -240,7 +240,7 @@ export function AppShell() {
         <nav className="nav">
           <Link
             to="/notes"
-            className={section === 'notes' && location.pathname === '/notes' ? 'on' : ''}
+            className={section === 'notes' && location.pathname === '/notes' && !location.search ? 'on' : ''}
             onClick={(event) => {
               if (!canNavigate()) event.preventDefault();
             }}
