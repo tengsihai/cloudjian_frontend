@@ -359,6 +359,7 @@ function seed(): MockDb {
       editor_mode: 'ir',
       list_sort: 'updated',
       page_size: 20,
+      avatar: null,
     },
     users: [
       {

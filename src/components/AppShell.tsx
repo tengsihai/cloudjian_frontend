@@ -42,7 +42,7 @@ const LANG_LABEL: Record<UiLang, string> = {
 
 export function AppShell() {
   const { session, signOut } = useAuth();
-  const { uiLang, theme, applyTheme, saveProfile } = usePreferences();
+  const { profile, uiLang, theme, applyTheme, saveProfile } = usePreferences();
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -158,7 +158,13 @@ export function AppShell() {
         aria-label={session?.user.username}
         title={session?.user.username}
       >
-        <span className="avatar">{session?.user.username.slice(0, 1).toUpperCase()}</span>
+        <span className="avatar">
+          {profile.avatar ? (
+            <img src={profile.avatar} alt={session?.user.username} />
+          ) : (
+            session?.user.username.slice(0, 1).toUpperCase()
+          )}
+        </span>
       </button>
     </Dropdown>
   );
@@ -234,7 +240,7 @@ export function AppShell() {
         <nav className="nav">
           <Link
             to="/notes"
-            className={section === 'notes' ? 'on' : ''}
+            className={section === 'notes' && location.pathname === '/notes' ? 'on' : ''}
             onClick={(event) => {
               if (!canNavigate()) event.preventDefault();
             }}
@@ -263,16 +269,6 @@ export function AppShell() {
             <span className="nav-label">回收站</span>
             <span className="count">{trashCount}</span>
           </Link>
-          <Link
-            to="/settings"
-            className={section === 'settings' ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <SettingOutlined />
-            <span className="nav-label">个人设置</span>
-          </Link>
           {isAdmin && (
             <Link
               to="/admin/users"
@@ -288,19 +284,11 @@ export function AppShell() {
         </nav>
 
         {section === 'trash' && <div className="nav-grp">回收站笔记本</div>}
-        {section === 'settings' && <div className="nav-grp">偏好</div>}
         {section === 'admin' && <div className="nav-grp">管理</div>}
 
         {section === 'notes' && <MineTree />}
         {section === 'shared' && <SharedTree />}
         {section === 'trash' && <TrashTree />}
-        {section === 'settings' && (
-          <div className="tree">
-            <p className="caption" style={{ padding: '4px 10px' }}>
-              偏好会同步到你的所有设备。
-            </p>
-          </div>
-        )}
         {section === 'admin' && (
           <div className="tree">
             <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">

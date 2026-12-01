@@ -5,6 +5,7 @@ import type { EditorMode, ListSort, Profile, Theme, UiLang } from '../lib/types'
 import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
 import { errorText, useToast } from '../app/ToastContext';
+import { fileToAvatar } from '../lib/avatar';
 
 type Tab = 'general' | 'editor' | 'security';
 
@@ -24,18 +25,20 @@ function sameProfile(a: Profile, b: Profile) {
     a.theme === b.theme &&
     a.editor_mode === b.editor_mode &&
     a.list_sort === b.list_sort &&
-    a.page_size === b.page_size
+    a.page_size === b.page_size &&
+    (a.avatar ?? null) === (b.avatar ?? null)
   );
 }
 
 export function SettingsPage() {
   const navigate = useNavigate();
   const { profile, loaded, saveProfile, applyTheme } = usePreferences();
-  const { signOut } = useAuth();
+  const { signOut, session } = useAuth();
   const { toast } = useToast();
   const [tab, setTab] = useState<Tab>('general');
   const [draft, setDraft] = useState<Profile>(profile);
   const [saving, setSaving] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const dirtyRef = useRef(false);
   const savedThemeRef = useRef<Theme>(profile.theme);
 
@@ -66,6 +69,18 @@ export function SettingsPage() {
     },
     [applyTheme],
   );
+
+  async function pickAvatar(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const avatar = await fileToAvatar(file);
+      setDraft((prev) => ({ ...prev, avatar }));
+    } catch (err) {
+      toast(errorText(err), 'error');
+    }
+  }
 
   async function save() {
     setSaving(true);
@@ -113,6 +128,42 @@ export function SettingsPage() {
         <div>
           {tab === 'general' && (
             <>
+              <div className="card">
+                <div className="card-title">头像</div>
+                <div className="row" style={{ gap: 16, alignItems: 'center' }}>
+                  <span className="avatar avatar-lg">
+                    {draft.avatar ? (
+                      <img src={draft.avatar} alt="头像" />
+                    ) : (
+                      session?.user.username.slice(0, 1).toUpperCase()
+                    )}
+                  </span>
+                  <div className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
+                    <div className="row" style={{ gap: 8 }}>
+                      <button type="button" className="btn sm" onClick={() => avatarInputRef.current?.click()}>
+                        上传头像
+                      </button>
+                      {draft.avatar && (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          onClick={() => setDraft({ ...draft, avatar: null })}
+                        >
+                          移除
+                        </button>
+                      )}
+                    </div>
+                    <p className="caption">支持 PNG / JPG / WebP，自动裁剪为 128×128；保存设置后生效。</p>
+                  </div>
+                </div>
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  hidden
+                  onChange={(event) => void pickAvatar(event)}
+                />
+              </div>
               <div className="card">
                 <div className="card-title">界面</div>
                 <div style={{ display: 'grid', gap: 18 }}>

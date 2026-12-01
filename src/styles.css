@@ -657,6 +657,7 @@ body.pane-resizing {
 
 .avatar {
   display: grid;
+  overflow: hidden;
   place-items: center;
   width: 30px;
   height: 30px;
@@ -730,6 +731,61 @@ body.pane-resizing {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   height: calc(100vh - var(--topbar));
+}
+
+.workbench.three {
+  grid-template-columns: var(--list) 6px minmax(0, 1fr);
+}
+
+.note-list-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+}
+
+.note-list-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 12px 10px;
+  border-bottom: 1px solid var(--subtle);
+}
+
+.note-list-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.note-list-title b {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-list-body {
+  flex: 1;
+  overflow: auto;
+  padding: 6px;
+}
+
+.note-list-body .note-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.note-list-body .note-row .snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .editor-pane {
