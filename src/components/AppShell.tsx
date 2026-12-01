@@ -7,7 +7,9 @@ import {
   BulbOutlined,
   DatabaseOutlined,
   DeleteOutlined,
+  FileAddOutlined,
   FileTextOutlined,
+  FolderAddOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -19,7 +21,7 @@ import {
   TranslationOutlined,
 } from '@ant-design/icons';
 import { api } from '../lib/api';
-import { canNavigate } from '../lib/events';
+import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
 import { baseName } from '../lib/paths';
@@ -43,6 +45,9 @@ export function AppShell() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
+  const treeParams = new URLSearchParams(location.search);
+  const currentDir = treeParams.get('dir') ?? '';
+  const currentShare = treeParams.get('share') ?? '';
   const [searchOpen, setSearchOpen] = useState(false);
   const sideWidth = usePaneWidth(
     'cloudjian.layout.side',
@@ -239,8 +244,31 @@ export function AppShell() {
           )}
         </nav>
 
-        {section === 'notes' && <div className="nav-grp">笔记本</div>}
-        {section === 'shared' && <div className="nav-grp">共享笔记</div>}
+        {(section === 'notes' || section === 'shared') && (
+          <div className="side-actions">
+            {section === 'notes' && (
+              <button type="button" className="side-action-card" onClick={() => requestNewNotebook(currentDir)}>
+                <FolderAddOutlined />
+                <span className="side-action-title">新建笔记本</span>
+                <span className="side-action-desc">使用笔记本整理知识</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="side-action-card"
+              onClick={() =>
+                requestNewNote({
+                  dir: currentDir,
+                  shareId: section === 'shared' ? currentShare : undefined,
+                })
+              }
+            >
+              <FileAddOutlined />
+              <span className="side-action-title">新建笔记</span>
+              <span className="side-action-desc">随时记录灵感</span>
+            </button>
+          </div>
+        )}
         {section === 'trash' && <div className="nav-grp">回收站笔记本</div>}
         {section === 'settings' && <div className="nav-grp">偏好</div>}
         {section === 'admin' && <div className="nav-grp">管理</div>}

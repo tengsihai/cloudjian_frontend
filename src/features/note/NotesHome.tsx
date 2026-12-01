@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { FileAddOutlined, FolderAddOutlined } from '@ant-design/icons';
+import { FolderOutlined } from '@ant-design/icons';
 import { api } from '../../lib/api';
-import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -12,24 +11,24 @@ import { errorText } from '../../app/ToastContext';
 type HomeTab = 'recent' | 'shared';
 
 /** 初始页：新建入口 + 最近 / 共享给我的 两个 Tab。 */
-export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; dir: string; shareId: string }) {
+export function NotesHome({ scope }: { scope: 'mine' | 'shared' }) {
   const navigate = useNavigate();
   const { uiLang } = usePreferences();
   const [tab, setTab] = useState<HomeTab>(scope === 'shared' ? 'shared' : 'recent');
 
   const recent = useQuery({
     queryKey: ['notes', 'home', 'recent'],
-    queryFn: () => api.getNotes({ all: true, include: 'snippet', sort: 'updated', page_size: 12 }),
+    queryFn: () => api.getNotes({ all: true, include: 'snippet', sort: 'updated', page_size: 20 }),
     enabled: tab === 'recent',
   });
   const shared = useQuery({
     queryKey: ['notes', 'home', 'shared'],
-    queryFn: () => api.getNotes({ scope: 'shared', include: 'snippet', sort: 'updated', page_size: 12 }),
+    queryFn: () => api.getNotes({ scope: 'shared', include: 'snippet', sort: 'updated', page_size: 20 }),
     enabled: tab === 'shared',
   });
 
   const active = tab === 'recent' ? recent : shared;
-  const items = active.data?.items ?? [];
+  const items = (active.data?.items ?? []).slice(0, 12);
 
   function open(item: NoteSummary) {
     if (item.level === 'owner') {
@@ -46,23 +45,6 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
 
   return (
     <div className="notes-home">
-      <div className="notes-home-head">
-        <h1>笔记</h1>
-        <span className="sp" />
-        {scope === 'mine' && (
-          <button type="button" className="btn" onClick={() => requestNewNotebook(dir)}>
-            <FolderAddOutlined /> 新建笔记本
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
-        >
-          <FileAddOutlined /> 新建笔记
-        </button>
-      </div>
-
       <div className="home-tabs" role="tablist">
         <button
           type="button"
@@ -101,7 +83,7 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
         </div>
       ) : items.length === 0 ? (
         <div className="empty-state" style={{ height: 260 }}>
-          <FolderAddOutlined style={{ fontSize: 40, color: 'var(--accent)' }} />
+          <FolderOutlined style={{ fontSize: 40, color: 'var(--accent)' }} />
           <strong>{tab === 'recent' ? '还没有笔记' : '还没有共享给你的笔记'}</strong>
           <span className="caption">{tab === 'recent' ? '点右上角「新建笔记」开始。' : '同事共享后会出现在这里。'}</span>
         </div>
