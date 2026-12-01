@@ -246,6 +246,13 @@ export function AppShell() {
 
         {(section === 'notes' || section === 'shared') && (
           <div className="side-actions">
+            {section === 'notes' && (
+              <button type="button" className="side-action-card" onClick={() => requestNewNotebook(currentDir)}>
+                <FolderAddOutlined />
+                <span className="side-action-title">新建笔记本</span>
+                <span className="side-action-desc">使用笔记本整理知识</span>
+              </button>
+            )}
             <button
               type="button"
               className="side-action-card"
@@ -257,14 +264,9 @@ export function AppShell() {
               }
             >
               <FileAddOutlined />
-              <span>新建笔记</span>
+              <span className="side-action-title">新建笔记</span>
+              <span className="side-action-desc">随时记录灵感</span>
             </button>
-            {section === 'notes' && (
-              <button type="button" className="side-action-card" onClick={() => requestNewNotebook(currentDir)}>
-                <FolderAddOutlined />
-                <span>新建笔记本</span>
-              </button>
-            )}
           </div>
         )}
         {section === 'trash' && <div className="nav-grp">回收站笔记本</div>}
