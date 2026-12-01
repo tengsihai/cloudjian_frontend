@@ -246,18 +246,6 @@ function MineDirNode({
           }
         }}
       >
-        <button
-          type="button"
-          className="tree-caret"
-          style={{ width: 14 }}
-          aria-label={open ? '收起' : '展开'}
-          onClick={(event) => {
-            event.stopPropagation();
-            setOpen((prev) => !prev);
-          }}
-        >
-          {caret(open)}
-        </button>
         <BookOutlined />
         {renaming ? (
           <input
@@ -322,7 +310,7 @@ function MineDirNode({
           </>
         )}
       </div>
-      {open && children.data?.items.filter((child) => child.type === 'dir').map((child) =>
+      {children.data?.items.filter((child) => child.type === 'dir').map((child) =>
         child.type === 'dir' ? (
           <MineDirNode
             key={child.path}
@@ -459,19 +447,13 @@ function SharedDirNode({
 }) {
   const go = useTreeNavigate();
   const root = share.target_dir ?? '';
-  const [open, setOpen] = useState(currentShare === share.share_id);
   const children = useQuery({
     queryKey: ['dirs', 'shared', share.share_id, root],
     queryFn: () => api.getDirs({ scope: 'shared', share_id: share.share_id, path: root }),
-    enabled: open,
+    enabled: true,
   });
 
-  useEffect(() => {
-    if (currentShare === share.share_id) setOpen(true);
-  }, [currentShare, share.share_id]);
-
   function selectDir() {
-    setOpen(true);
     if (currentShare !== share.share_id || currentDir !== root || !!activeNote) {
       go(`/shared?share=${share.share_id}&dir=${encodeURIComponent(root)}`);
     }
@@ -492,18 +474,6 @@ function SharedDirNode({
           }
         }}
       >
-        <button
-          type="button"
-          className="tree-caret"
-          style={{ width: 14 }}
-          aria-label={open ? '收起' : '展开'}
-          onClick={(event) => {
-            event.stopPropagation();
-            setOpen((prev) => !prev);
-          }}
-        >
-          {caret(open)}
-        </button>
         <BookOutlined />
         <span className="tree-label">{baseName(root)}</span>
         <span className={`badge ${share.level === 'edit' ? 'ok' : 'warn'}`}>
@@ -516,7 +486,7 @@ function SharedDirNode({
           />
         )}
       </div>
-      {open && children.data?.items.filter((child) => child.type === 'dir').map((child) =>
+      {children.data?.items.filter((child) => child.type === 'dir').map((child) =>
         child.type === 'dir' ? (
           <SharedChildDir
             key={child.path}
@@ -564,25 +534,13 @@ function SharedChildDir({
 }) {
   const go = useTreeNavigate();
   const shareId = item.share_id ?? currentShare;
-  const [open, setOpen] = useState(currentDir === item.path);
   const children = useQuery({
     queryKey: ['dirs', 'shared', shareId, item.path],
     queryFn: () => api.getDirs({ scope: 'shared', share_id: shareId, path: item.path }),
-    enabled: open,
+    enabled: true,
   });
 
-  useEffect(() => {
-    if (
-      currentShare === shareId &&
-      currentDir &&
-      (currentDir === item.path || currentDir.startsWith(`${item.path}/`))
-    ) {
-      setOpen(true);
-    }
-  }, [currentDir, currentShare, item.path, shareId]);
-
   function selectDir() {
-    setOpen(true);
     if (currentShare !== shareId || currentDir !== item.path || !!activeNote) {
       go(`/shared?share=${shareId}&dir=${encodeURIComponent(item.path)}`);
     }
@@ -602,18 +560,6 @@ function SharedChildDir({
           }
         }}
       >
-        <button
-          type="button"
-          className="tree-caret"
-          style={{ width: 14 }}
-          aria-label={open ? '收起' : '展开'}
-          onClick={(event) => {
-            event.stopPropagation();
-            setOpen((prev) => !prev);
-          }}
-        >
-          {caret(open)}
-        </button>
         <BookOutlined />
         <span className="tree-label">{item.name}</span>
         {item.level === 'edit' && (
@@ -623,7 +569,7 @@ function SharedChildDir({
           />
         )}
       </div>
-      {open && children.data?.items.filter((child) => child.type === 'dir').map((child) =>
+      {children.data?.items.filter((child) => child.type === 'dir').map((child) =>
         child.type === 'dir' ? (
           <SharedChildDir
             key={child.path}
