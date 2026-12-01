@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { FileAddOutlined, FolderAddOutlined, FolderOutlined } from '@ant-design/icons';
+import { BookOutlined, FileAddOutlined, FolderOutlined } from '@ant-design/icons';
 import { api } from '../../lib/api';
 import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
@@ -49,9 +49,11 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
       <div className="home-actions">
         {scope === 'mine' && (
           <button type="button" className="home-action-card" onClick={() => requestNewNotebook(dir)}>
-            <FolderAddOutlined />
-            <span className="home-action-title">新建笔记本</span>
-            <span className="home-action-desc">使用笔记本整理知识</span>
+            <BookOutlined />
+            <span className="home-action-body">
+              <span className="home-action-title">新建笔记本</span>
+              <span className="home-action-desc">使用笔记本整理知识</span>
+            </span>
           </button>
         )}
         <button
@@ -60,8 +62,10 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
           onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
         >
           <FileAddOutlined />
-          <span className="home-action-title">新建笔记</span>
-          <span className="home-action-desc">随时记录灵感</span>
+          <span className="home-action-body">
+            <span className="home-action-title">新建笔记</span>
+            <span className="home-action-desc">随时记录灵感</span>
+          </span>
         </button>
       </div>
 

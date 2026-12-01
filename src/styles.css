@@ -839,9 +839,9 @@ body.pane-resizing {
 
 .home-action-card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
   width: 220px;
   min-height: 96px;
   padding: 14px 16px;
@@ -858,9 +858,15 @@ body.pane-resizing {
 }
 
 .home-action-card .anticon {
-  margin-bottom: 4px;
   color: var(--accent);
-  font-size: 18px;
+  font-size: 20px;
+}
+
+.home-action-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .home-action-title {
