@@ -12,7 +12,7 @@ import { errorText } from '../../app/ToastContext';
 type HomeTab = 'recent' | 'shared';
 
 /** 初始页：新建入口 + 最近 / 共享给我的 两个 Tab。 */
-export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: string }) {
+export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; dir: string; shareId: string }) {
   const navigate = useNavigate();
   const { uiLang } = usePreferences();
   const [tab, setTab] = useState<HomeTab>(scope === 'shared' ? 'shared' : 'recent');
@@ -49,10 +49,16 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
       <div className="notes-home-head">
         <h1>笔记</h1>
         <span className="sp" />
-        <button type="button" className="btn" onClick={() => requestNewNotebook(dir)}>
-          <FolderAddOutlined /> 新建笔记本
-        </button>
-        <button type="button" className="btn primary" onClick={() => requestNewNote({ dir })}>
+        {scope === 'mine' && (
+          <button type="button" className="btn" onClick={() => requestNewNotebook(dir)}>
+            <FolderAddOutlined /> 新建笔记本
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
+        >
           <FileAddOutlined /> 新建笔记
         </button>
       </div>
