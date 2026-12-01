@@ -59,7 +59,11 @@ export function VersionDrawer({
       setRollbackTs(null);
       setCompareTs(null);
       onRestored(version?.content ?? currentContent, result.etag);
-      await queryClient.invalidateQueries({ queryKey: ['versions', noteId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['versions', noteId] }),
+        // 回滚后服务端正文与 ETag 已变，同步详情缓存，避免离开再回来沿用旧 ETag
+        queryClient.invalidateQueries({ queryKey: ['note', noteId] }),
+      ]);
     },
     onError: (err) => toast(`回滚失败：${errorText(err)}`, 'error'),
   });
