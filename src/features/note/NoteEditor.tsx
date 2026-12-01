@@ -50,8 +50,9 @@ const editorTheme = EditorView.theme({
     color: 'var(--ink-3)',
     borderRight: '1px solid var(--subtle)',
   },
-  '.cm-activeLine': { backgroundColor: 'var(--hover)' },
-  '.cm-activeLineGutter': { backgroundColor: 'var(--hover)' },
+  // 当前行底色必须半透明：选区层在内容层下方（z-index: -1），不透明底色会把选中高亮整个盖住
+  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--hover) 40%, transparent)' },
+  '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--hover) 40%, transparent)' },
   '.cm-scroller': { lineHeight: '1.75' },
   '&.cm-focused': { outline: 'none' },
 });
@@ -110,7 +111,19 @@ export function NoteEditor({
 
   useEffect(() => {
     const data = noteQuery.data;
-    if (!data || loaded) return;
+    if (!data) return;
+    if (loaded) {
+      // 已载入后服务端数据变化（重新拉取、可见性任务等）：本地没有未保存修改时跟随最新，
+      // 避免一直沿用旧 ETag 导致下次保存误报 412
+      if (dirty || !data.etag || data.etag === etag) return;
+      setTitle(data.title);
+      setContent(data.content);
+      setTags(data.tags);
+      setEtag(data.etag);
+      setUpdatedAt(data.updated_at);
+      setVersion(data.version);
+      return;
+    }
     setTitle(data.title);
     setContent(data.content);
     setTags(data.tags);
@@ -129,7 +142,7 @@ export function NoteEditor({
     } catch {
       localStorage.removeItem(draftKey);
     }
-  }, [noteQuery.data, loaded, draftKey, profile.editor_mode]);
+  }, [noteQuery.data, loaded, dirty, etag, draftKey, profile.editor_mode]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -170,6 +183,8 @@ export function NoteEditor({
 
   async function refetchServer() {
     const fresh = await api.getNote(noteId);
+    // 冲突时读到的服务端版本也要写回缓存，避免「放弃我的修改」后再离开/返回仍沿用旧 ETag
+    queryClient.setQueryData(['note', noteId], fresh);
     setConflict(fresh);
   }
 
@@ -192,6 +207,20 @@ export function NoteEditor({
       setDirty(false);
       setDraft(null);
       localStorage.removeItem(draftKey);
+      // 保存成功后必须同步笔记详情缓存，否则离开再回来会命中旧的 ETag，下次保存误报 412
+      queryClient.setQueryData<LoadedNote>(['note', noteId], (prev) =>
+        prev
+          ? {
+              ...prev,
+              title: input.title,
+              content: input.content,
+              tags: input.tags,
+              version: result.version,
+              updated_at: result.updated_at,
+              etag: result.etag,
+            }
+          : prev,
+      );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
