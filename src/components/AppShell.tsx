@@ -28,7 +28,7 @@ import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
 import { TaskCenterProvider } from '../app/TaskCenter';
 import { useToast } from '../app/ToastContext';
-import { TrashTree } from './SidebarTree';
+import { MineTree, SharedTree, TrashTree } from './SidebarTree';
 import { SearchPalette } from './SearchPalette';
 
 const LANG_LABEL: Record<UiLang, string> = {
@@ -88,7 +88,7 @@ export function AppShell() {
   const crumb = useMemo(() => {
     const dir = new URLSearchParams(location.search).get('dir') ?? '';
     const map: Record<string, string> = {
-      notes: '我的笔记',
+      notes: '笔记',
       shared: '共享给我',
       trash: '回收站',
       settings: '个人设置',
@@ -192,7 +192,7 @@ export function AppShell() {
             }}
           >
             <FileTextOutlined />
-            <span className="nav-label">我的笔记</span>
+            <span className="nav-label">笔记</span>
           </Link>
           <Link
             to="/shared"
@@ -239,10 +239,14 @@ export function AppShell() {
           )}
         </nav>
 
-        {section === 'trash' && <div className="nav-grp">回收站目录</div>}
+        {section === 'notes' && <div className="nav-grp">笔记本</div>}
+        {section === 'shared' && <div className="nav-grp">共享笔记</div>}
+        {section === 'trash' && <div className="nav-grp">回收站笔记本</div>}
         {section === 'settings' && <div className="nav-grp">偏好</div>}
         {section === 'admin' && <div className="nav-grp">管理</div>}
 
+        {section === 'notes' && <MineTree />}
+        {section === 'shared' && <SharedTree />}
         {section === 'trash' && <TrashTree />}
         {section === 'settings' && (
           <div className="tree">

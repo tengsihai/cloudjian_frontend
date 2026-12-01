@@ -449,6 +449,13 @@ body.pane-resizing {
   letter-spacing: 0.04em;
 }
 
+.sidebar > .tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 8px 12px;
+}
+
 .nav {
   display: flex;
   flex-direction: column;
@@ -674,8 +681,12 @@ body.pane-resizing {
 /* ── Workbench ─────────────────────────────────────────────── */
 .workbench {
   display: grid;
-  grid-template-columns: var(--list) 6px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   height: calc(100vh - var(--topbar));
+}
+
+.editor-pane {
+  height: 100%;
 }
 
 .list-pane {
@@ -798,6 +809,95 @@ body.pane-resizing {
   min-width: 0;
   overflow: hidden;
   background: var(--base);
+}
+
+.notes-home {
+  height: 100%;
+  overflow: auto;
+  padding: 28px 40px 64px;
+}
+
+.notes-home-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.notes-home-head h1 {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.home-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--subtle);
+}
+
+.home-tabs button {
+  padding: 8px 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+.home-tabs button.on {
+  border-color: var(--accent);
+  color: var(--ink-1);
+  font-weight: 500;
+}
+
+.note-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.note-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 132px;
+  padding: 16px 18px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  text-align: left;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.note-card:hover {
+  border-color: var(--strong);
+  box-shadow: var(--shadow-pop);
+}
+
+.note-card b {
+  overflow: hidden;
+  color: var(--ink-1);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-card .snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.note-card .meta {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  color: var(--ink-3);
+  font-size: 12px;
 }
 
 .editor-scroll {

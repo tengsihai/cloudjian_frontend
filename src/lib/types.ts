@@ -31,7 +31,7 @@ export interface DirItem {
   owner_name: string | null;
   level: Level;
   name: string;
-  /** 笔记标题（note 项）；目录为 null。树节点显示它，path/name 仍是文件名。 */
+  /** 笔记标题（note 项）；笔记本为 null。树节点显示它，path/name 仍是文件名。 */
   title?: string | null;
   type: 'dir' | 'note';
   note_id: string | null;
@@ -53,6 +53,8 @@ export interface NoteSummary {
   version: number;
   visibility: Visibility;
   own_share?: boolean;
+  owner_name?: string | null;
+  snippet?: string;
 }
 
 export interface NoteContributor {
