@@ -45,18 +45,24 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('cloudjian.sidebar.collapsed') === '1');
-  const sideWidth = usePaneWidth('cloudjian.layout.side', 216, 200, () => {
-    const list = Number(localStorage.getItem('cloudjian.layout.list')) || 336;
-    return Math.max(200, Math.min(360, window.innerWidth - list - 480 - 12));
-  });
+  const sideWidth = usePaneWidth(
+    'cloudjian.layout.side',
+    localStorage.getItem('cloudjian.sidebar.collapsed') === '1' ? 76 : 216,
+    76,
+    () => {
+      const list = Number(localStorage.getItem('cloudjian.layout.list')) || 336;
+      return Math.max(76, Math.min(360, window.innerWidth - list - 480 - 12));
+    },
+  );
+  // 拖到 128px 以下自动进入图标栏形态；再往左最小 76px
+  const rail = sideWidth.width <= 128;
+
+  useEffect(() => {
+    localStorage.setItem('cloudjian.sidebar.collapsed', rail ? '1' : '0');
+  }, [rail]);
 
   function toggleSidebar() {
-    setCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem('cloudjian.sidebar.collapsed', next ? '1' : '0');
-      return next;
-    });
+    sideWidth.setWidth(rail ? 216 : 76);
   }
 
   const trash = useQuery({ queryKey: ['trash', 'count'], queryFn: () => api.getTrash({ depth: 0 }) });
@@ -142,10 +148,10 @@ export function AppShell() {
   return (
     <TaskCenterProvider>
       <div
-        className={`app-shell${collapsed ? ' side-collapsed' : ''}`}
+        className="app-shell"
         style={{ '--side': `${sideWidth.width}px` } as CSSProperties}
       >
-      <aside className={`sidebar${collapsed ? ' collapsed' : ''}`}>
+      <aside className={`sidebar${rail ? ' collapsed' : ''}`}>
         <div className="brand">
           <div className="brand-mark">云</div>
           <div className="brand-name">
@@ -155,11 +161,11 @@ export function AppShell() {
           <button
             type="button"
             className="icon-btn side-toggle"
-            aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
-            title={collapsed ? '展开侧边栏' : '收起侧边栏'}
+            aria-label={rail ? '展开侧边栏' : '收起侧边栏'}
+            title={rail ? '展开侧边栏' : '收起侧边栏'}
             onClick={toggleSidebar}
           >
-            {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            {rail ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
           </button>
         </div>
 
@@ -264,15 +270,13 @@ export function AppShell() {
         </Dropdown>
       </aside>
 
-      {!collapsed && (
-        <div
-          className="pane-splitter"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="调整导航栏宽度"
-          onPointerDown={sideWidth.startDrag}
-        />
-      )}
+      <div
+        className="pane-splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="调整导航栏宽度"
+        onPointerDown={sideWidth.startDrag}
+      />
 
       <div className="main">
         <SessionBar />
