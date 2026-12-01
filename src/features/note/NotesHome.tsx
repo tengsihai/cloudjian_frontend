@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { FolderOutlined } from '@ant-design/icons';
+import { FileAddOutlined, FolderAddOutlined, FolderOutlined } from '@ant-design/icons';
 import { api } from '../../lib/api';
+import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -11,7 +12,7 @@ import { errorText } from '../../app/ToastContext';
 type HomeTab = 'recent' | 'shared';
 
 /** 初始页：新建入口 + 最近 / 共享给我的 两个 Tab。 */
-export function NotesHome({ scope }: { scope: 'mine' | 'shared' }) {
+export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; dir: string; shareId: string }) {
   const navigate = useNavigate();
   const { uiLang } = usePreferences();
   const [tab, setTab] = useState<HomeTab>(scope === 'shared' ? 'shared' : 'recent');
@@ -45,6 +46,25 @@ export function NotesHome({ scope }: { scope: 'mine' | 'shared' }) {
 
   return (
     <div className="notes-home">
+      <div className="home-actions">
+        {scope === 'mine' && (
+          <button type="button" className="home-action-card" onClick={() => requestNewNotebook(dir)}>
+            <FolderAddOutlined />
+            <span className="home-action-title">新建笔记本</span>
+            <span className="home-action-desc">使用笔记本整理知识</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className="home-action-card"
+          onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
+        >
+          <FileAddOutlined />
+          <span className="home-action-title">新建笔记</span>
+          <span className="home-action-desc">随时记录灵感</span>
+        </button>
+      </div>
+
       <div className="home-tabs" role="tablist">
         <button
           type="button"
