@@ -54,6 +54,7 @@ export function MineTree() {
   const location = useLocation();
   const currentDir = new URLSearchParams(location.search).get('dir') ?? '';
   const match = useMatch('/notes/:noteId');
+  const [open, setOpen] = useState(true);
   const { session } = useAuth();
   const userUuid = session?.user.user_uuid ?? 'anonymous';
   const root = useQuery({
@@ -81,23 +82,41 @@ export function MineTree() {
 
   return (
     <div className="tree">
-      <button
-        type="button"
-        className={`tree-node${!currentDir && !match ? ' on' : ''}`}
+      <div
+        className="tree-node tree-root"
+        role="button"
+        tabIndex={0}
         onClick={() => go('/notes')}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') go('/notes');
+        }}
       >
-        <span className="tree-caret" />
+        <button
+          type="button"
+          className="tree-caret"
+          style={{ width: 14 }}
+          aria-label={open ? '收起笔记本' : '展开笔记本'}
+          onClick={(event) => {
+            event.stopPropagation();
+            setOpen((prev) => !prev);
+          }}
+        >
+          {caret(open)}
+        </button>
         <InboxOutlined />
         <span className="tree-label">全部笔记</span>
-      </button>
-      {root.data?.items.map((item) =>
-        item.type === 'dir' ? (
-          <MineDirNode key={item.path} item={item} depth={0} currentDir={currentDir} activeNote={match?.params.noteId ?? null} />
-        ) : (
-          <MineNoteNode key={item.path} item={item} depth={0} activeNote={match?.params.noteId ?? null} />
-        ),
+      </div>
+      {open &&
+        root.data?.items.map((item) =>
+          item.type === 'dir' ? (
+            <MineDirNode key={item.path} item={item} depth={0} currentDir={currentDir} activeNote={match?.params.noteId ?? null} />
+          ) : (
+            <MineNoteNode key={item.path} item={item} depth={0} activeNote={match?.params.noteId ?? null} />
+          ),
+        )}
+      {open && root.data?.items.length === 0 && (
+        <p className="caption" style={{ padding: '8px 10px' }}>还没有笔记本</p>
       )}
-      {root.data?.items.length === 0 && <p className="caption" style={{ padding: '8px 10px' }}>还没有笔记本</p>}
     </div>
   );
 }
