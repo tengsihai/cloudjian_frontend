@@ -16,7 +16,6 @@ import {
   FileTextOutlined,
   InfoCircleOutlined,
   HistoryOutlined,
-  LinkOutlined,
   LockOutlined,
   MoreOutlined,
   PictureOutlined,
@@ -34,6 +33,7 @@ import { usePreferences } from '../../app/PreferencesContext';
 import { useTaskCenter } from '../../app/TaskCenter';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog } from '../../components/Overlays';
+import { PublicIcon } from '../../components/icons';
 import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
@@ -636,7 +636,7 @@ export function NoteEditor({
                     aria-label={note.visibility === 'public' ? '设为私有' : '设为公开'}
                     onClick={() => void toggleVisibility()}
                   >
-                    {note.visibility === 'public' ? <LinkOutlined /> : <LockOutlined />}
+                    {note.visibility === 'public' ? <PublicIcon /> : <LockOutlined />}
                   </button>
                 </Tooltip>
                 <Tooltip title="删除（移入回收站）">
