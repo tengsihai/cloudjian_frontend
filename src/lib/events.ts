@@ -4,9 +4,20 @@ export interface NewNoteRequest {
 }
 
 const NEW_NOTE_EVENT = 'cloudjian:new-note';
+const NEW_NOTEBOOK_EVENT = 'cloudjian:new-notebook';
 
 export function requestNewNote(detail: NewNoteRequest = {}) {
   window.dispatchEvent(new CustomEvent<NewNoteRequest>(NEW_NOTE_EVENT, { detail }));
+}
+
+export function requestNewNotebook(dir = '') {
+  window.dispatchEvent(new CustomEvent<string>(NEW_NOTEBOOK_EVENT, { detail: dir }));
+}
+
+export function onNewNotebook(handler: (dir: string) => void) {
+  const listener = (event: Event) => handler((event as CustomEvent<string>).detail ?? '');
+  window.addEventListener(NEW_NOTEBOOK_EVENT, listener);
+  return () => window.removeEventListener(NEW_NOTEBOOK_EVENT, listener);
 }
 
 export function onNewNote(handler: (detail: NewNoteRequest) => void) {

@@ -79,7 +79,7 @@ export function TrashPage() {
           ? { scope: 'note', note_id: item.note_id ?? undefined }
           : { scope: 'dir', path: item.path },
       );
-      track(job_id, item.type === 'note' ? '正在彻底删除笔记…' : '正在彻底删除目录…', refresh);
+      track(job_id, item.type === 'note' ? '正在彻底删除笔记…' : '正在彻底删除笔记本…', refresh);
       toast('已开始彻底删除');
       setPurgeTarget(null);
       setSelected(null);
@@ -199,7 +199,7 @@ export function TrashPage() {
             </div>
           ))}
           {!trash.isLoading && items.length === 0 && (
-            <EmptyState title="回收站是空的" hint="删除的笔记和目录会在这里保留 30 天。" />
+            <EmptyState title="回收站是空的" hint="删除的笔记和笔记本会在这里保留 30 天。" />
           )}
         </div>
       </section>
@@ -212,7 +212,7 @@ export function TrashPage() {
                 {selectedItem.name.replace(/\.md$/, '')}
               </h1>
               <p className="caption" style={{ marginBottom: 24 }}>
-                {selectedItem.type === 'dir' ? '目录' : '笔记'} · 删除于{' '}
+                {selectedItem.type === 'dir' ? '笔记本' : '笔记'} · 删除于{' '}
                 {formatDateTime(selectedItem.deleted_at, uiLang)}
               </p>
               <dl className="kv">
@@ -249,7 +249,7 @@ export function TrashPage() {
         title="彻底删除"
         body={
           purgeTarget
-            ? `「${purgeTarget.name}」及其内容会被物理删除，无法恢复。${purgeTarget.type === 'dir' ? '目录下的所有笔记和图片会一并删除。' : ''}`
+            ? `「${purgeTarget.name}」及其内容会被物理删除，无法恢复。${purgeTarget.type === 'dir' ? '笔记本下的所有笔记和图片会一并删除。' : ''}`
             : ''
         }
         confirmText="彻底删除"

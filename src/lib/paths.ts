@@ -17,7 +17,7 @@ export function joinPath(...parts: Array<string | null | undefined>) {
     .replace(/^\/|\/$/g, '');
 }
 
-/** 共享内容的展示位置：根用共享名，子目录用「共享名/相对路径」，note 级共享显示「共享笔记」。 */
+/** 共享内容的展示位置：根用共享名，子笔记本用「共享名/相对路径」，note 级共享显示「共享笔记」。 */
 export function sharedLocation(relativePath: string | null | undefined, shareRootName: string | null | undefined) {
   if (relativePath === null) return '共享笔记';
   if (!shareRootName) return relativePath || '';

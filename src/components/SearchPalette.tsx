@@ -7,7 +7,7 @@ import type { SearchHit } from '../lib/types';
 import { sharedLocation } from '../lib/paths';
 
 const GROUP_LABEL: Record<SearchHit['origin'], string> = {
-  own: '我的笔记',
+  own: '笔记',
   shared: '共享给我',
   public: '公开',
 };

@@ -115,34 +115,39 @@ export const realApi = {
 
   async getNotes(params: {
     category_path?: string;
+    scope?: 'mine' | 'shared';
     all?: boolean;
+    include?: 'snippet';
     sort?: 'updated' | 'created' | 'title';
     tag?: string;
     page?: number;
     page_size?: number;
   }): Promise<NotePage> {
-    const res = await request<{
-      items: Array<Omit<NoteSummary, 'relative_path' | 'share_root_name' | 'share_id' | 'level'>>;
-      page: number;
-      page_size: number;
-      has_more: boolean;
-    }>('GET', '/notes', {
-      query: {
-        category_path: params.all ? undefined : (params.category_path ?? ''),
-        sort: params.sort,
-        tag: params.tag,
-        page: params.page,
-        page_size: params.page_size,
+    const res = await request<{ items: NoteSummary[]; page: number; page_size: number; has_more: boolean }>(
+      'GET',
+      '/notes',
+      {
+        query: {
+          scope: params.scope,
+          category_path: params.all || params.scope === 'shared' ? undefined : (params.category_path ?? ''),
+          all: params.all ? 'true' : undefined,
+          include: params.include,
+          sort: params.sort,
+          tag: params.tag,
+          page: params.page,
+          page_size: params.page_size,
+        },
       },
-    });
+    );
     return {
       ...res.data,
       items: res.data.items.map((item) => ({
         ...item,
-        relative_path: item.category_path,
-        share_root_name: null,
-        share_id: null,
-        level: 'owner' as const,
+        relative_path: item.relative_path ?? item.category_path,
+        share_root_name: item.share_root_name ?? null,
+        share_id: item.share_id ?? null,
+        level: item.level ?? 'owner',
+        owner_name: item.owner_name ?? null,
       })),
     };
   },

@@ -8,6 +8,7 @@ import {
   FolderOutlined,
   InboxOutlined,
   PlusOutlined,
+  ShareAltOutlined,
 } from '@ant-design/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../app/AuthContext';
@@ -18,6 +19,7 @@ import { canNavigate, requestNewNote } from '../lib/events';
 import type { DirItem, ShareItem } from '../lib/types';
 import { baseName, dirName, joinPath } from '../lib/paths';
 import { ConfirmDialog } from './Overlays';
+import { ShareDrawer } from '../features/note/ShareDrawer';
 
 function caret(open: boolean) {
   return open ? '▾' : '▸';
@@ -95,7 +97,7 @@ export function MineTree() {
           <MineNoteNode key={item.path} item={item} depth={0} activeNote={match?.params.noteId ?? null} />
         ),
       )}
-      {root.data?.items.length === 0 && <p className="caption" style={{ padding: '8px 10px' }}>还没有目录</p>}
+      {root.data?.items.length === 0 && <p className="caption" style={{ padding: '8px 10px' }}>还没有笔记本</p>}
     </div>
   );
 }
@@ -122,6 +124,7 @@ function MineDirNode({
   const [draft, setDraft] = useState(item.name);
   const [deleting, setDeleting] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const children = useQuery({
     queryKey: ['dirs', 'mine', userUuid, item.path],
     queryFn: () => api.getDirs({ scope: 'mine', path: item.path }),
@@ -170,7 +173,7 @@ function MineDirNode({
       return;
     }
     if (!name || /[\\/]/.test(name) || name.startsWith('.')) {
-      toast('目录名不能为空，不能含 / 或 \\，也不能以 . 开头', 'error');
+      toast('笔记本名不能为空，不能含 / 或 \\，也不能以 . 开头', 'error');
       return;
     }
     const oldPath = item.path;
@@ -186,7 +189,7 @@ function MineDirNode({
           go(`/notes?dir=${encodeURIComponent(`${targetPath}${currentDir.slice(oldPath.length)}`)}`);
         }
       });
-      toast('已开始重命名目录');
+      toast('已开始重命名笔记本');
     } catch (err) {
       toast(`重命名失败：${errorText(err)}`, 'error');
     }
@@ -202,7 +205,7 @@ function MineDirNode({
         refreshTree();
         if (currentDir === oldPath || currentDir.startsWith(`${oldPath}/`)) go('/notes');
       });
-      toast('目录已移入回收站');
+      toast('笔记本已移入回收站');
     } catch (err) {
       toast(`删除失败：${errorText(err)}`, 'error');
     } finally {
@@ -242,7 +245,7 @@ function MineDirNode({
             className="tree-rename"
             value={draft}
             autoFocus
-            aria-label="新目录名"
+            aria-label="新笔记本名"
             onClick={(event) => event.stopPropagation()}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -268,6 +271,18 @@ function MineDirNode({
               }}
             >
               <EditOutlined />
+            </button>
+            <button
+              type="button"
+              className="tree-add"
+              title={`分享「${item.name}」`}
+              aria-label={`分享「${item.name}」`}
+              onClick={(event) => {
+                event.stopPropagation();
+                setShareOpen(true);
+              }}
+            >
+              <ShareAltOutlined />
             </button>
             <button
               type="button"
@@ -303,12 +318,17 @@ function MineDirNode({
       )}
       <ConfirmDialog
         open={confirming}
-        title="删除目录"
+        title="删除笔记本"
         body={`「${item.name}」及其中的全部笔记会移入回收站，30 天内可恢复。`}
         confirmText="删除"
         busy={deleting}
         onConfirm={() => void removeDir()}
         onClose={() => setConfirming(false)}
+      />
+      <ShareDrawer
+        open={shareOpen}
+        target={{ type: 'dir', dir: item.path, title: item.name }}
+        onClose={() => setShareOpen(false)}
       />
     </>
   );
@@ -445,7 +465,7 @@ function SharedDirNode({
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
-        title={`${share.owner_name} 共享的目录`}
+        title={`${share.owner_name} 共享的笔记本`}
         onClick={selectDir}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {

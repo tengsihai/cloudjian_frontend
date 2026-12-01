@@ -88,9 +88,9 @@ export function ShareDrawer({
 
   return (
     <>
-      <Drawer open={open} title={target.type === 'dir' ? `分享目录 · ${target.title}` : `分享笔记 · ${target.title}`} onClose={onClose}>
+      <Drawer open={open} title={target.type === 'dir' ? `分享笔记本 · ${target.title}` : `分享笔记 · ${target.title}`} onClose={onClose}>
         <p className="caption" style={{ marginBottom: 12 }}>
-          共享给团队成员后，对方会在「共享给我」中看到{target.type === 'dir' ? '这个目录' : '这篇笔记'}。
+          共享给团队成员后，对方会在「共享给我」中看到{target.type === 'dir' ? '这个笔记本' : '这篇笔记'}。
         </p>
 
         <label className="label" htmlFor="share-search">添加成员</label>

@@ -16,7 +16,7 @@ function ErrorPage({ code, title, hint }: { code: string; title: string; hint: s
         <h1 className="h1" style={{ margin: '18px 0 8px' }}>{code}</h1>
         <p style={{ color: 'var(--ink-2)' }}>{title}</p>
         <p className="caption" style={{ margin: '4px 0 24px' }}>{hint}</p>
-        <Link to="/notes" className="btn primary">返回我的笔记</Link>
+        <Link to="/notes" className="btn primary">返回笔记</Link>
       </div>
     </div>
   );
