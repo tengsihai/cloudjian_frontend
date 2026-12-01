@@ -47,15 +47,6 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
   return (
     <div className="notes-home">
       <div className="home-actions">
-        {scope === 'mine' && (
-          <button type="button" className="home-action-card" onClick={() => requestNewNotebook(dir)}>
-            <BookOutlined />
-            <span className="home-action-body">
-              <span className="home-action-title">新建笔记本</span>
-              <span className="home-action-desc">使用笔记本整理知识</span>
-            </span>
-          </button>
-        )}
         <button
           type="button"
           className="home-action-card"
@@ -67,6 +58,15 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
             <span className="home-action-desc">随时记录灵感</span>
           </span>
         </button>
+        {scope === 'mine' && (
+          <button type="button" className="home-action-card" onClick={() => requestNewNotebook(dir)}>
+            <BookOutlined />
+            <span className="home-action-body">
+              <span className="home-action-title">新建笔记本</span>
+              <span className="home-action-desc">使用笔记本整理知识</span>
+            </span>
+          </button>
+        )}
       </div>
 
       <div className="home-tabs" role="tablist">

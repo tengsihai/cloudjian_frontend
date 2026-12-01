@@ -4,13 +4,16 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
+  BookOutlined,
   BulbOutlined,
   DatabaseOutlined,
   DeleteOutlined,
+  FileAddOutlined,
   FileTextOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  PlusOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
   SettingOutlined,
@@ -19,7 +22,7 @@ import {
   TranslationOutlined,
 } from '@ant-design/icons';
 import { api } from '../lib/api';
-import { canNavigate } from '../lib/events';
+import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
 import { baseName } from '../lib/paths';
@@ -84,6 +87,10 @@ export function AppShell() {
     if (location.pathname.startsWith('/admin')) return 'admin';
     return 'notes';
   }, [location.pathname]);
+
+  const treeParams = new URLSearchParams(location.search);
+  const currentDir = treeParams.get('dir') ?? '';
+  const currentShare = treeParams.get('share') ?? '';
 
   const crumb = useMemo(() => {
     const dir = new URLSearchParams(location.search).get('dir') ?? '';
@@ -156,6 +163,33 @@ export function AppShell() {
     </Dropdown>
   );
 
+  const sideToggle = (
+    <button
+      type="button"
+      className="icon-btn side-toggle"
+      aria-label={rail ? '展开侧边栏' : '收起侧边栏'}
+      title={rail ? '展开侧边栏' : '收起侧边栏'}
+      onClick={toggleSidebar}
+    >
+      {rail ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+    </button>
+  );
+
+  const createMenu: MenuProps = {
+    items: [
+      { key: 'note', icon: <FileAddOutlined />, label: '新建笔记' },
+      ...(section === 'notes'
+        ? [{ key: 'notebook', icon: <BookOutlined />, label: '新建笔记本' }]
+        : []),
+    ],
+    onClick: ({ key }) => {
+      if (key === 'note') {
+        requestNewNote({ dir: currentDir, shareId: section === 'shared' ? currentShare : undefined });
+      }
+      if (key === 'notebook') requestNewNotebook(currentDir);
+    },
+  };
+
   return (
     <TaskCenterProvider>
       <div
@@ -170,17 +204,31 @@ export function AppShell() {
               云笺
               <small>CloudJian</small>
             </div>
+            {!rail && sideToggle}
             {!rail && userAvatar}
           </div>
-          <button
-            type="button"
-            className="icon-btn side-toggle"
-            aria-label={rail ? '展开侧边栏' : '收起侧边栏'}
-            title={rail ? '展开侧边栏' : '收起侧边栏'}
-            onClick={toggleSidebar}
-          >
-            {rail ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-          </button>
+          {rail && sideToggle}
+        </div>
+
+        <div className="side-tools">
+          {rail ? (
+            <button type="button" className="icon-btn" aria-label="搜索笔记" onClick={() => setSearchOpen(true)}>
+              <SearchOutlined />
+            </button>
+          ) : (
+            <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
+              <SearchOutlined />
+              <span>搜索笔记</span>
+              <span className="kbd">Ctrl K</span>
+            </button>
+          )}
+          {(section === 'notes' || section === 'shared') && (
+            <Dropdown menu={createMenu} trigger={['click']} placement="bottomRight">
+              <button type="button" className="icon-btn side-plus" aria-label="新建">
+                <PlusOutlined />
+              </button>
+            </Dropdown>
+          )}
         </div>
 
         <nav className="nav">
@@ -297,11 +345,6 @@ export function AppShell() {
             )}
           </div>
           <span className="sp" />
-          <button type="button" className="search-entry" onClick={() => setSearchOpen(true)}>
-            <SearchOutlined />
-            搜索笔记
-            <span className="kbd">Ctrl K</span>
-          </button>
           <div className="top-actions">
             <Dropdown menu={langMenu} trigger={['click']} placement="bottomRight">
               <Tooltip title={`界面语言：${LANG_LABEL[uiLang]}`}>
