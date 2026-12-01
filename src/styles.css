@@ -582,12 +582,22 @@ body.pane-resizing {
   display: inline-flex;
 }
 
-.side-user {
-  display: flex;
+.user-avatar {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  border-radius: var(--r-full);
+}
+
+.brand-row .user-avatar {
+  margin-left: auto;
+}
+
+.side-user-rail {
+  display: flex;
+  justify-content: center;
   margin-top: auto;
-  padding: 12px 14px;
+  padding: 12px 0 14px;
   border-top: 1px solid var(--subtle);
 }
 
@@ -601,21 +611,6 @@ body.pane-resizing {
   color: var(--accent);
   font-size: 12px;
   font-weight: 600;
-}
-
-.side-user .meta {
-  min-width: 0;
-}
-
-.side-user .meta b {
-  display: block;
-  font-size: 13px;
-}
-
-.side-user .meta span {
-  display: block;
-  color: var(--ink-3);
-  font-size: 11.5px;
 }
 
 .main {
@@ -2141,9 +2136,7 @@ input[type="checkbox"] {
 .sidebar.collapsed .nav-label,
 .sidebar.collapsed .nav .count,
 .sidebar.collapsed .nav-grp,
-.sidebar.collapsed .tree,
-.sidebar.collapsed .side-user .meta,
-.sidebar.collapsed .side-user > .sp {
+.sidebar.collapsed .tree {
   display: none;
 }
 
@@ -2157,10 +2150,6 @@ input[type="checkbox"] {
   gap: 0;
 }
 
-.sidebar.collapsed .side-user {
-  justify-content: center;
-  padding: 12px 0;
-}
 
 /* ── CodeMirror editor ────────────────────────────────────── */
 .md-cm {

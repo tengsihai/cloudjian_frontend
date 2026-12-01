@@ -17,7 +17,6 @@ import {
   ShareAltOutlined,
   TeamOutlined,
   TranslationOutlined,
-  UserOutlined,
 } from '@ant-design/icons';
 import { api } from '../lib/api';
 import { canNavigate } from '../lib/events';
@@ -144,6 +143,18 @@ export function AppShell() {
 
   const isAdmin = session?.user.role === 'admin';
   const trashCount = trash.data?.total ?? 0;
+  const userAvatar = (
+    <Dropdown menu={userMenu} trigger={['click']} placement={rail ? 'topLeft' : 'bottomRight'}>
+      <button
+        type="button"
+        className="user-avatar"
+        aria-label={session?.user.username}
+        title={session?.user.username}
+      >
+        <span className="avatar">{session?.user.username.slice(0, 1).toUpperCase()}</span>
+      </button>
+    </Dropdown>
+  );
 
   return (
     <TaskCenterProvider>
@@ -159,6 +170,7 @@ export function AppShell() {
               云笺
               <small>CloudJian</small>
             </div>
+            {!rail && userAvatar}
           </div>
           <button
             type="button"
@@ -259,17 +271,7 @@ export function AppShell() {
           </div>
         )}
 
-        <Dropdown menu={userMenu} trigger={['click']} placement="topLeft">
-          <button type="button" className="side-user" style={{ width: '100%', textAlign: 'left' }}>
-            <div className="avatar">{session?.user.username.slice(0, 1).toUpperCase()}</div>
-            <div className="meta">
-              <b>{session?.user.username}</b>
-              <span>{isAdmin ? '管理员' : '成员'}</span>
-            </div>
-            <span className="sp" />
-            <UserOutlined />
-          </button>
-        </Dropdown>
+        {rail && <div className="side-user-rail">{userAvatar}</div>}
       </aside>
 
       <div
