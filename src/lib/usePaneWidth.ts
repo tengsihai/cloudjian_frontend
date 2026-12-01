@@ -52,5 +52,5 @@ export function usePaneWidth(
     [maxOf, min, width],
   );
 
-  return { width, startDrag };
+  return { width, setWidth, startDrag };
 }

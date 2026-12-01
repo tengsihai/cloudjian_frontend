@@ -800,7 +800,7 @@ body.pane-resizing {
 }
 
 .editor-inner {
-  max-width: 1120px;
+  max-width: none;
   margin: 0 auto;
   padding: 34px 48px 96px;
 }
@@ -2112,14 +2112,6 @@ input[type="checkbox"] {
 }
 
 /* ── Sidebar collapse ─────────────────────────────────────── */
-.app-shell.side-collapsed {
-  grid-template-columns: 64px minmax(0, 1fr);
-}
-
-.app-shell.side-collapsed > .pane-splitter {
-  display: none;
-}
-
 .sidebar.collapsed .brand {
   justify-content: center;
   gap: 6px;
