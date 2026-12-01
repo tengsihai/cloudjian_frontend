@@ -3,6 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dropdown, Tooltip } from 'antd';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
+import { languages } from '@codemirror/language-data';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from 'antd';
 import {
@@ -56,6 +59,20 @@ const editorTheme = EditorView.theme({
   '.cm-scroller': { lineHeight: '1.75' },
   '&.cm-focused': { outline: 'none' },
 });
+
+/** 代码块/内联代码的语法高亮：颜色走主题变量，明暗两套自动切换，避免默认浅色配色在暗色下看不清。 */
+const codeHighlight = HighlightStyle.define([
+  { tag: [t.keyword, t.modifier, t.self], color: 'var(--info)' },
+  { tag: [t.string, t.special(t.string), t.regexp], color: 'var(--success)' },
+  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--warning)' },
+  { tag: t.comment, color: 'var(--ink-3)', fontStyle: 'italic' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.function(t.definition(t.variableName))], color: 'var(--accent)' },
+  { tag: [t.typeName, t.className, t.namespace], color: 'var(--warning)' },
+  { tag: [t.tagName, t.invalid], color: 'var(--danger)' },
+  { tag: [t.attributeName, t.propertyName], color: 'var(--info)' },
+  { tag: [t.operator, t.punctuation, t.bracket, t.separator], color: 'var(--ink-2)' },
+  { tag: t.link, color: 'var(--info)', textDecoration: 'underline' },
+]);
 type LoadedNote = NoteDetail & { etag: string };
 
 interface DraftPayload {
@@ -655,7 +672,12 @@ export function NoteEditor({
                     bracketMatching: true,
                     closeBrackets: true,
                   }}
-                  extensions={[markdown(), EditorView.lineWrapping, editorTheme]}
+                  extensions={[
+                    markdown({ codeLanguages: languages }),
+                    syntaxHighlighting(codeHighlight),
+                    EditorView.lineWrapping,
+                    editorTheme,
+                  ]}
                   onCreateEditor={(view) => {
                     viewRef.current = view;
                   }}
