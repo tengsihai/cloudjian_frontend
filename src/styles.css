@@ -407,9 +407,20 @@ body.pane-resizing {
 
 .brand {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 14px 10px;
+}
+
+.brand-row {
+  display: flex;
   align-items: center;
   gap: 10px;
-  padding: 16px 16px 14px;
+  min-width: 0;
+}
+
+.side-toggle {
+  align-self: flex-end;
 }
 
 .brand-mark {
@@ -2113,9 +2124,17 @@ input[type="checkbox"] {
 
 /* ── Sidebar collapse ─────────────────────────────────────── */
 .sidebar.collapsed .brand {
+  align-items: center;
+  gap: 4px;
+  padding: 12px 0 10px;
+}
+
+.sidebar.collapsed .brand-row {
   justify-content: center;
-  gap: 6px;
-  padding: 14px 0;
+}
+
+.sidebar.collapsed .side-toggle {
+  align-self: center;
 }
 
 .sidebar.collapsed .brand-name,
