@@ -3,6 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dropdown, Tooltip } from 'antd';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
+import { languages } from '@codemirror/language-data';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from 'antd';
 import {
@@ -11,8 +14,9 @@ import {
   EditOutlined,
   EyeOutlined,
   FileTextOutlined,
-  GlobalOutlined,
+  InfoCircleOutlined,
   HistoryOutlined,
+  LinkOutlined,
   LockOutlined,
   MoreOutlined,
   PictureOutlined,
@@ -31,6 +35,8 @@ import { useTaskCenter } from '../../app/TaskCenter';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog } from '../../components/Overlays';
 import { ConflictPanel } from './ConflictPanel';
+import { DocStats } from './DocStats';
+import { EditorToolbar } from './EditorToolbar';
 import { ShareDrawer } from './ShareDrawer';
 import { VersionDrawer } from './VersionDrawer';
 import { ImageDrawer } from './ImageDrawer';
@@ -56,6 +62,20 @@ const editorTheme = EditorView.theme({
   '.cm-scroller': { lineHeight: '1.75' },
   '&.cm-focused': { outline: 'none' },
 });
+
+/** 代码块/内联代码的语法高亮：颜色走主题变量，明暗两套自动切换，避免默认浅色配色在暗色下看不清。 */
+const codeHighlight = HighlightStyle.define([
+  { tag: [t.keyword, t.modifier, t.self], color: 'var(--info)' },
+  { tag: [t.string, t.special(t.string), t.regexp], color: 'var(--success)' },
+  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--warning)' },
+  { tag: t.comment, color: 'var(--ink-3)', fontStyle: 'italic' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.function(t.definition(t.variableName))], color: 'var(--accent)' },
+  { tag: [t.typeName, t.className, t.namespace], color: 'var(--warning)' },
+  { tag: [t.tagName, t.invalid], color: 'var(--danger)' },
+  { tag: [t.attributeName, t.propertyName], color: 'var(--info)' },
+  { tag: [t.operator, t.punctuation, t.bracket, t.separator], color: 'var(--ink-2)' },
+  { tag: t.link, color: 'var(--info)', textDecoration: 'underline' },
+]);
 type LoadedNote = NoteDetail & { etag: string };
 
 interface DraftPayload {
@@ -100,6 +120,7 @@ export function NoteEditor({
   const [shareOpen, setShareOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -402,10 +423,13 @@ export function NoteEditor({
         ? [{ key: 'export', icon: <CloudDownloadOutlined />, label: '导出 Markdown' }]
         : []),
       { key: 'image', icon: <PictureOutlined />, label: '图片' },
+      { type: 'divider' as const },
+      { key: 'stats', icon: <InfoCircleOutlined />, label: '文档信息' },
     ],
     onClick: ({ key }) => {
       if (key === 'export') exportMarkdown();
       if (key === 'image') setImageOpen(true);
+      if (key === 'stats') setStatsOpen((prev) => !prev);
     },
   };
 
@@ -612,7 +636,7 @@ export function NoteEditor({
                     aria-label={note.visibility === 'public' ? '设为私有' : '设为公开'}
                     onClick={() => void toggleVisibility()}
                   >
-                    {note.visibility === 'public' ? <GlobalOutlined /> : <LockOutlined />}
+                    {note.visibility === 'public' ? <LinkOutlined /> : <LockOutlined />}
                   </button>
                 </Tooltip>
                 <Tooltip title="删除（移入回收站）">
@@ -629,8 +653,18 @@ export function NoteEditor({
             )}
           </div>
 
+          {showEdit && <EditorToolbar getView={() => viewRef.current} onImage={() => setImageOpen(true)} />}
+          {statsOpen && <DocStats note={note} content={content} />}
+
           <div
             className={`editor-body${showEdit && showPreview ? ' split' : ''}`}
+            onPasteCapture={(event) => {
+              if (!canEdit) return;
+              const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith('image/'));
+              if (!files.length) return;
+              event.preventDefault();
+              void uploadDroppedImages(files);
+            }}
             onDragOver={(event) => {
               if (canEdit && event.dataTransfer.types.includes('Files')) event.preventDefault();
             }}
@@ -655,7 +689,12 @@ export function NoteEditor({
                     bracketMatching: true,
                     closeBrackets: true,
                   }}
-                  extensions={[markdown(), EditorView.lineWrapping, editorTheme]}
+                  extensions={[
+                    markdown({ codeLanguages: languages }),
+                    syntaxHighlighting(codeHighlight),
+                    EditorView.lineWrapping,
+                    editorTheme,
+                  ]}
                   onCreateEditor={(view) => {
                     viewRef.current = view;
                   }}

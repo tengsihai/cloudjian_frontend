@@ -141,8 +141,17 @@ export function AdminUsersPage() {
     {
       title: '最近登录',
       dataIndex: 'last_login_at',
-      width: 160,
-      render: (value: number | null) => <span className="caption">{formatDateTime(value, uiLang)}</span>,
+      width: 180,
+      render: (value: number | null, row) => (
+        <div>
+          <span className="caption">{formatDateTime(value, uiLang)}</span>
+          {row.last_login_ip && (
+            <div className="caption" style={{ fontFamily: 'var(--mono)' }}>
+              {row.last_login_ip}
+            </div>
+          )}
+        </div>
+      ),
     },
     {
       title: '操作',

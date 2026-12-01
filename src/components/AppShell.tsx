@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
@@ -21,6 +21,7 @@ import {
 } from '@ant-design/icons';
 import { api } from '../lib/api';
 import { canNavigate } from '../lib/events';
+import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
 import { baseName } from '../lib/paths';
 import type { UiLang } from '../lib/types';
@@ -45,6 +46,10 @@ export function AppShell() {
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('cloudjian.sidebar.collapsed') === '1');
+  const sideWidth = usePaneWidth('cloudjian.layout.side', 216, 200, () => {
+    const list = Number(localStorage.getItem('cloudjian.layout.list')) || 336;
+    return Math.max(200, Math.min(360, window.innerWidth - list - 480 - 12));
+  });
 
   function toggleSidebar() {
     setCollapsed((prev) => {
@@ -136,7 +141,10 @@ export function AppShell() {
 
   return (
     <TaskCenterProvider>
-      <div className={`app-shell${collapsed ? ' side-collapsed' : ''}`}>
+      <div
+        className={`app-shell${collapsed ? ' side-collapsed' : ''}`}
+        style={{ '--side': `${sideWidth.width}px` } as CSSProperties}
+      >
       <aside className={`sidebar${collapsed ? ' collapsed' : ''}`}>
         <div className="brand">
           <div className="brand-mark">云</div>
@@ -255,6 +263,16 @@ export function AppShell() {
           </button>
         </Dropdown>
       </aside>
+
+      {!collapsed && (
+        <div
+          className="pane-splitter"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="调整导航栏宽度"
+          onPointerDown={sideWidth.startDrag}
+        />
+      )}
 
       <div className="main">
         <SessionBar />

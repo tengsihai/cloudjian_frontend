@@ -369,6 +369,7 @@ function seed(): MockDb {
         status: 'active',
         created_at: T - 120 * DAY,
         last_login_at: T - HOUR,
+        last_login_ip: '203.0.113.10',
       },
       {
         user_uuid: 'u-li',
@@ -378,6 +379,7 @@ function seed(): MockDb {
         status: 'active',
         created_at: T - 90 * DAY,
         last_login_at: T - 3 * HOUR,
+        last_login_ip: '198.51.100.24',
       },
       {
         user_uuid: 'u-wang',
@@ -387,6 +389,7 @@ function seed(): MockDb {
         status: 'active',
         created_at: T - 60 * DAY,
         last_login_at: T - DAY,
+        last_login_ip: '192.0.2.33',
       },
       {
         user_uuid: 'u-chen',
@@ -396,6 +399,7 @@ function seed(): MockDb {
         status: 'disabled',
         created_at: T - 45 * DAY,
         last_login_at: T - 20 * DAY,
+        last_login_ip: '198.51.100.77',
       },
       {
         user_uuid: 'u-zhao',
@@ -405,6 +409,7 @@ function seed(): MockDb {
         status: 'deleting',
         created_at: T - 30 * DAY,
         last_login_at: T - 6 * DAY,
+        last_login_ip: '203.0.113.88',
         progress: { done: 3, total: 8 },
       },
     ],
@@ -580,6 +585,9 @@ function toDetail(db: MockDb, item: MockNote, share?: ShareItem | null): NoteDet
   return {
     ...toSummary(db, item, share),
     owner_name: item.owner_uuid === db.me.user_uuid ? null : item.owner_name,
+    updated_by: item.owner_uuid,
+    updated_by_name: item.owner_name,
+    contributors: [{ user_uuid: item.owner_uuid, username: item.owner_name }],
     lang: item.lang,
     created_at: item.created_at,
     content: item.content,
@@ -1486,6 +1494,7 @@ export const mockApi = {
       status: 'FORCE_CHANGE_PASSWORD',
       created_at: Date.now(),
       last_login_at: null,
+      last_login_ip: null,
     };
     db.users.push(user);
     saveDb(db);

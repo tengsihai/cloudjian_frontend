@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
@@ -6,6 +6,7 @@ import { DownOutlined, FileAddOutlined, FolderAddOutlined, FolderOutlined, PlusO
 import { api } from '../lib/api';
 import { canNavigate, onNewNote, setNavGuard } from '../lib/events';
 import { baseName } from '../lib/paths';
+import { usePaneWidth } from '../lib/usePaneWidth';
 import { errorText, useToast } from '../app/ToastContext';
 import { Modal } from '../components/Overlays';
 import { MineTree, SharedTree } from '../components/SidebarTree';
@@ -20,6 +21,10 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const dir = search.get('dir') ?? '';
   const shareId = search.get('share') ?? '';
   const [dirty, setDirty] = useState(false);
+  const listWidth = usePaneWidth('cloudjian.layout.list', 336, 280, () => {
+    const side = document.querySelector('.sidebar')?.clientWidth ?? 216;
+    return Math.max(280, window.innerWidth - side - 480 - 12);
+  });
 
   useEffect(() => {
     setDirty(false);
@@ -39,8 +44,15 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   }
 
   return (
-    <div className="workbench">
+    <div className="workbench" style={{ '--list': `${listWidth.width}px` } as CSSProperties}>
       {scope === 'mine' ? <MinePane dir={dir} /> : <SharedPane dir={dir} shareId={shareId} />}
+      <div
+        className="pane-splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="调整目录栏宽度"
+        onPointerDown={listWidth.startDrag}
+      />
       <section className="editor-pane">
         {noteId ? (
           <NoteEditor
