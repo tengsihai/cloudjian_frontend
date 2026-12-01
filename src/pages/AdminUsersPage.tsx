@@ -75,7 +75,7 @@ export function AdminUsersPage() {
     if (!deleteTarget) return;
     setBusy(true);
     try {
-      await api.deleteUser(deleteTarget.user_uuid);
+      await api.deleteUser(deleteTarget.user_uuid, deleteTarget.username);
       toast('已提交删除任务，进度见任务中心');
       setDeleteTarget(null);
       setTyped('');
@@ -322,6 +322,26 @@ function RowActions({
   );
 }
 
+/** 生成符合密码策略（8–20 位，含大写/小写/数字）的随机初始密码。 */
+function randomPassword(): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const all = upper + lower + digits;
+  const pick = (source: string) => {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return source[buf[0] % source.length];
+  };
+  const chars = [pick(upper), pick(lower), pick(digits)];
+  while (chars.length < 14) chars.push(pick(all));
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
 function CreateUserModal({
   open,
   busy,
@@ -384,13 +404,19 @@ function CreateUserModal({
         </div>
         <div>
           <label className="label" htmlFor="admin-new-password">初始密码</label>
-          <input
-            id="admin-new-password"
-            className="field"
-            type="text"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <div className="row" style={{ gap: 8 }}>
+            <input
+              id="admin-new-password"
+              className="field"
+              style={{ flex: 1 }}
+              type="text"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <button type="button" className="btn sm" onClick={() => setPassword(randomPassword())}>
+              随机生成
+            </button>
+          </div>
           <p className="caption" style={{ marginTop: 5, color: password && !validPassword ? 'var(--danger)' : undefined }}>
             8–20 位，含大写、小写和数字。首次登录会强制改密。
           </p>

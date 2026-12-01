@@ -58,6 +58,8 @@ interface MockDb {
   assets: Record<string, MockAsset>;
   trashedNotes: MockNote[];
   trashedDirs: TrashedDir[];
+  /** 显式创建的空目录（真实后端靠 .dir_meta.json 存在，mock 用这份列表兜住）。 */
+  dirs: string[];
   shares: ShareItem[];
   versions: Record<string, VersionDetail[]>;
   team: TeamConfig;
@@ -426,6 +428,7 @@ function seed(): MockDb {
       }),
     ],
     trashedDirs: [{ path: '工作/旧项目/归档', name: '归档', deleted_at: T - 5 * DAY }],
+    dirs: [],
     shares,
     versions,
     team: {
@@ -445,6 +448,7 @@ function loadDb(): MockDb {
     if (raw) {
       const db = JSON.parse(raw) as MockDb;
       db.assets ??= {};
+      db.dirs ??= [];
       for (const asset of Object.values(db.assets ?? {})) {
         if (asset.preview_url.startsWith('data:')) {
           objectUrls.set(asset.asset_id, asset.preview_url);
@@ -634,6 +638,19 @@ function dirPaths(notes: MockNote[]) {
   return set;
 }
 
+/** 本人目录集合：笔记路径推导 + 显式创建的空目录。 */
+function ownDirPaths(db: MockDb): Set<string> {
+  const own = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid);
+  const set = dirPaths(own);
+  for (const dir of db.dirs ?? []) {
+    const parts = dir.split('/').filter(Boolean);
+    for (let i = 1; i <= parts.length; i += 1) {
+      set.add(parts.slice(0, i).join('/'));
+    }
+  }
+  return set;
+}
+
 function sharedItems(db: MockDb, share: ShareItem, path: string, depth: number): DirItem[] {
   if (share.target_type === 'note') {
     return [];
@@ -675,6 +692,7 @@ function sharedItems(db: MockDb, share: ShareItem, path: string, depth: number):
       owner_name: share.owner_name,
       level: share.level,
       name: `${item.slug}.md`,
+      title: item.title,
       type: 'note',
       note_id: item.note_id,
       updated_at: item.updated_at,
@@ -691,9 +709,9 @@ function sharedItems(db: MockDb, share: ShareItem, path: string, depth: number):
 }
 
 export const mockApi = {
-  reset() {
+  reset(): void {
     localStorage.removeItem(DB_KEY);
-    return seed();
+    seed();
   },
 
   async getProfile(): Promise<Profile> {
@@ -718,7 +736,7 @@ export const mockApi = {
 
     if (scope === 'mine') {
       const own = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid);
-      const allDirs = dirPaths(own);
+      const allDirs = ownDirPaths(db);
       const directDirs = [...allDirs].filter((dir) => dir !== path && dirname(dir) === path);
       const directNotes = own.filter((item) => item.category_path === path);
       const items: DirItem[] = [];
@@ -748,6 +766,7 @@ export const mockApi = {
           owner_name: null,
           level: 'owner',
           name: `${item.slug}.md`,
+          title: item.title,
           type: 'note',
           note_id: item.note_id,
           updated_at: item.updated_at,
@@ -795,6 +814,7 @@ export const mockApi = {
             owner_name: share.owner_name,
             level: share.level,
             name: `${item.slug}.md`,
+            title: item.title,
             type: 'note',
             note_id: item.note_id,
             updated_at: item.updated_at,
@@ -861,6 +881,94 @@ export const mockApi = {
     return { ...toDetail(db, item, share), etag: item.etag };
   },
 
+  async createDir(input: { path: string; name: string }): Promise<{ path: string }> {
+    await delay();
+    const db = loadDb();
+    const parent = input.path.trim().replace(/^\/+|\/+$/g, '');
+    const name = input.name.trim();
+    if (!name || name.includes('/') || name.includes('\\') || name.startsWith('.')) {
+      throw new ApiError(400, '目录名不合法', 'DIR_NAME_INVALID');
+    }
+    if (parent && !ownDirPaths(db).has(parent)) {
+      throw new ApiError(404, '目录不存在', 'DIR_NOT_FOUND');
+    }
+    const full = parent ? `${parent}/${name}` : name;
+    const duplicated =
+      ownDirPaths(db).has(full) ||
+      db.notes.some(
+        (item) => item.owner_uuid === db.me.user_uuid && item.category_path === parent && item.slug === name,
+      );
+    if (duplicated) {
+      throw new ApiError(409, '目录已存在', 'DIR_EXISTS');
+    }
+    db.dirs = [...(db.dirs ?? []), full];
+    saveDb(db);
+    return { path: full };
+  },
+
+  async moveDir(input: {
+    source_path: string;
+    target_path: string;
+    mode: 'move' | 'rename';
+  }): Promise<{ job_id: string }> {
+    await delay(120);
+    const db = loadDb();
+    const source = input.source_path.trim().replace(/^\/+|\/+$/g, '');
+    const rawTarget = input.target_path.trim().replace(/^\/+|\/+$/g, '');
+    if (!source || !rawTarget) throw new ApiError(400, '目录路径不合法', 'DIR_PATH_INVALID');
+    const own = ownDirPaths(db);
+    if (!own.has(source)) throw new ApiError(404, '目录不存在', 'DIR_NOT_FOUND');
+
+    // rename 的 target 是完整新路径，move 的 target 是目标父目录
+    const target = input.mode === 'rename' ? rawTarget : `${rawTarget ? `${rawTarget}/` : ''}${basename(source)}`;
+    if (under(target, source)) throw new ApiError(400, '不能移动到自身子目录', 'DIR_MOVE_INTO_SELF');
+    const parent = dirname(target);
+    if (parent && !own.has(parent)) throw new ApiError(404, '目录不存在', 'DIR_NOT_FOUND');
+    const duplicated =
+      [...own].some((dir) => dir !== source && dirname(dir) === parent && basename(dir) === basename(target)) ||
+      db.notes.some(
+        (item) =>
+          item.owner_uuid === db.me.user_uuid && item.category_path === parent && item.slug === basename(target),
+      );
+    if (duplicated) throw new ApiError(409, '目录已存在', 'DIR_EXISTS');
+
+    db.dirs = (db.dirs ?? []).map((dir) => (under(dir, source) ? `${target}${dir.slice(source.length)}` : dir));
+    db.notes = db.notes.map((item) =>
+      item.owner_uuid === db.me.user_uuid && under(item.category_path, source)
+        ? { ...item, category_path: `${target}${item.category_path.slice(source.length)}`, updated_at: Date.now() }
+        : item,
+    );
+    db.shares = db.shares.map((share) =>
+      share.target_type === 'dir' && share.target_dir && under(share.target_dir, source)
+        ? { ...share, target_dir: `${target}${share.target_dir.slice(source.length)}` }
+        : share,
+    );
+
+    const jobId = uid('job');
+    db.jobs.push({ job_id: jobId, type: 'move_dir', status: 'done', progress: 1, total: 1 });
+    saveDb(db);
+    return { job_id: jobId };
+  },
+
+  async deleteDir(input: { path: string }): Promise<{ job_id: string }> {
+    await delay(120);
+    const db = loadDb();
+    const path = input.path.trim().replace(/^\/+|\/+$/g, '');
+    if (!path) throw new ApiError(400, '目录路径不合法', 'DIR_PATH_INVALID');
+    if (!ownDirPaths(db).has(path)) throw new ApiError(404, '目录不存在', 'DIR_NOT_FOUND');
+
+    const trashed = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, path));
+    db.notes = db.notes.filter((item) => !(item.owner_uuid === db.me.user_uuid && under(item.category_path, path)));
+    db.trashedNotes.push(...trashed);
+    db.trashedDirs = [...(db.trashedDirs ?? []), { path, name: basename(path), deleted_at: Date.now() }];
+    db.dirs = (db.dirs ?? []).filter((dir) => !under(dir, path));
+
+    const jobId = uid('job');
+    db.jobs.push({ job_id: jobId, type: 'trash_dir', status: 'done', progress: 1, total: trashed.length });
+    saveDb(db);
+    return { job_id: jobId };
+  },
+
   async createNote(input: {
     title?: string;
     category_path: string;
@@ -881,6 +989,8 @@ export const mockApi = {
         throw new ApiError(403, '目录与共享根不匹配', 'NOTE_FORBIDDEN');
       }
       owner = share.owner_uuid;
+    } else if (input.category_path && !ownDirPaths(db).has(input.category_path)) {
+      throw new ApiError(404, '目录不存在', 'DIR_NOT_FOUND');
     }
     const title = (input.title ?? '').trim() || '未命名笔记';
     const baseSlug = slugify(title);
@@ -1239,12 +1349,13 @@ export const mockApi = {
     saveDb(db);
   },
 
-  async getTrash(): Promise<TrashPage> {
+  async getTrash(params: { path?: string; depth?: number } = {}): Promise<TrashPage> {
     await delay(150);
     const db = loadDb();
     const noteItems: TrashItem[] = db.trashedNotes.map((item) => ({
       path: `${item.category_path}/${item.slug}.md`,
       name: `${item.slug}.md`,
+      title: item.title,
       type: 'note',
       note_id: item.note_id,
       deleted_at: item.updated_at,
@@ -1260,8 +1371,18 @@ export const mockApi = {
       days_left: 30,
       has_children: true,
     }));
-    const items = [...noteItems, ...dirItems].sort((a, b) => b.deleted_at - a.deleted_at);
-    return { items, total: items.length };
+    const total = noteItems.length;
+    const depth = params.depth ?? 3;
+    if (depth === 0) return { items: [], total };
+    const path = (params.path ?? '').trim();
+    const items = [...noteItems, ...dirItems]
+      .filter((item) => {
+        if (!path) return item.path.split('/').filter(Boolean).length <= depth;
+        if (!item.path.startsWith(`${path}/`)) return false;
+        return item.path.slice(path.length + 1).split('/').filter(Boolean).length <= depth;
+      })
+      .sort((a, b) => b.deleted_at - a.deleted_at);
+    return { items, total };
   },
 
   async restoreTrash(input: { note_id?: string; path?: string }): Promise<{ job_id: string }> {
@@ -1387,7 +1508,7 @@ export const mockApi = {
     return user;
   },
 
-  async deleteUser(userUuid: string): Promise<{ job_id: string }> {
+  async deleteUser(userUuid: string, _username?: string): Promise<{ job_id: string }> {
     await delay();
     const db = loadDb();
     const user = db.users.find((entry) => entry.user_uuid === userUuid);
@@ -1502,11 +1623,11 @@ export const mockApi = {
     };
   },
 
-  async uploadMockAsset(assetId: string, file: Blob): Promise<string> {
+  async uploadMockAsset(assetId: string, file: Blob): Promise<{ preview_url: string; etag: string }> {
     await delay(220);
     const preview = file.size <= 300_000 ? await blobToDataUrl(file) : URL.createObjectURL(file);
     objectUrls.set(assetId, preview);
-    return preview;
+    return { preview_url: preview, etag: 'mock-upload' };
   },
 
   async registerAsset(input: {

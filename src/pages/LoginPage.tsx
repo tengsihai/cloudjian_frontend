@@ -13,7 +13,9 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const from = new URLSearchParams(location.search).get('redirect') || '/notes';
+  const params = new URLSearchParams(location.search);
+  const from = params.get('redirect') || '/notes';
+  const changed = params.get('changed') === '1';
   if (session) return <Navigate to={session.mustChangePassword ? '/change-password' : from} replace />;
 
   async function submit(event: React.FormEvent) {
@@ -44,6 +46,12 @@ export function LoginPage() {
         <form className="login-card" onSubmit={submit}>
           <h2>登录云笺</h2>
           <p className="sub">使用团队管理员发放的账号登录。</p>
+
+          {changed && !error && (
+            <div className="banner" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 16 }}>
+              密码已修改，请用新密码登录。
+            </div>
+          )}
 
           {error && (
             <div className="banner error" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 16 }}>
@@ -92,9 +100,9 @@ export function LoginPage() {
             {busy ? '登录中…' : '登录'}
           </button>
 
-          <div className="login-hint">
-            演示账号：{DEMO_LOGIN_HINT}，其他账号为 li.na / demo、wang.bo / demo
-          </div>
+          {DEMO_LOGIN_HINT && (
+            <div className="login-hint">演示账号：{DEMO_LOGIN_HINT}</div>
+          )}
         </form>
       </section>
     </div>

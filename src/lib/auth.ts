@@ -1,3 +1,10 @@
+import {
+  AuthenticationDetails,
+  CognitoUser,
+  CognitoUserPool,
+  type CognitoUserSession,
+} from 'amazon-cognito-identity-js';
+import { CLIENT_ID, USER_POOL_ID, useCognito } from './config';
 import type { Role, SessionUser } from './types';
 
 const AUTH_KEY = ['cloudjian', 'auth', 'v1'].join('.');
@@ -7,7 +14,7 @@ export interface AuthSession {
   idToken: string;
   expiresAt: number;
   user: SessionUser;
-  /** Cognito NEW_PASSWORD_REQUIRED 挑战待完成 */
+  /** 首登/重置后待强制改密（真实环境由后端 428 触发，mock 由演示账号标记） */
   mustChangePassword?: boolean;
 }
 
@@ -37,7 +44,13 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
   },
 };
 
-function encodeToken(user: SessionUser) {
+const pool = useCognito
+  ? new CognitoUserPool({ UserPoolId: USER_POOL_ID, ClientId: CLIENT_ID })
+  : null;
+
+let currentUser: CognitoUser | null = null;
+
+function encodeDemoToken(user: SessionUser) {
   const payload = {
     sub: user.user_uuid,
     'cognito:username': user.username,
@@ -47,21 +60,92 @@ function encodeToken(user: SessionUser) {
   return btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export async function signIn(username: string, password: string): Promise<AuthSession> {
-  await new Promise((resolve) => window.setTimeout(resolve, 260));
-  const account = DEMO_ACCOUNTS[username.trim()];
-  if (!account || account.password !== password) {
-    throw new Error('用户名或密码错误');
+function authErrorMessage(err: unknown): string {
+  const code = (err as { code?: string; name?: string } | null)?.code
+    ?? (err as { name?: string } | null)?.name
+    ?? '';
+  switch (code) {
+    case 'NotAuthorizedException':
+    case 'UserNotFoundException':
+      return '用户名或密码错误';
+    case 'UserNotConfirmedException':
+      return '账号尚未完成验证，请联系管理员';
+    case 'PasswordResetRequiredException':
+      return '需要先重置密码，请联系管理员';
+    case 'TooManyRequestsException':
+      return '尝试过于频繁，请稍后再试';
+    case 'InvalidPasswordException':
+      return '密码不符合要求';
+    default:
+      return (err as { message?: string } | null)?.message ?? '登录失败，请稍后重试';
   }
+}
+
+function sessionFromCognito(user: CognitoUser): AuthSession {
+  const cognitoSession: CognitoUserSession | null = user.getSignInUserSession();
+  if (!cognitoSession) throw new Error('登录会话无效，请重新登录');
+  const accessToken = cognitoSession.getAccessToken();
+  const idToken = cognitoSession.getIdToken();
+  const payload = idToken.decodePayload() as Record<string, unknown>;
+  const groups = Array.isArray(payload['cognito:groups']) ? (payload['cognito:groups'] as string[]) : [];
   const session: AuthSession = {
-    accessToken: encodeToken(account.user),
-    idToken: encodeToken(account.user),
-    expiresAt: Date.now() + 20 * 60 * 60 * 1000,
-    user: account.user,
-    mustChangePassword: account.mustChangePassword === true,
+    accessToken: accessToken.getJwtToken(),
+    idToken: idToken.getJwtToken(),
+    expiresAt: accessToken.getExpiration() * 1000,
+    user: {
+      user_uuid: String(payload.sub ?? ''),
+      username: String(payload['cognito:username'] ?? user.getUsername()),
+      role: groups.includes('admin') ? 'admin' : 'user',
+    },
+    mustChangePassword: false,
   };
   localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+  currentUser = user;
   return session;
+}
+
+export async function signIn(username: string, password: string): Promise<AuthSession> {
+  if (!pool) {
+    await new Promise((resolve) => window.setTimeout(resolve, 260));
+    const account = DEMO_ACCOUNTS[username.trim()];
+    if (!account || account.password !== password) {
+      throw new Error('用户名或密码错误');
+    }
+    const session: AuthSession = {
+      accessToken: encodeDemoToken(account.user),
+      idToken: encodeDemoToken(account.user),
+      expiresAt: Date.now() + 20 * 60 * 60 * 1000,
+      user: account.user,
+      mustChangePassword: account.mustChangePassword === true,
+    };
+    localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+    return session;
+  }
+
+  const cognitoUser = new CognitoUser({ Username: username.trim(), Pool: pool });
+  const details = new AuthenticationDetails({ Username: username.trim(), Password: password });
+
+  return new Promise<AuthSession>((resolve, reject) => {
+    cognitoUser.authenticateUser(details, {
+      onSuccess: () => {
+        try {
+          resolve(sessionFromCognito(cognitoUser));
+        } catch (err) {
+          reject(err);
+        }
+      },
+      onFailure: (err) => reject(new Error(authErrorMessage(err))),
+      newPasswordRequired: () => {
+        // 开号/重置已改为永久密码，正常流程走不到这里；存量临时密码用户需
+        // 管理员重置密码后再登录（见共同文档 04「重置密码」）。
+        reject(new Error('账号需要管理员重置密码后再登录'));
+      },
+    });
+  });
+}
+
+export function saveSession(session: AuthSession): void {
+  localStorage.setItem(AUTH_KEY, JSON.stringify(session));
 }
 
 export function getSession(): AuthSession | null {
@@ -80,8 +164,38 @@ export function getSession(): AuthSession | null {
   }
 }
 
+export function getAccessToken(): string | null {
+  return getSession()?.accessToken ?? null;
+}
+
 export function signOut() {
+  try {
+    currentUser?.signOut();
+  } catch {
+    // Cognito 侧失败不影响本地清理
+  }
+  currentUser = null;
   localStorage.removeItem(AUTH_KEY);
+}
+
+/** 业务接口 401：清会话并回登录页，保留回跳地址。 */
+export function onUnauthorized() {
+  signOut();
+  const here = `${window.location.pathname}${window.location.search}`;
+  if (!here.startsWith('/login')) {
+    window.location.assign(`/login?redirect=${encodeURIComponent(here)}`);
+  }
+}
+
+/** 后端 428 PASSWORD_CHANGE_REQUIRED：会话保留，跳强制改密页。 */
+export function onPasswordChangeRequired() {
+  if (window.location.pathname !== '/change-password') {
+    window.location.assign('/change-password');
+  }
+}
+
+export function roleFromSession(session: AuthSession | null): Role {
+  return session?.user.role ?? 'user';
 }
 
 /** 8–20 位，含大写、小写、数字；不强制符号（03-需求文档「认证与账号」）。 */
@@ -93,27 +207,12 @@ export function validatePassword(password: string): string | null {
   return null;
 }
 
-/**
- * 完成首登/重置后的强制改密。
- * 真实环境走 Cognito `NEW_PASSWORD_REQUIRED` 挑战（前端直连 Cognito）；
- * 当前 mock 阶段在本地清除标记并刷新会话。
- */
-export function completePasswordChange(password: string): AuthSession {
-  const error = validatePassword(password);
-  if (error) throw new Error(error);
-  const session = getSession();
-  if (!session) throw new Error('会话已失效，请重新登录');
-  const next: AuthSession = {
-    ...session,
-    mustChangePassword: false,
-    user: { ...session.user, must_change_password: false },
-  };
-  localStorage.setItem(AUTH_KEY, JSON.stringify(next));
-  return next;
+/** mock 环境：改密成功后清掉演示账号的待改密标记（真实环境由后端注册表清除）。 */
+export function markDemoPasswordChanged(username: string): void {
+  const account = DEMO_ACCOUNTS[username.trim()];
+  if (account) account.mustChangePassword = false;
 }
 
-export function roleFromSession(session: AuthSession | null): Role {
-  return session?.user.role ?? 'user';
-}
-
-export const DEMO_LOGIN_HINT = 'zhang.wei / demo；newbie / demo 可演示首登改密';
+export const DEMO_LOGIN_HINT = useCognito
+  ? ''
+  : 'zhang.wei / demo；newbie / demo 可演示首登改密';

@@ -3,9 +3,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Switch } from 'antd';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
+import { HttpError } from '../lib/http';
 import type { TeamConfig, Visibility } from '../lib/types';
 import { usePreferences } from '../app/PreferencesContext';
 import { errorText, useToast } from '../app/ToastContext';
+import { EmptyState } from '../components/EmptyState';
+
+/** 配置对象首次不存在时（GET 404），按存储 Schema §3.9 的默认值展示，保存即由 PUT 创建。 */
+const DEFAULT_CONFIG: TeamConfig = {
+  default_note_visibility: 'private',
+  force_private: false,
+  version: 0,
+};
 
 export function AdminTeamPage() {
   const queryClient = useQueryClient();
@@ -14,12 +23,31 @@ export function AdminTeamPage() {
   const config = useQuery({ queryKey: ['team-config'], queryFn: () => api.getTeamConfig() });
   const [draft, setDraft] = useState<TeamConfig | null>(null);
   const [saving, setSaving] = useState(false);
+  const notInitialized = config.isError && config.error instanceof HttpError && config.error.status === 404;
 
   useEffect(() => {
     if (config.data) setDraft(config.data);
-  }, [config.data]);
+    else if (notInitialized) setDraft((prev) => prev ?? DEFAULT_CONFIG);
+  }, [config.data, notInitialized]);
+
+  const baseline = config.data ?? (notInitialized ? DEFAULT_CONFIG : null);
 
   if (!draft) {
+    if (config.isError && !notInitialized) {
+      return (
+        <div className="admin-page">
+          <EmptyState
+            title="团队设置加载失败"
+            hint={errorText(config.error)}
+            action={
+              <button type="button" className="btn sm" onClick={() => void config.refetch()}>
+                重试
+              </button>
+            }
+          />
+        </div>
+      );
+    }
     return (
       <div className="admin-page">
         <div className="skeleton" style={{ width: 180, height: 28 }} />
@@ -28,9 +56,10 @@ export function AdminTeamPage() {
     );
   }
 
-  const dirty = !!config.data &&
-    (draft.default_note_visibility !== config.data.default_note_visibility ||
-      draft.force_private !== config.data.force_private);
+  const dirty =
+    !!baseline &&
+    (draft.default_note_visibility !== baseline.default_note_visibility ||
+      draft.force_private !== baseline.force_private);
 
   async function save() {
     if (!draft) return;
@@ -67,6 +96,12 @@ export function AdminTeamPage() {
       <div className="banner" style={{ borderRadius: 'var(--r-sm)', border: 0, marginBottom: 14 }}>
         团队内生效可能有几分钟延迟。已有内容不会被静默迁移。
       </div>
+
+      {notInitialized && (
+        <div className="banner" style={{ borderRadius: 'var(--r-sm)', border: 0, marginBottom: 14 }}>
+          团队配置尚未初始化，保存后会按当前选项创建（版本 v1）。
+        </div>
+      )}
 
       <div className="card">
         <div className="card-title">新建笔记默认可见性</div>
@@ -113,9 +148,9 @@ export function AdminTeamPage() {
           <dt>禁止公开</dt>
           <dd>{draft.force_private ? '开启' : '关闭'}</dd>
           <dt>版本号</dt>
-          <dd>v{draft.version}</dd>
+          <dd>{notInitialized ? '未初始化' : `v${draft.version}`}</dd>
           <dt>最近更新</dt>
-          <dd>{formatDateTime(draft.updated_at, uiLang)}</dd>
+          <dd>{draft.updated_at ? formatDateTime(draft.updated_at, uiLang) : '—'}</dd>
         </dl>
       </div>
     </div>

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dropdown, Tooltip } from 'antd';
+import CodeMirror from '@uiw/react-codemirror';
+import { markdown } from '@codemirror/lang-markdown';
+import { EditorView } from '@codemirror/view';
 import type { MenuProps } from 'antd';
 import {
   CloudDownloadOutlined,
@@ -33,6 +36,25 @@ import { VersionDrawer } from './VersionDrawer';
 import { ImageDrawer } from './ImageDrawer';
 
 type ViewMode = 'edit' | 'split' | 'preview';
+
+const editorTheme = EditorView.theme({
+  '&': {
+    backgroundColor: 'transparent',
+    color: 'var(--ink-1)',
+    fontSize: '13px',
+    fontFamily: 'var(--mono)',
+  },
+  '.cm-content': { padding: '18px 20px', caretColor: 'var(--accent)' },
+  '.cm-gutters': {
+    backgroundColor: 'var(--surface)',
+    color: 'var(--ink-3)',
+    borderRight: '1px solid var(--subtle)',
+  },
+  '.cm-activeLine': { backgroundColor: 'var(--hover)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--hover)' },
+  '.cm-scroller': { lineHeight: '1.75' },
+  '&.cm-focused': { outline: 'none' },
+});
 type LoadedNote = NoteDetail & { etag: string };
 
 interface DraftPayload {
@@ -58,7 +80,7 @@ export function NoteEditor({
   const { toast } = useToast();
   const draftKey = `cloudjian.draft.${noteId}`;
   const previewRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
 
   const [loaded, setLoaded] = useState(false);
   const [title, setTitle] = useState('');
@@ -70,7 +92,7 @@ export function NoteEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [mode, setMode] = useState<ViewMode>('split');
+  const [mode, setMode] = useState<ViewMode>(() => initialMode(profile.editor_mode));
   const [tagInput, setTagInput] = useState('');
   const [conflict, setConflict] = useState<LoadedNote | null>(null);
   const [draft, setDraft] = useState<DraftPayload | null>(null);
@@ -261,19 +283,19 @@ export function NoteEditor({
     setDirty(true);
   }
 
-  function insertImages(markdown: string) {
-    const textarea = textareaRef.current;
-    const start = textarea?.selectionStart ?? content.length;
-    const end = textarea?.selectionEnd ?? start;
-    const result = insertImageBlocks(content, markdown.split('\n\n'), start, end);
+  function insertImages(blocks: string) {
+    const selection = viewRef.current?.state.selection.main;
+    const start = selection?.from ?? content.length;
+    const end = selection?.to ?? start;
+    const result = insertImageBlocks(content, blocks.split('\n\n'), start, end);
     setContent(result.next);
     setDirty(true);
     setImageOpen(false);
     window.requestAnimationFrame(() => {
-      const target = textareaRef.current;
-      if (!target) return;
-      target.focus();
-      target.setSelectionRange(result.caret, result.caret);
+      const view = viewRef.current;
+      if (!view) return;
+      view.focus();
+      view.dispatch({ selection: { anchor: result.caret } });
     });
   }
 
@@ -590,17 +612,30 @@ export function NoteEditor({
             }}
           >
             {showEdit && (
-              <textarea
-                ref={textareaRef}
-                className="md-input"
-                value={content}
-                spellCheck={false}
-                placeholder="开始写点什么，支持 Markdown…"
-                onChange={(event) => {
-                  setContent(event.target.value);
-                  setDirty(true);
-                }}
-              />
+              <div className="md-cm">
+                <CodeMirror
+                  value={content}
+                  height="100%"
+                  minHeight="520px"
+                  theme="none"
+                  basicSetup={{
+                    lineNumbers: true,
+                    foldGutter: false,
+                    autocompletion: false,
+                    highlightActiveLine: true,
+                    bracketMatching: true,
+                    closeBrackets: true,
+                  }}
+                  extensions={[markdown(), EditorView.lineWrapping, editorTheme]}
+                  onCreateEditor={(view) => {
+                    viewRef.current = view;
+                  }}
+                  onChange={(value) => {
+                    setContent(value);
+                    setDirty(true);
+                  }}
+                />
+              </div>
             )}
             {showPreview && (
               <div
@@ -680,6 +715,6 @@ export function NoteEditor({
 }
 
 function initialMode(mode: EditorMode): ViewMode {
-  if (mode === 'sv') return 'edit';
-  return 'split';
+  // 不再有 WYSIWYG：「所见即所得 / 纯文本」都进入全宽源码编辑，分屏单独保留
+  return mode === 'split' ? 'split' : 'edit';
 }

@@ -520,6 +520,22 @@ textarea.field {
   color: var(--accent);
 }
 
+.tree-add.danger:hover {
+  color: var(--danger);
+}
+
+.tree-rename {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink-1);
+  font-size: 13px;
+}
+
 .tree-node:hover .tree-add,
 .tree-node.on .tree-add {
   display: inline-flex;
@@ -833,22 +849,8 @@ textarea.field {
   grid-template-columns: 1fr 1fr;
 }
 
-.editor-body.split .md-input {
+.editor-body.split .md-cm {
   border-right: 1px solid var(--subtle);
-}
-
-.md-input {
-  width: 100%;
-  min-height: 520px;
-  padding: 18px 20px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink-1);
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.75;
-  resize: none;
 }
 
 .md-preview {
@@ -1948,4 +1950,77 @@ input[type="checkbox"] {
   body {
     min-width: 1080px;
   }
+}
+
+/* ── Sidebar collapse ─────────────────────────────────────── */
+.app-shell.side-collapsed {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.sidebar.collapsed .brand {
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 0;
+}
+
+.sidebar.collapsed .brand-name,
+.sidebar.collapsed .nav-label,
+.sidebar.collapsed .nav .count,
+.sidebar.collapsed .nav-grp,
+.sidebar.collapsed .tree,
+.sidebar.collapsed .side-user .meta,
+.sidebar.collapsed .side-user > .sp {
+  display: none;
+}
+
+.sidebar.collapsed .nav {
+  padding: 4px 6px;
+}
+
+.sidebar.collapsed .nav a {
+  justify-content: center;
+  padding: 8px 0;
+  gap: 0;
+}
+
+.sidebar.collapsed .side-user {
+  justify-content: center;
+  padding: 12px 0;
+}
+
+/* ── CodeMirror editor ────────────────────────────────────── */
+.md-cm {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.md-cm > div {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+
+.md-cm .cm-editor {
+  width: 100%;
+  height: 100%;
+}
+
+.md-cm .cm-scroller {
+  overflow: auto;
+}
+
+/* ── Index rebuild banner ─────────────────────────────────── */
+.index-banner p {
+  margin: 0;
+  line-height: 1.75;
+}
+
+.index-banner p + p {
+  margin-top: 6px;
+}
+
+.index-banner code {
+  font-size: 12px;
 }
