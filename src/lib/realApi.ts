@@ -379,6 +379,7 @@ export const realApi = {
       status: res.data.status,
       created_at: Date.now(),
       last_login_at: null,
+      last_login_ip: null,
     };
   },
 
@@ -400,6 +401,7 @@ export const realApi = {
       status: res.data.status,
       created_at: existing?.created_at ?? 0,
       last_login_at: existing?.last_login_at ?? null,
+      last_login_ip: existing?.last_login_ip ?? null,
     };
   },
 

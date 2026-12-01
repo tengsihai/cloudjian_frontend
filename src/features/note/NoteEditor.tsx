@@ -14,8 +14,9 @@ import {
   EditOutlined,
   EyeOutlined,
   FileTextOutlined,
-  GlobalOutlined,
+  InfoCircleOutlined,
   HistoryOutlined,
+  LinkOutlined,
   LockOutlined,
   MoreOutlined,
   PictureOutlined,
@@ -34,6 +35,8 @@ import { useTaskCenter } from '../../app/TaskCenter';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog } from '../../components/Overlays';
 import { ConflictPanel } from './ConflictPanel';
+import { DocStats } from './DocStats';
+import { EditorToolbar } from './EditorToolbar';
 import { ShareDrawer } from './ShareDrawer';
 import { VersionDrawer } from './VersionDrawer';
 import { ImageDrawer } from './ImageDrawer';
@@ -117,6 +120,7 @@ export function NoteEditor({
   const [shareOpen, setShareOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -419,10 +423,13 @@ export function NoteEditor({
         ? [{ key: 'export', icon: <CloudDownloadOutlined />, label: '导出 Markdown' }]
         : []),
       { key: 'image', icon: <PictureOutlined />, label: '图片' },
+      { type: 'divider' as const },
+      { key: 'stats', icon: <InfoCircleOutlined />, label: '文档信息' },
     ],
     onClick: ({ key }) => {
       if (key === 'export') exportMarkdown();
       if (key === 'image') setImageOpen(true);
+      if (key === 'stats') setStatsOpen((prev) => !prev);
     },
   };
 
@@ -629,7 +636,7 @@ export function NoteEditor({
                     aria-label={note.visibility === 'public' ? '设为私有' : '设为公开'}
                     onClick={() => void toggleVisibility()}
                   >
-                    {note.visibility === 'public' ? <GlobalOutlined /> : <LockOutlined />}
+                    {note.visibility === 'public' ? <LinkOutlined /> : <LockOutlined />}
                   </button>
                 </Tooltip>
                 <Tooltip title="删除（移入回收站）">
@@ -646,8 +653,18 @@ export function NoteEditor({
             )}
           </div>
 
+          {showEdit && <EditorToolbar getView={() => viewRef.current} onImage={() => setImageOpen(true)} />}
+          {statsOpen && <DocStats note={note} content={content} />}
+
           <div
             className={`editor-body${showEdit && showPreview ? ' split' : ''}`}
+            onPasteCapture={(event) => {
+              if (!canEdit) return;
+              const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith('image/'));
+              if (!files.length) return;
+              event.preventDefault();
+              void uploadDroppedImages(files);
+            }}
             onDragOver={(event) => {
               if (canEdit && event.dataTransfer.types.includes('Files')) event.preventDefault();
             }}

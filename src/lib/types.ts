@@ -55,11 +55,19 @@ export interface NoteSummary {
   own_share?: boolean;
 }
 
+export interface NoteContributor {
+  user_uuid: string;
+  username: string | null;
+}
+
 export interface NoteDetail extends NoteSummary {
   owner_name: string | null;
   lang: string;
   created_at: number;
   content: string;
+  updated_by?: string | null;
+  updated_by_name?: string | null;
+  contributors?: NoteContributor[];
 }
 
 export interface NotePage {
@@ -138,6 +146,7 @@ export interface AdminUser {
   status: 'active' | 'disabled' | 'FORCE_CHANGE_PASSWORD' | 'deleting';
   created_at: number;
   last_login_at: number | null;
+  last_login_ip: string | null;
   progress?: { done: number; total: number } | null;
 }
 

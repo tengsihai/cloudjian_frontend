@@ -361,8 +361,38 @@ textarea.field {
 /* ── App shell ─────────────────────────────────────────────── */
 .app-shell {
   display: grid;
-  grid-template-columns: var(--side) minmax(0, 1fr);
+  grid-template-columns: var(--side) 6px minmax(0, 1fr);
   min-height: 100vh;
+}
+
+.pane-splitter {
+  position: relative;
+  z-index: 15;
+  width: 6px;
+  margin-left: -3px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.pane-splitter::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  background: transparent;
+  content: '';
+  transition: background 120ms ease;
+}
+
+.pane-splitter:hover::after,
+body.pane-resizing .pane-splitter::after {
+  background: var(--accent);
+}
+
+body.pane-resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .sidebar {
@@ -638,7 +668,7 @@ textarea.field {
 /* ── Workbench ─────────────────────────────────────────────── */
 .workbench {
   display: grid;
-  grid-template-columns: var(--list) minmax(0, 1fr);
+  grid-template-columns: var(--list) 6px minmax(0, 1fr);
   height: calc(100vh - var(--topbar));
 }
 
@@ -770,7 +800,7 @@ textarea.field {
 }
 
 .editor-inner {
-  max-width: 880px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 34px 48px 96px;
 }
@@ -830,6 +860,80 @@ textarea.field {
   background: var(--surface);
   color: var(--ink-1);
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.format-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 8px;
+  border: 1px solid var(--subtle);
+  border-bottom: 0;
+  background: var(--surface);
+}
+
+.format-toolbar .fmt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.format-toolbar .fmt-btn:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.format-toolbar .fmt-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--subtle);
+}
+
+.doc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 14px;
+  border: 1px solid var(--subtle);
+  border-bottom: 0;
+  background: var(--base);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.doc-stats .item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.doc-stats b {
+  color: var(--ink-1);
+  font-weight: 500;
+}
+
+.doc-stats .contributors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.doc-stats .chip {
+  padding: 1px 8px;
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--ink-1);
 }
 
 .editor-body {
@@ -920,6 +1024,61 @@ textarea.field {
 .md-preview pre code {
   padding: 0;
   background: none;
+}
+
+/* 预览区代码高亮：与源码视图同一套主题变量 */
+.md-preview .hljs-keyword,
+.md-preview .hljs-selector-tag,
+.md-preview .hljs-literal,
+.md-preview .hljs-section,
+.md-preview .hljs-doctag {
+  color: var(--info);
+}
+
+.md-preview .hljs-string,
+.md-preview .hljs-regexp,
+.md-preview .hljs-addition,
+.md-preview .hljs-attribute,
+.md-preview .hljs-template-tag {
+  color: var(--success);
+}
+
+.md-preview .hljs-number,
+.md-preview .hljs-built_in,
+.md-preview .hljs-type,
+.md-preview .hljs-symbol,
+.md-preview .hljs-bullet,
+.md-preview .hljs-variable.language_ {
+  color: var(--warning);
+}
+
+.md-preview .hljs-comment,
+.md-preview .hljs-quote {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.md-preview .hljs-title,
+.md-preview .hljs-title.function_,
+.md-preview .hljs-function .hljs-title {
+  color: var(--accent);
+}
+
+.md-preview .hljs-attr,
+.md-preview .hljs-variable,
+.md-preview .hljs-template-variable,
+.md-preview .hljs-property {
+  color: var(--info);
+}
+
+.md-preview .hljs-tag,
+.md-preview .hljs-name,
+.md-preview .hljs-deletion {
+  color: var(--danger);
+}
+
+.md-preview .hljs-meta {
+  color: var(--ink-3);
 }
 
 .md-preview a {
@@ -1955,6 +2114,10 @@ input[type="checkbox"] {
 /* ── Sidebar collapse ─────────────────────────────────────── */
 .app-shell.side-collapsed {
   grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.app-shell.side-collapsed > .pane-splitter {
+  display: none;
 }
 
 .sidebar.collapsed .brand {

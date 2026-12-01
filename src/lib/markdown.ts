@@ -1,5 +1,6 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
+import hljs from 'highlight.js/lib/common';
 
 marked.setOptions({ gfm: true, breaks: false });
 
@@ -195,7 +196,13 @@ svgRenderer.code = ({ text, lang }) => {
     ].join('');
   }
 
-  const languageClass = language ? ` class="language-${escapeHtml(language)}"` : '';
+  const languageName = language ? escapeHtml(language) : '';
+  // 与源码视图同口径：按围栏语言高亮关键字；未识别语言按纯文本输出
+  if (normalizedLanguage && hljs.getLanguage(normalizedLanguage)) {
+    const highlighted = hljs.highlight(text, { language: normalizedLanguage, ignoreIllegals: true }).value;
+    return `<pre><code class="hljs language-${languageName}">${highlighted}</code></pre>`;
+  }
+  const languageClass = languageName ? ` class="language-${languageName}"` : '';
   return `<pre><code${languageClass}>${escapeHtml(text)}</code></pre>`;
 };
 
