@@ -9,6 +9,8 @@ export type Visibility = 'private' | 'public';
 
 export interface Profile {
   ui_lang: UiLang;
+  /** 昵称：仅用于界面展示，留空时回退到用户名。 */
+  nickname?: string | null;
   avatar?: string | null;
   tz: string;
   theme: Theme;
@@ -27,6 +29,8 @@ export interface SessionUser {
 
 export interface DirItem {
   path: string;
+  /** 笔记本创建时间；由其中最早的笔记推导，可能缺失。 */
+  created_at?: number;
   relative_path: string | null;
   share_root_name: string | null;
   share_id: string | null;
@@ -51,6 +55,8 @@ export interface NoteSummary {
   share_id: string | null;
   level: Level;
   tags: string[];
+  /** 列表接口可能不返回创建时间；缺失时按更新时间处理。 */
+  created_at?: number;
   updated_at: number;
   version: number;
   visibility: Visibility;
@@ -151,7 +157,23 @@ export interface AdminUser {
   created_at: number;
   last_login_at: number | null;
   last_login_ip: string | null;
+  /** 登录 IP 的归属地；服务端未返回时前端按 IP 前缀离线推导。 */
+  last_login_region?: string | null;
   progress?: { done: number; total: number } | null;
+}
+
+/** 个人安全设置里的笔记访问记录。 */
+export interface AccessLogItem {
+  log_id: string;
+  app: string;
+  accessed_at: number;
+  ip: string;
+  location: string;
+}
+
+export interface AccessLogPage {
+  current: { ip: string; location: string };
+  items: AccessLogItem[];
 }
 
 export interface TeamConfig {

@@ -2424,6 +2424,13 @@ input[type="checkbox"] {
   gap: 0;
 }
 
+.sidebar.collapsed .side-trash {
+  justify-content: center;
+  margin: 4px 6px 10px;
+  padding: 8px 0;
+  gap: 0;
+}
+
 
 /* ── CodeMirror editor ────────────────────────────────────── */
 .md-cm {
@@ -2460,4 +2467,209 @@ input[type="checkbox"] {
 
 .index-banner code {
   font-size: 12px;
+}
+
+/* ── 笔记本导航 / 排序 / 列表视图 ─────────────────────────── */
+.tree-caret.caret-lg {
+  width: 18px;
+  font-size: 14px;
+  line-height: 1;
+  text-align: center;
+}
+
+.tree-root-label {
+  font-weight: 500;
+}
+
+.tree-add.tree-sort {
+  display: inline-flex;
+}
+
+.side-trash {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 10px 10px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.side-trash:hover {
+  background: var(--hover);
+}
+
+.side-trash.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.side-trash .nav-label {
+  flex: 1;
+}
+
+.side-trash .count {
+  padding: 0 8px;
+  border-radius: var(--r-full);
+  background: var(--hover);
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.user-menu-id {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.user-menu-id b {
+  font-weight: 500;
+}
+
+.note-row {
+  cursor: pointer;
+}
+
+.note-row .m .note-row-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border-radius: 4px;
+  color: var(--ink-3);
+}
+
+.note-row .m .note-row-more:hover {
+  background: var(--surface);
+  color: var(--ink-1);
+}
+
+.home-tabbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--subtle);
+}
+
+.home-tabbar .home-tabs {
+  flex: 1;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.home-tabbar .view-seg {
+  margin-bottom: 6px;
+}
+
+.home-tabbar .view-seg button {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+}
+
+.security-tabs {
+  margin-bottom: 16px;
+}
+
+.note-table .ant-table-tbody > tr:hover > td {
+  background: var(--hover);
+}
+
+.transfer-note {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  background: var(--base);
+}
+
+/* ── 思维导图 ─────────────────────────────────────────────── */
+.md-mindmap {
+  margin: 16px 0;
+}
+
+.md-mindmap > pre {
+  display: none;
+}
+
+.md-mindmap-preview,
+.md-mindmap-preview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.md-mindmap-preview {
+  overflow-x: auto;
+  padding: 12px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.mindmap-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.mindmap-source {
+  min-height: 320px;
+  height: 100%;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.mindmap-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  max-height: 460px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-md);
+  background: var(--base);
+}
+
+.mindmap-preview svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ── 访问记录 ─────────────────────────────────────────────── */
+.access-hint {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--ink-1);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.th-with-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.th-with-help .anticon {
+  color: var(--ink-3);
+  cursor: help;
 }
