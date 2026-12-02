@@ -28,7 +28,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const shareId = search.get('share') ?? '';
   const [dirty, setDirty] = useState(false);
   const [newNote, setNewNote] = useState<NewNoteDraft | null>(null);
-  const [newNotebookParent, setNewNotebookParent] = useState<string | null>(null);
+  const [newNotebookOpen, setNewNotebookOpen] = useState(false);
   const listWidth = usePaneWidth('cloudjian.layout.list', 320, 240, 480);
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
     [dir, scope, shareId],
   );
 
-  useEffect(() => onNewNotebook((target) => setNewNotebookParent(target || dir)), [dir]);
+  useEffect(() => onNewNotebook(() => setNewNotebookOpen(true)), []);
 
   function showCollection(categoryPath: string) {
     const query = new URLSearchParams();
@@ -87,7 +87,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const createNotebook = useMutation({
     mutationFn: (input: { name: string; path: string }) => api.createDir(input),
     onSuccess: (created) => {
-      setNewNotebookParent(null);
+      setNewNotebookOpen(false);
       void queryClient.invalidateQueries({ queryKey: ['dirs'] });
       toast(t('笔记本已创建'));
       if (!canNavigate()) {
@@ -139,11 +139,10 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
         }
       />
       <NewNotebookModal
-        open={newNotebookParent !== null}
-        initialParent={newNotebookParent ?? dir}
+        open={newNotebookOpen}
         busy={createNotebook.isPending}
-        onClose={() => setNewNotebookParent(null)}
-        onSubmit={(name, parent) => createNotebook.mutate({ name, path: parent })}
+        onClose={() => setNewNotebookOpen(false)}
+        onSubmit={(name) => createNotebook.mutate({ name, path: '' })}
       />
     </div>
   );
@@ -218,7 +217,7 @@ function NewNoteModal({
             id="new-note-dir"
             className="field"
             value={targetDir}
-            placeholder={t('留空表示根层，例如：工作/2026/Q4')}
+            placeholder={t('留空表示根层，例如：工作')}
             onChange={(event) => setTargetDir(event.target.value)}
           />
           <p className="caption" style={{ marginTop: 5 }}>{t('笔记本需已存在；不存在时请先选择或新建笔记本。')}</p>
@@ -230,27 +229,21 @@ function NewNoteModal({
 
 function NewNotebookModal({
   open,
-  initialParent,
   busy,
   onClose,
   onSubmit,
 }: {
   open: boolean;
-  initialParent: string;
   busy: boolean;
   onClose: () => void;
-  onSubmit: (name: string, parent: string) => void;
+  onSubmit: (name: string) => void;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState('');
-  const [parent, setParent] = useState(initialParent);
 
   useEffect(() => {
-    if (open) {
-      setName('');
-      setParent(initialParent);
-    }
-  }, [open, initialParent]);
+    if (open) setName('');
+  }, [open]);
 
   const disabled = !name.trim() || busy;
 
@@ -269,7 +262,7 @@ function NewNotebookModal({
             type="button"
             className="btn primary"
             disabled={disabled}
-            onClick={() => onSubmit(name.trim(), parent.trim())}
+            onClick={() => onSubmit(name.trim())}
           >
             {busy ? t('创建中…') : t('创建笔记本')}
           </button>
@@ -287,20 +280,10 @@ function NewNotebookModal({
             placeholder={t('例如：项目A')}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !disabled) onSubmit(name.trim(), parent.trim());
+              if (event.key === 'Enter' && !disabled) onSubmit(name.trim());
             }}
           />
-        </div>
-        <div>
-          <label className="label" htmlFor="new-dir-parent">{t('父笔记本')}</label>
-          <input
-            id="new-dir-parent"
-            className="field"
-            value={parent}
-            placeholder={t('留空表示根层，例如：工作/2026')}
-            onChange={(event) => setParent(event.target.value)}
-          />
-          <p className="caption" style={{ marginTop: 5 }}>{t('父笔记本必须已存在；重名会提示已存在。')}</p>
+          <p className="caption" style={{ marginTop: 5 }}>{t('笔记本为单层，重名会提示已存在。')}</p>
         </div>
       </div>
     </Modal>
