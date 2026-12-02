@@ -115,6 +115,7 @@ const en: Dict = {
   '标题': 'Title',
   '目标笔记本': 'Target notebook',
   '留空表示根层，例如：工作/2026/Q4': 'Leave empty for root, e.g. Work/2026/Q4',
+  '留空表示根层，例如：工作': 'Leave empty for root, e.g. Work',
   '笔记本需已存在；不存在时请先选择或新建笔记本。':
     'The notebook must exist; select or create one first.',
   '例如：周会纪要 · 12 月第 1 周': 'e.g. Weekly meeting · Week 1, December',
@@ -124,6 +125,8 @@ const en: Dict = {
   '留空表示根层，例如：工作/2026': 'Leave empty for root, e.g. Work/2026',
   '父笔记本必须已存在；重名会提示已存在。':
     'The parent notebook must exist; duplicate names are rejected.',
+  '笔记本为单层，重名会提示已存在。':
+    'Notebooks are single-level; duplicate names are rejected.',
   '例如：项目A': 'e.g. Project A',
   '创建笔记本': 'Create notebook',
   '笔记本已创建': 'Notebook created',
@@ -345,6 +348,7 @@ const ja: Dict = {
   '标题': 'タイトル',
   '目标笔记本': '保存先ノートブック',
   '留空表示根层，例如：工作/2026/Q4': '空欄なら最上位、例：仕事/2026/Q4',
+  '留空表示根层，例如：工作': '空欄なら最上位、例：仕事',
   '笔记本需已存在；不存在时请先选择或新建笔记本。':
     'ノートブックが存在する必要があります。先に選択または作成してください。',
   '例如：周会纪要 · 12 月第 1 周': '例：週次会議 · 12月第1週',
@@ -354,6 +358,8 @@ const ja: Dict = {
   '留空表示根层，例如：工作/2026': '空欄なら最上位、例：仕事/2026',
   '父笔记本必须已存在；重名会提示已存在。':
     '親ノートブックが存在する必要があります。同名はエラーになります。',
+  '笔记本为单层，重名会提示已存在。':
+    'ノートブックは1階層のみです。同名はエラーになります。',
   '例如：项目A': '例：プロジェクトA',
   '创建笔记本': 'ノートブックを作成',
   '笔记本已创建': 'ノートブックを作成しました',

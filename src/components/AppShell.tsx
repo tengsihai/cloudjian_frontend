@@ -192,7 +192,7 @@ export function AppShell() {
       if (key === 'note') {
         requestNewNote({ dir: currentDir, shareId: section === 'shared' ? currentShare : undefined });
       }
-      if (key === 'notebook') requestNewNotebook(currentDir);
+      if (key === 'notebook') requestNewNotebook();
     },
   };
 

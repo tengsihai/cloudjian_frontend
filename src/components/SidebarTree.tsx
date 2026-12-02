@@ -6,7 +6,6 @@ import {
   EditOutlined,
   FileTextOutlined,
   BookOutlined,
-  FolderAddOutlined,
   InboxOutlined,
   PlusOutlined,
   ShareAltOutlined,
@@ -17,7 +16,7 @@ import { useTaskCenter } from '../app/TaskCenter';
 import { useI18n } from '../app/useI18n';
 import { errorText, useToast } from '../app/ToastContext';
 import { clearDirCache, readDirCache, writeDirCache } from '../lib/dirCache';
-import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
+import { canNavigate, requestNewNote } from '../lib/events';
 import type { DirItem, ShareItem } from '../lib/types';
 import { baseName, dirName, joinPath } from '../lib/paths';
 import { ConfirmDialog } from './Overlays';
@@ -305,18 +304,6 @@ function MineDirNode({
               }}
             >
               <DeleteOutlined />
-            </button>
-            <button
-              type="button"
-              className="tree-add"
-              title={t('在「{name}」下新建笔记本', { name: item.name })}
-              aria-label={t('在「{name}」下新建笔记本', { name: item.name })}
-              onClick={(event) => {
-                event.stopPropagation();
-                requestNewNotebook(item.path);
-              }}
-            >
-              <FolderAddOutlined />
             </button>
             <TreeAddButton
               label={t('在「{name}」下新建笔记', { name: item.name })}

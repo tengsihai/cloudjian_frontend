@@ -61,7 +61,7 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
           </span>
         </button>
         {scope === 'mine' && (
-          <button type="button" className="home-action-card" onClick={() => requestNewNotebook(dir)}>
+          <button type="button" className="home-action-card" onClick={() => requestNewNotebook()}>
             <BookOutlined />
             <span className="home-action-body">
               <span className="home-action-title">{t('新建笔记本')}</span>

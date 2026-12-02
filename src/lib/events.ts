@@ -10,14 +10,13 @@ export function requestNewNote(detail: NewNoteRequest = {}) {
   window.dispatchEvent(new CustomEvent<NewNoteRequest>(NEW_NOTE_EVENT, { detail }));
 }
 
-export function requestNewNotebook(dir = '') {
-  window.dispatchEvent(new CustomEvent<string>(NEW_NOTEBOOK_EVENT, { detail: dir }));
+export function requestNewNotebook() {
+  window.dispatchEvent(new Event(NEW_NOTEBOOK_EVENT));
 }
 
-export function onNewNotebook(handler: (dir: string) => void) {
-  const listener = (event: Event) => handler((event as CustomEvent<string>).detail ?? '');
-  window.addEventListener(NEW_NOTEBOOK_EVENT, listener);
-  return () => window.removeEventListener(NEW_NOTEBOOK_EVENT, listener);
+export function onNewNotebook(handler: () => void) {
+  window.addEventListener(NEW_NOTEBOOK_EVENT, handler);
+  return () => window.removeEventListener(NEW_NOTEBOOK_EVENT, handler);
 }
 
 export function onNewNote(handler: (detail: NewNoteRequest) => void) {

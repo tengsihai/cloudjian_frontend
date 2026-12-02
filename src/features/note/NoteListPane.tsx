@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { FileAddOutlined, FolderAddOutlined, FolderOutlined } from '@ant-design/icons';
+import { FileAddOutlined, FolderOutlined } from '@ant-design/icons';
 import { api } from '../../lib/api';
-import { requestNewNotebook, requestNewNote } from '../../lib/events';
+import { requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -56,17 +56,6 @@ export function NoteListPane({
           <FolderOutlined />
           <b>{baseName(dir) || t('共享笔记本')}</b>
         </div>
-        {scope === 'mine' && (
-          <button
-            type="button"
-            className="icon-btn"
-            title={t('在当前笔记本新建子笔记本')}
-            aria-label={t('在当前笔记本新建子笔记本')}
-            onClick={() => requestNewNotebook(dir)}
-          >
-            <FolderAddOutlined />
-          </button>
-        )}
         <button
           type="button"
           className="icon-btn"
