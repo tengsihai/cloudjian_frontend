@@ -7,6 +7,7 @@ import {
   ItalicOutlined,
   LinkOutlined,
   OrderedListOutlined,
+  PartitionOutlined,
   PictureOutlined,
   StrikethroughOutlined,
   UnorderedListOutlined,
@@ -18,9 +19,11 @@ import { useI18n } from '../../app/useI18n';
 export function EditorToolbar({
   getView,
   onImage,
+  onMindmap,
 }: {
   getView: () => EditorView | null;
   onImage: () => void;
+  onMindmap: () => void;
 }) {
   const { t } = useI18n();
   function run(action: (view: EditorView) => void) {
@@ -66,6 +69,7 @@ export function EditorToolbar({
     { key: 'sep3', separator: true },
     { key: 'link', title: t('链接'), icon: <LinkOutlined />, action: run((view) => insertLink(view, t('链接文字'))) },
     { key: 'image', title: t('插入图片'), icon: <PictureOutlined />, action: onImage },
+    { key: 'mindmap', title: t('插入思维导图'), icon: <PartitionOutlined />, action: onMindmap },
   ];
 
   return (

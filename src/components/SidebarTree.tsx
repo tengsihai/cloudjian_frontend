@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { Dropdown } from 'antd';
+import type { MenuProps } from 'antd';
 import {
   DeleteOutlined,
   EditOutlined,
@@ -9,6 +11,7 @@ import {
   InboxOutlined,
   PlusOutlined,
   ShareAltOutlined,
+  SortAscendingOutlined,
 } from '@ant-design/icons';
 import { api } from '../lib/api';
 import { useAuth } from '../app/AuthContext';
@@ -21,6 +24,21 @@ import type { DirItem, ShareItem } from '../lib/types';
 import { baseName, dirName, joinPath } from '../lib/paths';
 import { ConfirmDialog } from './Overlays';
 import { ShareDrawer } from '../features/note/ShareDrawer';
+
+type SortKey = 'name' | 'created' | 'updated';
+type SortDir = 'asc' | 'desc';
+
+const SORT_KEY = 'cloudjian.sort.notebooks';
+const SORT_DIR_KEY = 'cloudjian.sort.notebooks.dir';
+
+function readSort(): { sort: SortKey; sortDir: SortDir } {
+  const sort = localStorage.getItem(SORT_KEY);
+  const dir = localStorage.getItem(SORT_DIR_KEY);
+  return {
+    sort: sort === 'created' || sort === 'updated' ? sort : 'name',
+    sortDir: dir === 'desc' ? 'desc' : 'asc',
+  };
+}
 
 function caret(open: boolean) {
   return open ? '▾' : '▸';
@@ -57,11 +75,13 @@ export function MineTree() {
   const currentDir = new URLSearchParams(location.search).get('dir') ?? '';
   const match = useMatch('/notes/:noteId');
   const [open, setOpen] = useState(true);
+  const [sortState, setSortState] = useState(readSort);
+  const { sort, sortDir } = sortState;
   const { session } = useAuth();
   const userUuid = session?.user.user_uuid ?? 'anonymous';
   const root = useQuery({
-    queryKey: ['dirs', 'mine', userUuid, ''],
-    queryFn: () => api.getDirs({ scope: 'mine', path: '' }),
+    queryKey: ['dirs', 'mine', userUuid, '', sort, sortDir],
+    queryFn: () => api.getDirs({ scope: 'mine', path: '', sort, sort_dir: sortDir }),
     initialData: () => {
       const items = readDirCache(userUuid, '');
       return items ? { items } : undefined;
@@ -72,6 +92,40 @@ export function MineTree() {
   useEffect(() => {
     if (root.data) writeDirCache(userUuid, '', root.data.items);
   }, [userUuid, root.data]);
+
+  function changeSort(next: { sort?: SortKey; sortDir?: SortDir }) {
+    setSortState((prev) => {
+      const value = { ...prev, ...next };
+      localStorage.setItem(SORT_KEY, value.sort);
+      localStorage.setItem(SORT_DIR_KEY, value.sortDir);
+      return value;
+    });
+  }
+
+  const sortMenu: MenuProps = {
+    items: [
+      {
+        type: 'group',
+        label: t('排序方式'),
+        children: ([
+          ['name', t('名称')],
+          ['created', t('创建时间')],
+          ['updated', t('更新时间')],
+        ] as Array<[SortKey, string]>).map(([key, label]) => ({
+          key: `sort:${key}`,
+          label: sort === key ? `✓ ${label}` : label,
+        })),
+      },
+      { type: 'divider' },
+      { key: 'dir:asc', label: sortDir === 'asc' ? `✓ ${t('升序')}` : t('升序') },
+      { key: 'dir:desc', label: sortDir === 'desc' ? `✓ ${t('降序')}` : t('降序') },
+    ],
+    onClick: ({ key }) => {
+      if (key.startsWith('sort:')) changeSort({ sort: key.slice(5) as SortKey });
+      if (key === 'dir:asc') changeSort({ sortDir: 'asc' });
+      if (key === 'dir:desc') changeSort({ sortDir: 'desc' });
+    },
+  };
 
   if (root.isLoading) {
     return (
@@ -95,8 +149,7 @@ export function MineTree() {
       >
         <button
           type="button"
-          className="tree-caret"
-          style={{ width: 16 }}
+          className="tree-caret caret-lg"
           aria-label={open ? t('收起笔记本') : t('展开笔记本')}
           onClick={(event) => {
             event.stopPropagation();
@@ -105,12 +158,31 @@ export function MineTree() {
         >
           {caret(open)}
         </button>
-        <span className="tree-label">{t('全部笔记')}</span>
+        <span className="tree-label tree-root-label">{t('笔记本')}</span>
+        <Dropdown menu={sortMenu} trigger={['click']} placement="bottomLeft">
+          <button
+            type="button"
+            className="tree-add tree-sort"
+            title={t('笔记本排序')}
+            aria-label={t('笔记本排序')}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <SortAscendingOutlined />
+          </button>
+        </Dropdown>
       </div>
       {open &&
         root.data?.items.filter((item) => item.type === 'dir').map((item) =>
           item.type === 'dir' ? (
-            <MineDirNode key={item.path} item={item} depth={0} currentDir={currentDir} activeNote={match?.params.noteId ?? null} />
+            <MineDirNode
+              key={item.path}
+              item={item}
+              depth={0}
+              currentDir={currentDir}
+              activeNote={match?.params.noteId ?? null}
+              sort={sort}
+              sortDir={sortDir}
+            />
           ) : (
             <MineNoteNode key={item.path} item={item} depth={0} activeNote={match?.params.noteId ?? null} />
           ),
@@ -127,11 +199,15 @@ function MineDirNode({
   depth,
   currentDir,
   activeNote,
+  sort,
+  sortDir,
 }: {
   item: DirItem;
   depth: number;
   currentDir: string;
   activeNote: string | null;
+  sort: SortKey;
+  sortDir: SortDir;
 }) {
   const go = useTreeNavigate();
   const { session } = useAuth();
@@ -147,8 +223,8 @@ function MineDirNode({
   const [confirming, setConfirming] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const children = useQuery({
-    queryKey: ['dirs', 'mine', userUuid, item.path],
-    queryFn: () => api.getDirs({ scope: 'mine', path: item.path }),
+    queryKey: ['dirs', 'mine', userUuid, item.path, sort, sortDir],
+    queryFn: () => api.getDirs({ scope: 'mine', path: item.path, sort, sort_dir: sortDir }),
     initialData: () => {
       const items = readDirCache(userUuid, item.path);
       return items ? { items } : undefined;
@@ -320,6 +396,8 @@ function MineDirNode({
             depth={depth + 1}
             currentDir={currentDir}
             activeNote={activeNote}
+            sort={sort}
+            sortDir={sortDir}
           />
         ) : (
           <MineNoteNode key={child.path} item={child} depth={depth + 1} activeNote={activeNote} />

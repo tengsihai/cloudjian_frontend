@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Table, Tooltip } from 'antd';
+import type { TableColumnsType } from 'antd';
+import { QuestionCircleOutlined } from '@ant-design/icons';
 import { api } from '../lib/api';
-import type { EditorMode, ListSort, Profile, Theme, UiLang } from '../lib/types';
+import { formatDateTime } from '../lib/format';
+import type { AccessLogItem, EditorMode, ListSort, Profile, Theme, UiLang } from '../lib/types';
 import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
@@ -22,6 +27,7 @@ const TZ_OPTIONS = ['Asia/Shanghai', 'Asia/Tokyo', 'UTC', 'Europe/London', 'Amer
 function sameProfile(a: Profile, b: Profile) {
   return (
     a.ui_lang === b.ui_lang &&
+    (a.nickname ?? null) === (b.nickname ?? null) &&
     a.tz === b.tz &&
     a.theme === b.theme &&
     a.editor_mode === b.editor_mode &&
@@ -131,7 +137,7 @@ export function SettingsPage() {
             {t('编辑器')}
           </button>
           <button type="button" className={tab === 'security' ? 'on' : ''} onClick={() => setTab('security')}>
-            {t('账户安全')}
+            {t('安全设置')}
           </button>
         </nav>
 
@@ -173,6 +179,21 @@ export function SettingsPage() {
                   hidden
                   onChange={(event) => void pickAvatar(event)}
                 />
+              </div>
+              <div className="card">
+                <div className="card-title">{t('昵称')}</div>
+                <div>
+                  <input
+                    className="field"
+                    value={draft.nickname ?? ''}
+                    maxLength={24}
+                    placeholder={t('例如：小王')}
+                    onChange={(event) => setDraft({ ...draft, nickname: event.target.value })}
+                  />
+                  <p className="caption" style={{ marginTop: 5 }}>
+                    {t('昵称只用于界面展示，不影响登录用户名。')}
+                  </p>
+                </div>
               </div>
               <div className="card">
                 <div className="card-title">{t('界面')}</div>
@@ -281,8 +302,8 @@ export function SettingsPage() {
           )}
 
           {tab === 'security' && (
-            <PasswordForm
-              onDone={async () => {
+            <SecuritySettings
+              onPasswordDone={async () => {
                 toast(t('密码已修改，请重新登录'));
                 signOut();
                 navigate('/login', { replace: true });
@@ -291,6 +312,109 @@ export function SettingsPage() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+type SecurityTab = 'password' | 'access';
+
+/** 安全设置：修改密码 + 笔记访问记录两个子页。 */
+function SecuritySettings({ onPasswordDone }: { onPasswordDone: () => Promise<void> | void }) {
+  const { t } = useI18n();
+  const [tab, setTab] = useState<SecurityTab>('password');
+  return (
+    <>
+      <div className="home-tabs security-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'password'}
+          className={tab === 'password' ? 'on' : ''}
+          onClick={() => setTab('password')}
+        >
+          {t('修改密码')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'access'}
+          className={tab === 'access' ? 'on' : ''}
+          onClick={() => setTab('access')}
+        >
+          {t('笔记访问记录')}
+        </button>
+      </div>
+      {tab === 'password' ? <PasswordForm onDone={onPasswordDone} /> : <AccessLogPanel />}
+    </>
+  );
+}
+
+function AccessLogPanel() {
+  const { t } = useI18n();
+  const { uiLang } = usePreferences();
+  const logs = useQuery({ queryKey: ['access-logs'], queryFn: () => api.getAccessLogs() });
+  const current = logs.data?.current;
+
+  const columns: TableColumnsType<AccessLogItem> = [
+    { title: t('应用'), dataIndex: 'app', width: 160 },
+    {
+      title: t('访问日期'),
+      dataIndex: 'accessed_at',
+      width: 200,
+      render: (value: number) => (
+        <span className="caption">{formatDateTime(value, uiLang)}</span>
+      ),
+    },
+    {
+      title: t('IP地址'),
+      dataIndex: 'ip',
+      width: 180,
+      render: (value: string) => (
+        <span style={{ fontFamily: 'var(--mono)' }}>{value}</span>
+      ),
+    },
+    {
+      title: (
+        <span className="th-with-help">
+          {t('访问地点')}
+          <Tooltip
+            title={t('访问地点是基于反向IP地理位置查询进行的，无法保证百分之百精确。')}
+          >
+            <QuestionCircleOutlined aria-label={t('关于访问地点的说明')} />
+          </Tooltip>
+        </span>
+      ),
+      dataIndex: 'location',
+    },
+  ];
+
+  return (
+    <div className="card">
+      <div className="card-title">{t('笔记访问记录')}</div>
+      <p className="access-hint">
+        {logs.isLoading
+          ? t('正在读取访问记录…')
+          : t('目前，你正在从来自{region}的IP地址{ip}访问云笺笔记。', {
+              region: current?.location ?? t('未知地区'),
+              ip: current?.ip ?? '—',
+            })}
+      </p>
+      {logs.isError ? (
+        <p className="caption" style={{ color: 'var(--danger)' }}>{errorText(logs.error)}</p>
+      ) : (
+        <Table
+          rowKey="log_id"
+          columns={columns}
+          dataSource={logs.data?.items ?? []}
+          loading={logs.isLoading}
+          pagination={false}
+          size="middle"
+          locale={{ emptyText: t('暂无访问记录') }}
+        />
+      )}
+      <p className="caption" style={{ marginTop: 12 }}>
+        {t('访问地点由 IP 反查得到，仅供安全参考。')}
+      </p>
     </div>
   );
 }

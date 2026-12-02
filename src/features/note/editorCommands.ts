@@ -62,6 +62,19 @@ export function insertCodeBlock(view: EditorView) {
   view.focus();
 }
 
+/** 在光标处插入一段独立的块（如思维导图），自动与上下文空行分隔。 */
+export function insertBlock(view: EditorView, block: string) {
+  const { from, to } = view.state.selection.main;
+  const before = from > 0 ? view.state.sliceDoc(from - 1, from) : '';
+  const after = to < view.state.doc.length ? view.state.sliceDoc(to, to + 1) : '';
+  const content = `${before && before !== '\n' ? '\n\n' : ''}${block}${after && after !== '\n' ? '\n\n' : '\n'}`;
+  view.dispatch({
+    changes: { from, to, insert: content },
+    selection: { anchor: from + content.length },
+  });
+  view.focus();
+}
+
 /** 链接：有选区用选区作文本，否则插入占位；选中 URL 位置便于直接替换。 */
 export function insertLink(view: EditorView, placeholder = '链接文字') {
   const { from, to } = view.state.selection.main;

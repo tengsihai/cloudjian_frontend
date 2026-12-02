@@ -1,5 +1,7 @@
 import { ApiError } from './errors';
+import { regionOfIp } from './ipLocation';
 import type {
+  AccessLogItem,
   AssetItem,
   AdminUser,
   DirItem,
@@ -64,6 +66,8 @@ interface MockDb {
   versions: Record<string, VersionDetail[]>;
   team: TeamConfig;
   jobs: Job[];
+  /** 笔记访问记录（安全设置页展示）。 */
+  accessLogs: AccessLogItem[];
 }
 
 interface MockAsset {
@@ -85,6 +89,17 @@ const me = { user_uuid: 'u-me', username: 'zhang.wei', role: 'admin' as const };
 
 function etagOf(version: number) {
   return `"v${version}"`;
+}
+
+function defaultAccessLogs(): AccessLogItem[] {
+  const now = Date.now();
+  return [
+    { log_id: 'al-1', app: '云笺 Web', accessed_at: now - HOUR, ip: '203.0.113.10', location: '日本 · 东京' },
+    { log_id: 'al-2', app: '云笺 iOS', accessed_at: now - DAY, ip: '198.51.100.24', location: '中国 · 上海' },
+    { log_id: 'al-3', app: '云笺 Web', accessed_at: now - 2 * DAY, ip: '192.0.2.33', location: '中国 · 北京' },
+    { log_id: 'al-4', app: '云笺 桌面端', accessed_at: now - 4 * DAY, ip: '203.0.113.10', location: '日本 · 东京' },
+    { log_id: 'al-5', app: '云笺 Android', accessed_at: now - 9 * DAY, ip: '100.64.12.8', location: '中国 · 深圳' },
+  ];
 }
 
 function note(
@@ -354,6 +369,7 @@ function seed(): MockDb {
     me,
     profile: {
       ui_lang: 'zh-CN',
+      nickname: '张伟',
       tz: 'Asia/Shanghai',
       theme: 'light',
       editor_mode: 'ir',
@@ -444,6 +460,7 @@ function seed(): MockDb {
       updated_at: T - 8 * DAY,
     },
     jobs: [],
+    accessLogs: defaultAccessLogs(),
     assets: {},
   };
 }
@@ -455,6 +472,8 @@ function loadDb(): MockDb {
       const db = JSON.parse(raw) as MockDb;
       db.assets ??= {};
       db.dirs ??= [];
+      if (!db.accessLogs?.length) db.accessLogs = defaultAccessLogs();
+      db.profile.nickname ??= null;
       for (const asset of Object.values(db.assets ?? {})) {
         if (asset.preview_url.startsWith('data:')) {
           objectUrls.set(asset.asset_id, asset.preview_url);
@@ -575,6 +594,7 @@ function toSummary(db: MockDb, item: MockNote, share?: ShareItem | null): NoteSu
     share_id: share?.share_id ?? null,
     level,
     tags: item.tags,
+    created_at: item.created_at,
     updated_at: item.updated_at,
     version: item.version,
     visibility: item.visibility,
@@ -732,16 +752,38 @@ export const mockApi = {
     await delay();
     const db = loadDb();
     db.profile = { ...db.profile, ...patch };
+    if (patch.nickname !== undefined) {
+      db.profile.nickname = patch.nickname?.trim() ? patch.nickname.trim() : null;
+    }
     saveDb(db);
     return db.profile;
   },
 
-  async getDirs(params: { scope?: 'mine' | 'shared'; share_id?: string; path?: string; depth?: number }): Promise<{ items: DirItem[] }> {
+  async getDirs(params: {
+    scope?: 'mine' | 'shared';
+    share_id?: string;
+    path?: string;
+    depth?: number;
+    sort?: 'name' | 'created' | 'updated';
+    sort_dir?: 'asc' | 'desc';
+  }): Promise<{ items: DirItem[] }> {
     await delay();
     const db = loadDb();
     const scope = params.scope ?? 'mine';
     const path = params.path ?? '';
     const depth = params.depth ?? 1;
+    const sort = params.sort ?? 'name';
+    const direction = params.sort_dir === 'desc' ? -1 : 1;
+    const collator = new Intl.Collator(db.profile.ui_lang);
+    const itemTime = (item: DirItem, key: 'created' | 'updated') =>
+      key === 'created' ? item.created_at ?? item.updated_at : item.updated_at;
+    const compare = (a: DirItem, b: DirItem) => {
+      const value =
+        sort === 'name'
+          ? collator.compare(a.name, b.name)
+          : itemTime(a, sort) - itemTime(b, sort);
+      return value * direction;
+    };
 
     if (scope === 'mine') {
       const own = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid);
@@ -750,8 +792,10 @@ export const mockApi = {
       const directNotes = own.filter((item) => item.category_path === path);
       const items: DirItem[] = [];
       for (const dir of directDirs) {
+        const dirNotes = own.filter((item) => under(item.category_path, dir));
         items.push({
           path: dir,
+          created_at: Math.min(...dirNotes.map((item) => item.created_at), T),
           relative_path: dir,
           share_root_name: null,
           share_id: null,
@@ -760,7 +804,7 @@ export const mockApi = {
           name: basename(dir),
           type: 'dir',
           note_id: null,
-          updated_at: T,
+          updated_at: dirNotes.reduce((latest, item) => Math.max(latest, item.updated_at), T),
           has_children:
             [...allDirs].some((candidate) => candidate.startsWith(`${dir}/`)) ||
             own.some((item) => item.category_path.startsWith(`${dir}/`)),
@@ -778,6 +822,7 @@ export const mockApi = {
           title: item.title,
           type: 'note',
           note_id: item.note_id,
+          created_at: item.created_at,
           updated_at: item.updated_at,
           has_children: false,
         });
@@ -788,7 +833,7 @@ export const mockApi = {
             const rel = relativeTo(item.path, path);
             return rel !== null && rel !== '' && rel.split('/').length <= depth;
           })
-          .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')),
+          .sort(compare),
       };
     }
 
@@ -851,6 +896,7 @@ export const mockApi = {
     all?: boolean;
     include?: 'snippet';
     sort?: 'updated' | 'created' | 'title';
+    sort_dir?: 'asc' | 'desc';
     tag?: string;
     page?: number;
     page_size?: number;
@@ -859,6 +905,7 @@ export const mockApi = {
     const db = loadDb();
     const category = params.category_path ?? '';
     const sort = params.sort ?? db.profile.list_sort;
+    const direction = params.sort_dir === 'asc' ? 1 : -1;
     const page = params.page ?? 1;
     const pageSize = params.page_size ?? db.profile.page_size;
     const entries: Array<{ item: MockNote; share: ShareItem | null }> = [];
@@ -886,14 +933,15 @@ export const mockApi = {
         entries.push({ item, share: null });
       }
     }
+    const collator = new Intl.Collator(db.profile.ui_lang);
     entries.sort((a, b) => {
-      if (sort === 'title') {
-        return new Intl.Collator(db.profile.ui_lang).compare(a.item.title, b.item.title);
-      }
-      if (sort === 'created') {
-        return b.item.created_at - a.item.created_at;
-      }
-      return b.item.updated_at - a.item.updated_at;
+      const value =
+        sort === 'title'
+          ? collator.compare(a.item.title, b.item.title)
+          : sort === 'created'
+            ? a.item.created_at - b.item.created_at
+            : a.item.updated_at - b.item.updated_at;
+      return value * direction;
     });
     const start = (page - 1) * pageSize;
     return {
@@ -1116,6 +1164,88 @@ export const mockApi = {
     db.trashedNotes.push(item);
     updateAssetRefs(db);
     saveDb(db);
+  },
+
+  async moveNote(input: { note_id: string; category_path: string }): Promise<NoteSummary> {
+    await delay(180);
+    const db = loadDb();
+    const item = db.notes.find((entry) => entry.note_id === input.note_id);
+    if (!item || item.owner_uuid !== db.me.user_uuid) {
+      throw new ApiError(item ? 403 : 404, item ? '只有笔记所有者可移动' : '笔记不存在', item ? 'NOTE_FORBIDDEN' : 'NOTE_NOT_FOUND');
+    }
+    const target = input.category_path.trim().replace(/^\/+|\/+$/g, '');
+    if (target && !ownDirPaths(db).has(target)) {
+      throw new ApiError(404, '笔记本不存在', 'DIR_NOT_FOUND');
+    }
+    if (target === item.category_path) {
+      throw new ApiError(400, '笔记已在该笔记本中', 'NOTE_MOVE_SAME_DIR');
+    }
+    // 目标笔记本里已有同名文件时换一个 slug，避免覆盖
+    const siblings = db.notes.filter(
+      (entry) => entry.owner_uuid === db.me.user_uuid && entry.category_path === target && entry.note_id !== item.note_id,
+    );
+    if (siblings.some((entry) => entry.slug === item.slug)) {
+      let suffix = 1;
+      let slug = `${item.slug}-moved`;
+      while (siblings.some((entry) => entry.slug === slug)) {
+        slug = `${item.slug}-moved-${suffix}`;
+        suffix += 1;
+      }
+      item.slug = slug;
+    }
+    item.category_path = target;
+    item.updated_at = Date.now();
+    saveDb(db);
+    return toSummary(db, item);
+  },
+
+  async copyNote(input: { note_id: string; category_path: string }): Promise<NoteSummary> {
+    await delay(200);
+    const db = loadDb();
+    const source = db.notes.find((entry) => entry.note_id === input.note_id);
+    if (!source || source.owner_uuid !== db.me.user_uuid) {
+      throw new ApiError(source ? 403 : 404, source ? '只有笔记所有者可复制' : '笔记不存在', source ? 'NOTE_FORBIDDEN' : 'NOTE_NOT_FOUND');
+    }
+    const target = input.category_path.trim().replace(/^\/+|\/+$/g, '');
+    if (target && !ownDirPaths(db).has(target)) {
+      throw new ApiError(404, '笔记本不存在', 'DIR_NOT_FOUND');
+    }
+    const siblings = db.notes.filter(
+      (item) => item.owner_uuid === db.me.user_uuid && item.category_path === target,
+    );
+    let slug = source.slug;
+    let suffix = 1;
+    while (siblings.some((item) => item.slug === slug)) {
+      slug = `${source.slug}-copy${suffix === 1 ? '' : `-${suffix}`}`;
+      suffix += 1;
+    }
+    const created: MockNote = {
+      ...source,
+      note_id: uid('n'),
+      slug,
+      category_path: target,
+      visibility: db.team.force_private ? 'private' : db.team.default_note_visibility,
+      public_token: null,
+      created_at: Date.now(),
+      updated_at: Date.now(),
+      version: 1,
+      etag: etagOf(1),
+    };
+    db.notes.push(created);
+    updateAssetRefs(db);
+    saveDb(db);
+    return toSummary(db, created);
+  },
+
+  async getAccessLogs(): Promise<{ current: { ip: string; location: string }; items: AccessLogItem[] }> {
+    await delay(180);
+    const db = loadDb();
+    const meRow = db.users.find((user) => user.user_uuid === db.me.user_uuid);
+    const ip = meRow?.last_login_ip ?? '203.0.113.10';
+    return {
+      current: { ip, location: regionOfIp(ip) },
+      items: [...(db.accessLogs ?? [])].sort((a, b) => b.accessed_at - a.accessed_at),
+    };
   },
 
   async setVisibility(noteId: string, visibility: Visibility): Promise<{ job_id: string }> {
