@@ -10,6 +10,7 @@ import { EditorView } from '@codemirror/view';
 import type { MenuProps } from 'antd';
 import {
   CloudDownloadOutlined,
+  CopyOutlined,
   DeleteOutlined,
   EditOutlined,
   EyeOutlined,
@@ -21,10 +22,12 @@ import {
   PictureOutlined,
   SaveOutlined,
   ShareAltOutlined,
+  SwapOutlined,
 } from '@ant-design/icons';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import { MAX_IMAGE_BATCH, hydrateAssetImages, insertImageBlocks, uploadImage } from '../../lib/assets';
+import { mindmapBlock } from '../../lib/mindmap';
 import { formatDateTime } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { sharedLocation } from '../../lib/paths';
@@ -38,9 +41,12 @@ import { PublicIcon } from '../../components/icons';
 import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
+import { insertBlock } from './editorCommands';
 import { ShareDrawer } from './ShareDrawer';
 import { VersionDrawer } from './VersionDrawer';
 import { ImageDrawer } from './ImageDrawer';
+import { MindMapModal } from './MindMapModal';
+import { TransferNoteModal } from './TransferNoteModal';
 
 type ViewMode = 'edit' | 'split' | 'preview';
 
@@ -122,6 +128,8 @@ export function NoteEditor({
   const [shareOpen, setShareOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
+  const [mindMapOpen, setMindMapOpen] = useState(false);
+  const [transferMode, setTransferMode] = useState<'move' | 'copy' | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -351,6 +359,17 @@ export function NoteEditor({
     });
   }
 
+  function insertMindmap(outline: string) {
+    const block = mindmapBlock(outline);
+    const view = viewRef.current;
+    if (view) {
+      insertBlock(view, block);
+    } else {
+      setContent((prev) => `${prev}${prev ? '\n\n' : ''}${block}\n`);
+    }
+    setDirty(true);
+  }
+
   async function uploadDroppedImages(files: File[]) {
     if (!canEdit || !files.length) return;
     if (files.length > MAX_IMAGE_BATCH) {
@@ -422,7 +441,11 @@ export function NoteEditor({
   const moreMenu: MenuProps = {
     items: [
       ...(isOwner
-        ? [{ key: 'export', icon: <CloudDownloadOutlined />, label: t('导出 Markdown') }]
+        ? [
+            { key: 'export', icon: <CloudDownloadOutlined />, label: t('导出 Markdown') },
+            { key: 'move', icon: <SwapOutlined />, label: t('移动到其他笔记本') },
+            { key: 'copy', icon: <CopyOutlined />, label: t('复制到其他笔记本') },
+          ]
         : []),
       { key: 'image', icon: <PictureOutlined />, label: t('图片') },
       { type: 'divider' as const },
@@ -430,6 +453,8 @@ export function NoteEditor({
     ],
     onClick: ({ key }) => {
       if (key === 'export') exportMarkdown();
+      if (key === 'move') setTransferMode('move');
+      if (key === 'copy') setTransferMode('copy');
       if (key === 'image') setImageOpen(true);
       if (key === 'stats') setStatsOpen((prev) => !prev);
     },
@@ -655,7 +680,13 @@ export function NoteEditor({
             )}
           </div>
 
-          {showEdit && <EditorToolbar getView={() => viewRef.current} onImage={() => setImageOpen(true)} />}
+          {showEdit && (
+            <EditorToolbar
+              getView={() => viewRef.current}
+              onImage={() => setImageOpen(true)}
+              onMindmap={() => setMindMapOpen(true)}
+            />
+          )}
           {statsOpen && <DocStats note={note} content={content} />}
 
           <div
@@ -718,13 +749,11 @@ export function NoteEditor({
             )}
           </div>
 
-          <div className="editor-actions">
-            <span className="caption">
-              {canEdit
-                ? t('输入停止 5 秒后写入本地草稿，上限 256KB；支持内联 SVG 与 svg 代码块，草稿不会上传到服务器。')
-                : t('共享为只读，服务端会拒绝任何写操作。')}
-            </span>
-          </div>
+          {!canEdit && (
+            <div className="editor-actions">
+              <span className="caption">{t('共享为只读，服务端会拒绝任何写操作。')}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -769,6 +798,18 @@ export function NoteEditor({
         visibility={note.visibility}
         onInsert={insertImages}
         onClose={() => setImageOpen(false)}
+      />
+
+      <MindMapModal open={mindMapOpen} onClose={() => setMindMapOpen(false)} onInsert={insertMindmap} />
+
+      <TransferNoteModal
+        open={transferMode !== null}
+        mode={transferMode ?? 'move'}
+        note={note}
+        onClose={() => {
+          setTransferMode(null);
+          void queryClient.invalidateQueries({ queryKey: ['note', noteId] });
+        }}
       />
 
       <ConfirmDialog
