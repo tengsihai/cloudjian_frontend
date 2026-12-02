@@ -16,6 +16,7 @@ const THEME_KEY = ['cloudjian', 'theme'].join('.');
 
 export const DEFAULT_PROFILE: Profile = {
   ui_lang: 'zh-CN',
+  nickname: null,
   avatar: null,
   tz: 'Asia/Shanghai',
   theme: 'light',
@@ -44,8 +45,9 @@ function readStoredTheme(): Theme {
 
 /** 旧版本曾把分屏存成 split；后端只认 sv，读到旧值时归一化，避免设置页下拉空白。 */
 function normalizeProfile(profile: Profile): Profile {
-  if ((profile.editor_mode as string) === 'split') return { ...profile, editor_mode: 'sv' };
-  return profile;
+  const next = { ...profile, nickname: profile.nickname ?? null };
+  if ((profile.editor_mode as string) === 'split') return { ...next, editor_mode: 'sv' };
+  return next;
 }
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {

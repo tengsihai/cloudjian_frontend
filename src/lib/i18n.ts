@@ -764,6 +764,68 @@ const enExtra: Dict = {
     'All notes and images in the notebook will be deleted too.',
   '回收站中的所有内容会被物理删除，无法恢复。请输入确认词继续。':
     'Everything in the trash will be permanently deleted and cannot be recovered. Type the confirmation word to continue.',
+
+  // ── 排序、列表与笔记本 ──
+  '排序方式': 'Sort by',
+  '名称': 'Name',
+  '升序': 'Ascending',
+  '降序': 'Descending',
+  '笔记本排序': 'Sort notebooks',
+  '笔记排序': 'Sort notes',
+  '名称 A → Z': 'Name A → Z',
+  '名称 Z → A': 'Name Z → A',
+  '创建时间：新 → 旧': 'Created: newest first',
+  '创建时间：旧 → 新': 'Created: oldest first',
+  '更新时间：新 → 旧': 'Updated: newest first',
+  '更新时间：旧 → 新': 'Updated: oldest first',
+  '显示方式': 'Display',
+  '卡片显示': 'Card view',
+  '列表显示': 'List view',
+  '打开': 'Open',
+  '笔记名': 'Note',
+
+  // ── 移动与复制笔记 ──
+  '移动到其他笔记本': 'Move to another notebook',
+  '复制到其他笔记本': 'Copy to another notebook',
+  '当前位于': 'Currently in',
+  '根目录': 'Root',
+  '移动': 'Move',
+  '移动后原位置的这篇笔记会被移走，分享链接保持不变。':
+    'The note leaves its current notebook; share links stay valid.',
+  '复制会生成一篇独立的新笔记，之后两者互不影响。':
+    'Copy creates a separate note; later changes do not affect each other.',
+  '已将「{title}」移动到「{dir}」': 'Moved “{title}” to “{dir}”',
+  '已复制「{title}」到「{dir}」': 'Copied “{title}” to “{dir}”',
+
+  // ── 思维导图 ──
+  '插入思维导图': 'Insert mind map',
+  '每行一个节点，用两个空格缩进表示层级。插入后可在源码里继续修改。':
+    'One node per line; indent with two spaces per level. You can keep editing the source afterwards.',
+  '思维导图大纲': 'Mind map outline',
+  '输入大纲后可预览导图': 'Enter an outline to preview the mind map',
+
+  // ── 昵称与安全设置 ──
+  '安全设置': 'Security',
+  '昵称': 'Nickname',
+  '例如：小王': 'e.g. Alex',
+  '昵称只用于界面展示，不影响登录用户名。':
+    'The nickname is display-only and does not change your username.',
+  '笔记访问记录': 'Note access history',
+  '应用': 'App',
+  '访问日期': 'Accessed',
+  'IP地址': 'IP address',
+  '访问地点': 'Location',
+  '访问地点是基于反向IP地理位置查询进行的，无法保证百分之百精确。':
+    'Location is derived from reverse IP geolocation and may not be 100% accurate.',
+  '关于访问地点的说明': 'About location',
+  '正在读取访问记录…': 'Loading access history…',
+  '目前，你正在从来自{region}的IP地址{ip}访问云笺笔记。':
+    'You are currently accessing CloudJian from IP {ip} ({region}).',
+  '未知地区': 'Unknown region',
+  '暂无访问记录': 'No access history',
+  '访问地点由 IP 反查得到，仅供安全参考。':
+    'Location comes from IP lookup and is for security reference only.',
+  '登录地点': 'Login location',
 };
 
 const jaExtra: Dict = {
@@ -1065,6 +1127,61 @@ const jaExtra: Dict = {
     'ノートブック内のすべてのノートと画像も削除されます。',
   '回收站中的所有内容会被物理删除，无法恢复。请输入确认词继续。':
     'ゴミ箱のすべての内容が物理削除され、復元できません。確認語を入力して続行してください。',
+
+  '排序方式': '並び順',
+  '名称': '名前',
+  '升序': '昇順',
+  '降序': '降順',
+  '笔记本排序': 'ノートブックの並び替え',
+  '笔记排序': 'ノートの並び替え',
+  '名称 A → Z': '名前 A → Z',
+  '名称 Z → A': '名前 Z → A',
+  '创建时间：新 → 旧': '作成日時：新しい順',
+  '创建时间：旧 → 新': '作成日時：古い順',
+  '更新时间：新 → 旧': '更新日時：新しい順',
+  '更新时间：旧 → 新': '更新日時：古い順',
+  '显示方式': '表示方法',
+  '卡片显示': 'カード表示',
+  '列表显示': 'リスト表示',
+  '打开': '開く',
+  '笔记名': 'ノート名',
+  '移动到其他笔记本': '別のノートブックへ移動',
+  '复制到其他笔记本': '別のノートブックへコピー',
+  '当前位于': '現在の場所',
+  '根目录': 'ルート',
+  '移动': '移動',
+  '移动后原位置的这篇笔记会被移走，分享链接保持不变。':
+    '移動後、このノートは元の場所から外れます。共有リンクは有効なままです。',
+  '复制会生成一篇独立的新笔记，之后两者互不影响。':
+    'コピーは独立した新しいノートを作成し、以後は互いに影響しません。',
+  '已将「{title}」移动到「{dir}」': '「{title}」を「{dir}」へ移動しました',
+  '已复制「{title}」到「{dir}」': '「{title}」を「{dir}」へコピーしました',
+  '插入思维导图': 'マインドマップを挿入',
+  '每行一个节点，用两个空格缩进表示层级。插入后可在源码里继续修改。':
+    '1 行に 1 ノード、半角スペース 2 つで階層を表します。挿入後もソースで編集できます。',
+  '思维导图大纲': 'マインドマップのアウトライン',
+  '输入大纲后可预览导图': 'アウトラインを入力するとプレビューできます',
+  '安全设置': 'セキュリティ',
+  '昵称': 'ニックネーム',
+  '例如：小王': '例：アレックス',
+  '昵称只用于界面展示，不影响登录用户名。':
+    'ニックネームは表示用で、ログインユーザー名には影響しません。',
+  '笔记访问记录': 'ノートのアクセス履歴',
+  '应用': 'アプリ',
+  '访问日期': 'アクセス日時',
+  'IP地址': 'IP アドレス',
+  '访问地点': 'アクセス地域',
+  '访问地点是基于反向IP地理位置查询进行的，无法保证百分之百精确。':
+    'アクセス地域は IP の逆引き位置情報に基づくため、100% 正確とは限りません。',
+  '关于访问地点的说明': 'アクセス地域について',
+  '正在读取访问记录…': 'アクセス履歴を読み込み中…',
+  '目前，你正在从来自{region}的IP地址{ip}访问云笺笔记。':
+    '現在、{region}の IP アドレス {ip} から CloudJian にアクセスしています。',
+  '未知地区': '不明な地域',
+  '暂无访问记录': 'アクセス履歴はありません',
+  '访问地点由 IP 反查得到，仅供安全参考。':
+    'アクセス地域は IP 逆引きによるもので、セキュリティ参考情報です。',
+  '登录地点': 'ログイン地域',
 };
 
 Object.assign(en, enExtra);

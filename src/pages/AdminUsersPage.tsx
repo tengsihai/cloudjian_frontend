@@ -5,6 +5,7 @@ import type { MenuProps, TableColumnsType } from 'antd';
 import { MoreOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { api } from '../lib/api';
 import { formatDateTime, percent } from '../lib/format';
+import { regionOfIp } from '../lib/ipLocation';
 import type { AdminUser } from '../lib/types';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
@@ -158,6 +159,14 @@ export function AdminUsersPage() {
         ) : (
           <span className="caption">—</span>
         ),
+    },
+    {
+      title: t('登录地点'),
+      dataIndex: 'last_login_region',
+      width: 150,
+      render: (_value: string | null | undefined, row) => (
+        <span className="caption">{row.last_login_ip ? row.last_login_region ?? regionOfIp(row.last_login_ip) : '—'}</span>
+      ),
     },
     {
       title: t('操作'),

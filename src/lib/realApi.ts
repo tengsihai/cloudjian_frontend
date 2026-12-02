@@ -77,6 +77,8 @@ export const realApi = {
     share_id?: string;
     path?: string;
     depth?: number;
+    sort?: 'name' | 'created' | 'updated';
+    sort_dir?: 'asc' | 'desc';
   }): Promise<{ items: DirItem[] }> {
     const res = await request<{ items: DirItem[] }>('GET', '/dirs', {
       query: {
@@ -84,6 +86,8 @@ export const realApi = {
         share_id: params.share_id,
         path: params.path,
         depth: params.depth,
+        sort: params.sort,
+        sort_dir: params.sort_dir,
       },
     });
     return { items: res.data.items };
@@ -120,6 +124,7 @@ export const realApi = {
     all?: boolean;
     include?: 'snippet';
     sort?: 'updated' | 'created' | 'title';
+    sort_dir?: 'asc' | 'desc';
     tag?: string;
     page?: number;
     page_size?: number;
@@ -134,6 +139,7 @@ export const realApi = {
           all: params.all ? 'true' : undefined,
           include: params.include,
           sort: params.sort,
+          sort_dir: params.sort_dir,
           tag: params.tag,
           page: params.page,
           page_size: params.page_size,
@@ -197,6 +203,32 @@ export const realApi = {
 
   async deleteNote(noteId: string): Promise<void> {
     await request<null>('DELETE', `/notes/${encodeURIComponent(noteId)}`);
+  },
+
+  /** 移动/复制到其他笔记本；真实接口需后端提供对应路由。 */
+  async moveNote(input: { note_id: string; category_path: string }): Promise<NoteSummary> {
+    await request<{ note_id: string }>('POST', `/notes/${encodeURIComponent(input.note_id)}/move`, {
+      body: { category_path: input.category_path },
+    });
+    return asSummary(await this.getNote(input.note_id));
+  },
+
+  async copyNote(input: { note_id: string; category_path: string }): Promise<NoteSummary> {
+    const res = await request<{ note_id: string }>('POST', `/notes/${encodeURIComponent(input.note_id)}/copy`, {
+      body: { category_path: input.category_path },
+    });
+    return asSummary(await this.getNote(res.data.note_id));
+  },
+
+  async getAccessLogs(): Promise<{
+    current: { ip: string; location: string };
+    items: Array<{ log_id: string; app: string; accessed_at: number; ip: string; location: string }>;
+  }> {
+    const res = await request<{
+      current: { ip: string; location: string };
+      items: Array<{ log_id: string; app: string; accessed_at: number; ip: string; location: string }>;
+    }>('GET', '/profile/access-logs');
+    return res.data;
   },
 
   async setVisibility(noteId: string, visibility: Visibility): Promise<{ job_id: string }> {

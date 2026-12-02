@@ -1,6 +1,7 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
+import { renderMindmapSvg } from './mindmap';
 
 marked.setOptions({ gfm: true, breaks: false });
 
@@ -185,6 +186,18 @@ const svgRenderer = new Renderer();
 svgRenderer.code = ({ text, lang }) => {
   const language = (lang ?? '').match(/^[^\s]+/)?.[0] ?? '';
   const normalizedLanguage = language.toLowerCase();
+
+  if (normalizedLanguage === 'mindmap') {
+    const svg = renderMindmapSvg(text);
+    if (svg) {
+      return [
+        '<figure class="md-mindmap">',
+        `<pre><code class="language-mindmap">${escapeHtml(text)}</code></pre>`,
+        `<div class="md-mindmap-preview" role="img" aria-label="思维导图">${svg}</div>`,
+        '</figure>',
+      ].join('');
+    }
+  }
 
   if (normalizedLanguage === 'svg' || normalizedLanguage === 'image/svg+xml') {
     const sanitized = DOMPurify.sanitize(text, SVG_SANITIZE_CONFIG);

@@ -132,9 +132,19 @@ export function AppShell() {
     },
   };
 
+  const displayName = profile.nickname?.trim() || session?.user.username || '';
   const userMenu: MenuProps = {
     items: [
-      { key: 'name', label: <span className="muted">{session?.user.username}</span>, disabled: true },
+      {
+        key: 'name',
+        label: (
+          <span className="user-menu-id">
+            <b>{displayName}</b>
+            {profile.nickname?.trim() && <span className="muted">@{session?.user.username}</span>}
+          </span>
+        ),
+        disabled: true,
+      },
       { type: 'divider' },
       { key: 'settings', icon: <SettingOutlined />, label: t('个人设置') },
       { key: 'logout', icon: <LogoutOutlined />, label: t('退出登录') },
@@ -155,14 +165,14 @@ export function AppShell() {
       <button
         type="button"
         className="user-avatar"
-        aria-label={session?.user.username}
-        title={session?.user.username}
+        aria-label={displayName}
+        title={displayName}
       >
         <span className="avatar">
           {profile.avatar ? (
-            <img src={profile.avatar} alt={session?.user.username} />
+            <img src={profile.avatar} alt={displayName} />
           ) : (
-            session?.user.username.slice(0, 1).toUpperCase()
+            displayName.slice(0, 1).toUpperCase()
           )}
         </span>
       </button>
@@ -258,17 +268,6 @@ export function AppShell() {
             <ShareAltOutlined />
             <span className="nav-label">{t('共享给我')}</span>
           </Link>
-          <Link
-            to="/trash"
-            className={section === 'trash' ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <DeleteOutlined />
-            <span className="nav-label">{t('回收站')}</span>
-            <span className="count">{trashCount}</span>
-          </Link>
           {isAdmin && (
             <Link
               to="/admin/users"
@@ -308,6 +307,18 @@ export function AppShell() {
             </Link>
           </div>
         )}
+
+        <Link
+          to="/trash"
+          className={`side-trash${section === 'trash' ? ' on' : ''}`}
+          onClick={(event) => {
+            if (!canNavigate()) event.preventDefault();
+          }}
+        >
+          <DeleteOutlined />
+          <span className="nav-label">{t('回收站')}</span>
+          {!rail && <span className="count">{trashCount}</span>}
+        </Link>
 
         {rail && <div className="side-user-rail">{userAvatar}</div>}
       </aside>
