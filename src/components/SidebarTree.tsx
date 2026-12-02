@@ -97,7 +97,7 @@ export function MineTree() {
         <button
           type="button"
           className="tree-caret"
-          style={{ width: 14 }}
+          style={{ width: 16 }}
           aria-label={open ? t('收起笔记本') : t('展开笔记本')}
           onClick={(event) => {
             event.stopPropagation();
@@ -106,7 +106,6 @@ export function MineTree() {
         >
           {caret(open)}
         </button>
-        <InboxOutlined />
         <span className="tree-label">{t('全部笔记')}</span>
       </div>
       {open &&

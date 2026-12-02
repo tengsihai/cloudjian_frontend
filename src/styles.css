@@ -590,9 +590,9 @@ body.pane-resizing {
 }
 
 .tree-caret {
-  width: 14px;
+  width: 16px;
   color: var(--ink-3);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .tree-add {
