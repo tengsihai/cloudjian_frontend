@@ -4,6 +4,7 @@ import { api } from '../../lib/api';
 import type { VersionItem } from '../../lib/types';
 import { formatBytes, formatDateTime } from '../../lib/format';
 import { usePreferences } from '../../app/PreferencesContext';
+import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog, Drawer } from '../../components/Overlays';
 
@@ -26,6 +27,7 @@ export function VersionDrawer({
 }) {
   const { uiLang } = usePreferences();
   const { toast } = useToast();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [compareTs, setCompareTs] = useState<number | null>(null);
   const [rollbackTs, setRollbackTs] = useState<number | null>(null);
@@ -55,7 +57,7 @@ export function VersionDrawer({
     mutationFn: (ts: number) => api.rollbackVersion(noteId, ts),
     onSuccess: async (result) => {
       const version = compareTs === null ? null : detail.data;
-      toast('已回滚到所选版本，当前内容已先保存为新版本');
+      toast(t('已回滚到所选版本，当前内容已先保存为新版本'));
       setRollbackTs(null);
       setCompareTs(null);
       onRestored(version?.content ?? currentContent, result.etag);
@@ -65,17 +67,17 @@ export function VersionDrawer({
         queryClient.invalidateQueries({ queryKey: ['note', noteId] }),
       ]);
     },
-    onError: (err) => toast(`回滚失败：${errorText(err)}`, 'error'),
+    onError: (err) => toast(t('回滚失败：{msg}', { msg: errorText(err) }), 'error'),
   });
 
   const remove = useMutation({
     mutationFn: (ts: number) => api.deleteVersion(noteId, ts),
     onSuccess: async () => {
-      toast('版本已删除');
+      toast(t('版本已删除'));
       setDeleteTs(null);
       await queryClient.invalidateQueries({ queryKey: ['versions', noteId] });
     },
-    onError: (err) => toast(`删除失败：${errorText(err)}`, 'error'),
+    onError: (err) => toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error'),
   });
 
   const items = versions.data?.items ?? [];
@@ -86,23 +88,23 @@ export function VersionDrawer({
       <Drawer
         open={open}
         size="wide"
-        title={compareTs ? '版本对比' : '版本历史'}
+        title={compareTs ? t('版本对比') : t('版本历史')}
         onClose={onClose}
         footer={
           compareTs && current ? (
             <>
               <button type="button" className="btn" onClick={() => setCompareTs(null)}>
-                返回列表
+                {t('返回列表')}
               </button>
               <span className="sp" />
               {isOwner && (
                 <button type="button" className="btn danger" onClick={() => setDeleteTs(current.ts)}>
-                  删除此版本
+                  {t('删除此版本')}
                 </button>
               )}
               {canEdit && (
                 <button type="button" className="btn primary" onClick={() => setRollbackTs(current.ts)}>
-                  回滚到此版本
+                  {t('回滚到此版本')}
                 </button>
               )}
             </>
@@ -112,9 +114,9 @@ export function VersionDrawer({
         {!compareTs && (
           <>
             <p className="caption" style={{ marginBottom: 10 }}>
-              每次保存都会生成历史版本，单篇最多保留 50 条。
+              {t('每次保存都会生成历史版本，单篇最多保留 50 条。')}
             </p>
-            {versions.isLoading && <p className="caption">加载中…</p>}
+            {versions.isLoading && <p className="caption">{t('加载中…')}</p>}
             {items.map((item) => (
               <VersionRow
                 key={item.ts}
@@ -125,7 +127,7 @@ export function VersionDrawer({
                 onDelete={() => setDeleteTs(item.ts)}
               />
             ))}
-            {!versions.isLoading && items.length === 0 && <p className="caption">还没有历史版本</p>}
+            {!versions.isLoading && items.length === 0 && <p className="caption">{t('还没有历史版本')}</p>}
           </>
         )}
 
@@ -133,24 +135,24 @@ export function VersionDrawer({
           <>
             <div className="row" style={{ marginBottom: 10 }}>
               <div>
-                <div className="caption">选中版本</div>
+                <div className="caption">{t('选中版本')}</div>
                 <b>{formatDateTime(current?.ts, uiLang)}</b>
               </div>
               <span className="sp" />
               <div style={{ textAlign: 'right' }}>
-                <div className="caption">当前内容</div>
-                <b>正在编辑的版本</b>
+                <div className="caption">{t('当前内容')}</div>
+                <b>{t('正在编辑的版本')}</b>
               </div>
             </div>
-            {detail.isLoading && <p className="caption">加载版本内容…</p>}
+            {detail.isLoading && <p className="caption">{t('加载版本内容…')}</p>}
             {detail.data && (
               <div className="split-view">
                 <div>
-                  <div className="caption" style={{ marginBottom: 6 }}>历史版本</div>
+                  <div className="caption" style={{ marginBottom: 6 }}>{t('历史版本')}</div>
                   <DiffPre base={detail.data.content} other={currentContent} side="base" />
                 </div>
                 <div>
-                  <div className="caption" style={{ marginBottom: 6 }}>当前内容</div>
+                  <div className="caption" style={{ marginBottom: 6 }}>{t('当前内容')}</div>
                   <DiffPre base={detail.data.content} other={currentContent} side="other" />
                 </div>
               </div>
@@ -162,9 +164,9 @@ export function VersionDrawer({
       <ConfirmDialog
         open={rollbackTs !== null}
         layer={46}
-        title="回滚版本"
-        body="回滚前会先自动保存当前内容为新版本。回滚后这篇笔记的版本号会继续增加。"
-        confirmText="回滚"
+        title={t('回滚版本')}
+        body={t('回滚前会先自动保存当前内容为新版本。回滚后这篇笔记的版本号会继续增加。')}
+        confirmText={t('回滚')}
         busy={rollback.isPending}
         onClose={() => setRollbackTs(null)}
         onConfirm={() => rollbackTs !== null && rollback.mutate(rollbackTs)}
@@ -172,9 +174,9 @@ export function VersionDrawer({
       <ConfirmDialog
         open={deleteTs !== null}
         layer={46}
-        title="删除版本"
-        body="删除后这个历史版本无法恢复，当前正文不受影响。"
-        confirmText="删除版本"
+        title={t('删除版本')}
+        body={t('删除后这个历史版本无法恢复，当前正文不受影响。')}
+        confirmText={t('删除版本')}
         busy={remove.isPending}
         onClose={() => setDeleteTs(null)}
         onConfirm={() => deleteTs !== null && remove.mutate(deleteTs)}
@@ -196,6 +198,7 @@ function VersionRow({
   onCompare: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="share-row">
       <div className="t">
@@ -205,11 +208,11 @@ function VersionRow({
         </span>
       </div>
       <button type="button" className="btn sm" onClick={onCompare}>
-        并排对比
+        {t('并排对比')}
       </button>
       {isOwner && (
         <button type="button" className="btn sm danger" onClick={onDelete}>
-          删除
+          {t('删除')}
         </button>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { api } from './api';
+import { localize, localizeVars } from './i18n';
 import { sanitizeSvg } from './markdown';
 import type { Visibility } from './types';
 
@@ -27,10 +28,18 @@ export function imageAccept() {
 export function validateImageFile(file: File): { ok: true; content_type: string } | { ok: false; message: string } {
   const content_type = CONTENT_TYPES[extensionOf(file.name)] ?? file.type;
   if (!content_type || !Object.values(CONTENT_TYPES).includes(content_type)) {
-    return { ok: false, message: `${file.name || '图片'} 格式不支持，仅支持 PNG、JPG、GIF、WebP、SVG` };
+    return {
+      ok: false,
+      message: localizeVars('{name} 格式不支持，仅支持 PNG、JPG、GIF、WebP、SVG', {
+        name: file.name || localize('图片文件'),
+      }),
+    };
   }
   if (file.size > MAX_IMAGE_SIZE) {
-    return { ok: false, message: `${file.name || '图片'} 超过 10MB` };
+    return {
+      ok: false,
+      message: localizeVars('{name} 超过 10MB', { name: file.name || localize('图片文件') }),
+    };
   }
   return { ok: true, content_type };
 }
@@ -128,7 +137,7 @@ export async function hydrateAssetImages(
         image.src = url;
       } else {
         image.removeAttribute('src');
-        image.alt = `${image.alt}（图片暂不可用）`;
+        image.alt = `${image.alt}${localize('（图片暂不可用）')}`;
       }
     }),
   );

@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { useI18n } from '../app/useI18n';
 
 interface ModalProps {
   open: boolean;
@@ -21,6 +22,7 @@ export function Modal({
   onClose,
   dismissible = true,
 }: ModalProps) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
@@ -39,7 +41,7 @@ export function Modal({
           <h2>{title}</h2>
           <span className="sp" />
           {dismissible && (
-            <button type="button" className="icon-btn" aria-label="关闭" onClick={onClose}>
+            <button type="button" className="icon-btn" aria-label={t('关闭')} onClick={onClose}>
               ✕
             </button>
           )}
@@ -61,6 +63,7 @@ interface DrawerProps {
 }
 
 export function Drawer({ open, title, children, footer, size = 'normal', onClose }: DrawerProps) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
@@ -79,7 +82,7 @@ export function Drawer({ open, title, children, footer, size = 'normal', onClose
         <div className="drawer-head">
           <h2>{title}</h2>
           <span className="sp" />
-          <button type="button" className="icon-btn" aria-label="关闭" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label={t('关闭')} onClick={onClose}>
             ✕
           </button>
         </div>
@@ -119,6 +122,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
+  const { t } = useI18n();
   const blocked = !!requireText && typed !== requireText;
   return (
     <Modal
@@ -131,7 +135,7 @@ export function ConfirmDialog({
       footer={
         <>
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
-            取消
+            {t('取消')}
           </button>
           <button
             type="button"
@@ -140,7 +144,7 @@ export function ConfirmDialog({
             disabled={blocked || busy}
             onClick={onConfirm}
           >
-            {busy ? '处理中…' : confirmText}
+            {busy ? t('处理中…') : confirmText}
           </button>
         </>
       }
@@ -149,7 +153,7 @@ export function ConfirmDialog({
       {requireText && (
         <div style={{ marginTop: 14 }}>
           <label className="label" htmlFor="confirm-text">
-            输入「{requireText}」确认
+            {t('输入「{text}」确认', { text: requireText })}
           </label>
           <input
             id="confirm-text"

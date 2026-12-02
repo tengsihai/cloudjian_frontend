@@ -6,6 +6,7 @@ import {
   EditOutlined,
   FileTextOutlined,
   BookOutlined,
+  FolderAddOutlined,
   InboxOutlined,
   PlusOutlined,
   ShareAltOutlined,
@@ -13,9 +14,10 @@ import {
 import { api } from '../lib/api';
 import { useAuth } from '../app/AuthContext';
 import { useTaskCenter } from '../app/TaskCenter';
+import { useI18n } from '../app/useI18n';
 import { errorText, useToast } from '../app/ToastContext';
 import { clearDirCache, readDirCache, writeDirCache } from '../lib/dirCache';
-import { canNavigate, requestNewNote } from '../lib/events';
+import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import type { DirItem, ShareItem } from '../lib/types';
 import { baseName, dirName, joinPath } from '../lib/paths';
 import { ConfirmDialog } from './Overlays';
@@ -51,6 +53,7 @@ function TreeAddButton({ label, onClick }: { label: string; onClick: () => void 
 
 export function MineTree() {
   const go = useTreeNavigate();
+  const { t } = useI18n();
   const location = useLocation();
   const currentDir = new URLSearchParams(location.search).get('dir') ?? '';
   const match = useMatch('/notes/:noteId');
@@ -95,7 +98,7 @@ export function MineTree() {
           type="button"
           className="tree-caret"
           style={{ width: 14 }}
-          aria-label={open ? '收起笔记本' : '展开笔记本'}
+          aria-label={open ? t('收起笔记本') : t('展开笔记本')}
           onClick={(event) => {
             event.stopPropagation();
             setOpen((prev) => !prev);
@@ -104,7 +107,7 @@ export function MineTree() {
           {caret(open)}
         </button>
         <InboxOutlined />
-        <span className="tree-label">全部笔记</span>
+        <span className="tree-label">{t('全部笔记')}</span>
       </div>
       {open &&
         root.data?.items.filter((item) => item.type === 'dir').map((item) =>
@@ -115,7 +118,7 @@ export function MineTree() {
           ),
         )}
       {open && root.data?.items.length === 0 && (
-        <p className="caption" style={{ padding: '8px 10px' }}>还没有笔记本</p>
+        <p className="caption" style={{ padding: '8px 10px' }}>{t('还没有笔记本')}</p>
       )}
     </div>
   );
@@ -137,6 +140,7 @@ function MineDirNode({
   const userUuid = session?.user.user_uuid ?? 'anonymous';
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { t } = useI18n();
   const { track } = useTaskCenter();
   const [open, setOpen] = useState(currentDir === item.path || currentDir.startsWith(`${item.path}/`));
   const [renaming, setRenaming] = useState(false);
@@ -192,7 +196,7 @@ function MineDirNode({
       return;
     }
     if (!name || /[\\/]/.test(name) || name.startsWith('.')) {
-      toast('笔记本名不能为空，不能含 / 或 \\，也不能以 . 开头', 'error');
+      toast(t('笔记本名不能为空，不能含 / 或 \\，也不能以 . 开头'), 'error');
       return;
     }
     const oldPath = item.path;
@@ -200,7 +204,7 @@ function MineDirNode({
     try {
       const { job_id } = await api.moveDir({ source_path: oldPath, target_path: targetPath, mode: 'rename' });
       setRenaming(false);
-      track(job_id, `正在重命名「${item.name}」…`, () => {
+      track(job_id, t('正在重命名「{name}」…', { name: item.name }), () => {
         refreshTree();
         if (currentDir === oldPath) {
           go(`/notes?dir=${encodeURIComponent(targetPath)}`);
@@ -208,9 +212,9 @@ function MineDirNode({
           go(`/notes?dir=${encodeURIComponent(`${targetPath}${currentDir.slice(oldPath.length)}`)}`);
         }
       });
-      toast('已开始重命名笔记本');
+      toast(t('已开始重命名笔记本'));
     } catch (err) {
-      toast(`重命名失败：${errorText(err)}`, 'error');
+      toast(t('重命名失败：{msg}', { msg: errorText(err) }), 'error');
     }
   }
 
@@ -220,13 +224,13 @@ function MineDirNode({
     try {
       const { job_id } = await api.deleteDir({ path: oldPath });
       setConfirming(false);
-      track(job_id, `正在删除「${item.name}」…`, () => {
+      track(job_id, t('正在删除「{name}」…', { name: item.name }), () => {
         refreshTree();
         if (currentDir === oldPath || currentDir.startsWith(`${oldPath}/`)) go('/notes');
       });
-      toast('笔记本已移入回收站');
+      toast(t('笔记本已移入回收站'));
     } catch (err) {
-      toast(`删除失败：${errorText(err)}`, 'error');
+      toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
       setDeleting(false);
     }
@@ -252,7 +256,7 @@ function MineDirNode({
             className="tree-rename"
             value={draft}
             autoFocus
-            aria-label="新笔记本名"
+            aria-label={t('新笔记本名')}
             onClick={(event) => event.stopPropagation()}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -270,8 +274,8 @@ function MineDirNode({
             <button
               type="button"
               className="tree-add"
-              title={`重命名「${item.name}」`}
-              aria-label={`重命名「${item.name}」`}
+              title={t('重命名「{name}」', { name: item.name })}
+              aria-label={t('重命名「{name}」', { name: item.name })}
               onClick={(event) => {
                 event.stopPropagation();
                 startRename();
@@ -282,8 +286,8 @@ function MineDirNode({
             <button
               type="button"
               className="tree-add"
-              title={`分享「${item.name}」`}
-              aria-label={`分享「${item.name}」`}
+              title={t('分享「{name}」', { name: item.name })}
+              aria-label={t('分享「{name}」', { name: item.name })}
               onClick={(event) => {
                 event.stopPropagation();
                 setShareOpen(true);
@@ -294,8 +298,8 @@ function MineDirNode({
             <button
               type="button"
               className="tree-add danger"
-              title={`删除「${item.name}」`}
-              aria-label={`删除「${item.name}」`}
+              title={t('删除「{name}」', { name: item.name })}
+              aria-label={t('删除「{name}」', { name: item.name })}
               onClick={(event) => {
                 event.stopPropagation();
                 setConfirming(true);
@@ -303,8 +307,20 @@ function MineDirNode({
             >
               <DeleteOutlined />
             </button>
+            <button
+              type="button"
+              className="tree-add"
+              title={t('在「{name}」下新建笔记本', { name: item.name })}
+              aria-label={t('在「{name}」下新建笔记本', { name: item.name })}
+              onClick={(event) => {
+                event.stopPropagation();
+                requestNewNotebook(item.path);
+              }}
+            >
+              <FolderAddOutlined />
+            </button>
             <TreeAddButton
-              label={`在「${item.name}」下新建笔记`}
+              label={t('在「{name}」下新建笔记', { name: item.name })}
               onClick={() => requestNewNote({ dir: item.path })}
             />
           </>
@@ -325,9 +341,9 @@ function MineDirNode({
       )}
       <ConfirmDialog
         open={confirming}
-        title="删除笔记本"
-        body={`「${item.name}」及其中的全部笔记会移入回收站，30 天内可恢复。`}
-        confirmText="删除"
+        title={t('删除笔记本')}
+        body={t('「{name}」及其中的全部笔记会移入回收站，30 天内可恢复。', { name: item.name })}
+        confirmText={t('删除')}
         busy={deleting}
         onConfirm={() => void removeDir()}
         onClose={() => setConfirming(false)}
@@ -363,6 +379,7 @@ function MineNoteNode({ item, depth, activeNote }: { item: DirItem; depth: numbe
 
 export function SharedTree() {
   const go = useTreeNavigate();
+  const { t } = useI18n();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const currentShare = params.get('share') ?? '';
@@ -385,7 +402,7 @@ export function SharedTree() {
   if (items.length === 0) {
     return (
       <div className="tree">
-        <p className="caption" style={{ padding: '8px 10px' }}>同事共享给你的内容会出现在这里</p>
+        <p className="caption" style={{ padding: '8px 10px' }}>{t('同事共享给你的内容会出现在这里')}</p>
       </div>
     );
   }
@@ -399,7 +416,7 @@ export function SharedTree() {
       >
         <span className="tree-caret" />
         <InboxOutlined />
-        <span className="tree-label">共享收件箱</span>
+        <span className="tree-label">{t('共享收件箱')}</span>
       </button>
       {items.filter((share) => share.target_type === 'dir').map((share) =>
         share.target_type === 'dir' ? (
@@ -416,7 +433,7 @@ export function SharedTree() {
             key={share.share_id}
             type="button"
             className={`tree-node${match?.params.noteId === share.target_note_id ? ' on' : ''}`}
-            title={`${share.owner_name} 共享的笔记`}
+            title={t('{owner} 共享的笔记', { owner: share.owner_name })}
             onClick={() => {
               if (match?.params.noteId === share.target_note_id) return;
               go(`/shared/${share.target_note_id}?share=${share.share_id}`);
@@ -424,7 +441,7 @@ export function SharedTree() {
           >
             <span className="tree-caret" />
             <FileTextOutlined />
-            <span className="tree-label">{share.owner_name} · 共享笔记</span>
+            <span className="tree-label">{share.owner_name} · {t('共享笔记')}</span>
           </button>
         ),
       )}
@@ -446,6 +463,7 @@ function SharedDirNode({
   activeNote: string | null;
 }) {
   const go = useTreeNavigate();
+  const { t } = useI18n();
   const root = share.target_dir ?? '';
   const children = useQuery({
     queryKey: ['dirs', 'shared', share.share_id, root],
@@ -466,7 +484,7 @@ function SharedDirNode({
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
-        title={`${share.owner_name} 共享的笔记本`}
+        title={t('{owner} 共享的笔记本', { owner: share.owner_name })}
         onClick={selectDir}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
@@ -477,11 +495,11 @@ function SharedDirNode({
         <BookOutlined />
         <span className="tree-label">{baseName(root)}</span>
         <span className={`badge ${share.level === 'edit' ? 'ok' : 'warn'}`}>
-          {share.level === 'edit' ? '可编辑' : '只读'}
+          {share.level === 'edit' ? t('可编辑') : t('只读')}
         </span>
         {share.level === 'edit' && (
           <TreeAddButton
-            label={`在「${baseName(root)}」下新建笔记`}
+            label={t('在「{name}」下新建笔记', { name: baseName(root) })}
             onClick={() => requestNewNote({ dir: root, shareId: share.share_id })}
           />
         )}
@@ -533,6 +551,7 @@ function SharedChildDir({
   activeNote: string | null;
 }) {
   const go = useTreeNavigate();
+  const { t } = useI18n();
   const shareId = item.share_id ?? currentShare;
   const children = useQuery({
     queryKey: ['dirs', 'shared', shareId, item.path],
@@ -564,7 +583,7 @@ function SharedChildDir({
         <span className="tree-label">{item.name}</span>
         {item.level === 'edit' && (
           <TreeAddButton
-            label={`在「${item.name}」下新建笔记`}
+            label={t('在「{name}」下新建笔记', { name: item.name })}
             onClick={() => requestNewNote({ dir: item.path, shareId })}
           />
         )}
@@ -604,6 +623,7 @@ function SharedChildDir({
 
 export function TrashTree() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const location = useLocation();
   const current = new URLSearchParams(location.search).get('path') ?? '';
   const trash = useQuery({ queryKey: ['trash'], queryFn: () => api.getTrash() });
@@ -624,7 +644,7 @@ export function TrashTree() {
       >
         <span className="tree-caret" />
         <DeleteOutlined />
-        <span className="tree-label">全部内容</span>
+        <span className="tree-label">{t('全部内容')}</span>
         <span className="count">{trash.data?.total ?? 0}</span>
       </button>
       {dirs.map((dir) => (
@@ -653,7 +673,7 @@ export function TrashTree() {
           <span className="tree-label">{note.name.replace(/\.md$/, '')}</span>
         </button>
       ))}
-      {items.length === 0 && <p className="caption" style={{ padding: '8px 10px' }}>回收站是空的</p>}
+      {items.length === 0 && <p className="caption" style={{ padding: '8px 10px' }}>{t('回收站是空的')}</p>}
     </div>
   );
 }

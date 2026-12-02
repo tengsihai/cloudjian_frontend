@@ -2,7 +2,8 @@ export type Role = 'admin' | 'user';
 export type Level = 'owner' | 'read' | 'edit';
 export type Theme = 'light' | 'dark';
 export type UiLang = 'zh-CN' | 'en' | 'ja';
-export type EditorMode = 'ir' | 'split' | 'sv';
+/** 后端 /profile 只接受 ir / wysiwyg / sv（见存储 Schema），不要传 split。 */
+export type EditorMode = 'ir' | 'wysiwyg' | 'sv';
 export type ListSort = 'updated' | 'created' | 'title';
 export type Visibility = 'private' | 'public';
 

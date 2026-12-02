@@ -12,6 +12,7 @@ import {
   UnorderedListOutlined,
 } from '@ant-design/icons';
 import { insertCodeBlock, insertLink, toggleHeading, toggleLinePrefix, wrapInline } from './editorCommands';
+import { useI18n } from '../../app/useI18n';
 
 /** 源码视图格式工具栏：所有操作作用于 CodeMirror 当前选区。 */
 export function EditorToolbar({
@@ -21,6 +22,7 @@ export function EditorToolbar({
   getView: () => EditorView | null;
   onImage: () => void;
 }) {
+  const { t } = useI18n();
   function run(action: (view: EditorView) => void) {
     return () => {
       const view = getView();
@@ -29,45 +31,45 @@ export function EditorToolbar({
   }
 
   const buttons = [
-    { key: 'bold', title: '粗体', icon: <BoldOutlined />, action: run((view) => wrapInline(view, '**')) },
-    { key: 'italic', title: '斜体', icon: <ItalicOutlined />, action: run((view) => wrapInline(view, '_')) },
+    { key: 'bold', title: t('粗体'), icon: <BoldOutlined />, action: run((view) => wrapInline(view, '**', '**', t('文本'))) },
+    { key: 'italic', title: t('斜体'), icon: <ItalicOutlined />, action: run((view) => wrapInline(view, '_', '_', t('文本'))) },
     {
       key: 'strike',
-      title: '删除线',
+      title: t('删除线'),
       icon: <StrikethroughOutlined />,
-      action: run((view) => wrapInline(view, '~~')),
+      action: run((view) => wrapInline(view, '~~', '~~', t('文本'))),
     },
     { key: 'sep1', separator: true },
-    { key: 'h1', title: '一级标题', label: 'H1', action: run((view) => toggleHeading(view, 1)) },
-    { key: 'h2', title: '二级标题', label: 'H2', action: run((view) => toggleHeading(view, 2)) },
-    { key: 'quote', title: '引用', label: '❝', action: run((view) => toggleLinePrefix(view, '> ')) },
+    { key: 'h1', title: t('一级标题'), label: 'H1', action: run((view) => toggleHeading(view, 1)) },
+    { key: 'h2', title: t('二级标题'), label: 'H2', action: run((view) => toggleHeading(view, 2)) },
+    { key: 'quote', title: t('引用'), label: '❝', action: run((view) => toggleLinePrefix(view, '> ')) },
     { key: 'sep2', separator: true },
     {
       key: 'ul',
-      title: '无序列表',
+      title: t('无序列表'),
       icon: <UnorderedListOutlined />,
       action: run((view) => toggleLinePrefix(view, '- ')),
     },
     {
       key: 'ol',
-      title: '有序列表',
+      title: t('有序列表'),
       icon: <OrderedListOutlined />,
       action: run((view) => toggleLinePrefix(view, '1. ')),
     },
-    { key: 'code', title: '行内代码', icon: <CodeOutlined />, action: run((view) => wrapInline(view, '`')) },
+    { key: 'code', title: t('行内代码'), icon: <CodeOutlined />, action: run((view) => wrapInline(view, '`', '`', t('文本'))) },
     {
       key: 'codeblock',
-      title: '代码块',
+      title: t('代码块'),
       icon: <CodeSandboxOutlined />,
       action: run((view) => insertCodeBlock(view)),
     },
     { key: 'sep3', separator: true },
-    { key: 'link', title: '链接', icon: <LinkOutlined />, action: run((view) => insertLink(view)) },
-    { key: 'image', title: '插入图片', icon: <PictureOutlined />, action: onImage },
+    { key: 'link', title: t('链接'), icon: <LinkOutlined />, action: run((view) => insertLink(view, t('链接文字'))) },
+    { key: 'image', title: t('插入图片'), icon: <PictureOutlined />, action: onImage },
   ];
 
   return (
-    <div className="format-toolbar" role="toolbar" aria-label="格式工具栏">
+    <div className="format-toolbar" role="toolbar" aria-label={t('格式工具栏')}>
       {buttons.map((button) =>
         'separator' in button && button.separator ? (
           <span key={button.key} className="fmt-sep" aria-hidden="true" />

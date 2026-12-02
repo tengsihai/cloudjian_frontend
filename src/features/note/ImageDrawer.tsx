@@ -10,6 +10,7 @@ import {
 } from '../../lib/assets';
 import { formatBytes, formatDateTime } from '../../lib/format';
 import type { AssetItem, Visibility } from '../../lib/types';
+import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { Drawer } from '../../components/Overlays';
 
@@ -31,6 +32,7 @@ export function ImageDrawer({
   onClose: () => void;
 }) {
   const { toast } = useToast();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -72,7 +74,7 @@ export function ImageDrawer({
     const files = Array.from(fileList);
     if (!files.length) return;
     if (files.length > MAX_IMAGE_BATCH) {
-      toast(`一次最多上传 ${MAX_IMAGE_BATCH} 张图片`, 'error');
+      toast(t('一次最多上传 {count} 张图片', { count: MAX_IMAGE_BATCH }), 'error');
       return;
     }
     setUploading(true);
@@ -94,7 +96,7 @@ export function ImageDrawer({
     if (uploaded.length) {
       onInsert(uploaded.join('\n\n'));
       await queryClient.invalidateQueries({ queryKey: ['assets', noteId] });
-      toast(`已上传并插入 ${uploaded.length} 张图片`);
+      toast(t('已上传并插入 {count} 张图片', { count: uploaded.length }));
     }
     if (failures.length) toast(failures[0], 'error');
   }
@@ -104,9 +106,9 @@ export function ImageDrawer({
     try {
       await api.deleteAsset(item.asset_id);
       await queryClient.invalidateQueries({ queryKey: ['assets', noteId] });
-      toast('图片已删除');
+      toast(t('图片已删除'));
     } catch (err) {
-      toast(`删除失败：${errorText(err)}`, 'error');
+      toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
     }
   }
 
@@ -118,13 +120,15 @@ export function ImageDrawer({
       size="wide"
       title={
         <span>
-          <PictureOutlined /> 图片
+          <PictureOutlined /> {t('图片')}
         </span>
       }
       onClose={onClose}
     >
       <p className="caption" style={{ marginBottom: 10 }}>
-        图片可见性随笔记：{visibility === 'public' ? '公开' : '私有'} · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG
+        {t('图片可见性随笔记：{visibility} · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG', {
+          visibility: visibility === 'public' ? t('公开') : t('私有'),
+        })}
       </p>
 
       {canEdit ? (
@@ -148,8 +152,8 @@ export function ImageDrawer({
           }}
         >
           <UploadOutlined />
-          <strong>{uploading ? `上传中 ${progress.done}/${progress.total}` : '选择或拖拽图片到这里'}</strong>
-          <span className="caption">支持多选，上传后自动插入正文</span>
+          <strong>{uploading ? t('上传中 {done}/{total}', { done: progress.done, total: progress.total }) : t('选择或拖拽图片到这里')}</strong>
+          <span className="caption">{t('支持多选，上传后自动插入正文')}</span>
           <input
             ref={inputRef}
             type="file"
@@ -165,14 +169,14 @@ export function ImageDrawer({
         </div>
       ) : (
         <div className="banner" style={{ marginBottom: 12 }}>
-          只读共享不能上传图片，可以查看当前笔记引用的图片。
+          {t('只读共享不能上传图片，可以查看当前笔记引用的图片。')}
         </div>
       )}
 
       <div className="editor-meta" style={{ marginTop: 14 }}>
-        <span>当前笔记图片 {items.length} 张</span>
+        <span>{t('当前笔记图片 {count} 张', { count: items.length })}</span>
         <span className="sp" />
-        <span className="caption">引用数按笔记去重</span>
+        <span className="caption">{t('引用数按笔记去重')}</span>
       </div>
 
       {assetQuery.isLoading ? (
@@ -191,7 +195,7 @@ export function ImageDrawer({
               <div className="asset-info">
                 <strong title={item.filename}>{item.filename}</strong>
                 <span className="caption">
-                  {formatBytes(item.size)} · {formatDateTime(item.created_at)} · {item.visibility === 'public' ? '公开' : '私有'} · 被 {item.ref_count} 篇引用，其中 {item.public_ref_count} 篇公开
+                  {formatBytes(item.size)} · {formatDateTime(item.created_at)} · {item.visibility === 'public' ? t('公开') : t('私有')} · {t('被 {refs} 篇引用，其中 {pub} 篇公开', { refs: item.ref_count, pub: item.public_ref_count })}
                 </span>
               </div>
               <span className="sp" />
@@ -201,17 +205,17 @@ export function ImageDrawer({
                 disabled={!canEdit}
                 onClick={() => onInsert(`![${item.filename}](asset://${item.asset_id})`)}
               >
-                插入
+                {t('插入')}
               </button>
               {isOwner && (
                 <button
                   type="button"
                   className="btn sm text"
                   disabled={item.ref_count > 0}
-                  title={item.ref_count > 0 ? '仍被引用的图片不能删除' : '删除未引用图片'}
+                  title={item.ref_count > 0 ? t('仍被引用的图片不能删除') : t('删除未引用图片')}
                   onClick={() => void removeAsset(item)}
                 >
-                  删除
+                  {t('删除')}
                 </button>
               )}
             </div>
@@ -220,8 +224,8 @@ export function ImageDrawer({
       ) : (
         <div className="empty-state" style={{ marginTop: 20 }}>
           <PictureOutlined style={{ fontSize: 36, color: 'var(--accent)' }} />
-          <strong>当前笔记还没有图片</strong>
-          <span className="caption">选择或拖拽 PNG、JPG、GIF、WebP、SVG 上传</span>
+          <strong>{t('当前笔记还没有图片')}</strong>
+          <span className="caption">{t('选择或拖拽 PNG、JPG、GIF、WebP、SVG 上传')}</span>
         </div>
       )}
     </Drawer>

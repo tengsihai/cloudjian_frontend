@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/events';
 import { errorText, useToast } from '../app/ToastContext';
+import { useI18n } from '../app/useI18n';
 import { Modal } from '../components/Overlays';
 import { NoteEditor } from '../features/note/NoteEditor';
 import { NoteListPane } from '../features/note/NoteListPane';
@@ -21,6 +22,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { t } = useI18n();
   const noteId = params.noteId ?? null;
   const dir = search.get('dir') ?? '';
   const shareId = search.get('share') ?? '';
@@ -35,7 +37,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
 
   useEffect(() => {
     if (!dirty) return undefined;
-    return setNavGuard(() => window.confirm('当前笔记有未保存的修改，确定离开吗？'));
+    return setNavGuard(() => window.confirm(t('当前笔记有未保存的修改，确定离开吗？')));
   }, [dirty]);
 
   useEffect(
@@ -68,9 +70,9 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
       void queryClient.invalidateQueries({ queryKey: ['dirs'] });
       void queryClient.invalidateQueries({ queryKey: ['notes'] });
       void queryClient.invalidateQueries({ queryKey: ['shares'] });
-      toast(input.shareId ? '已在共享笔记本新建笔记' : '笔记已创建');
+      toast(input.shareId ? t('已在共享笔记本新建笔记') : t('笔记已创建'));
       if (!canNavigate()) {
-        toast('笔记已创建；当前笔记尚未保存，已留在本页');
+        toast(t('笔记已创建；当前笔记尚未保存，已留在本页'));
         return;
       }
       const query = new URLSearchParams();
@@ -79,7 +81,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
       const suffix = query.toString();
       navigate(`/${input.shareId ? 'shared' : 'notes'}/${note.note_id}${suffix ? `?${suffix}` : ''}`);
     },
-    onError: (err) => toast(`新建失败：${errorText(err)}`, 'error'),
+    onError: (err) => toast(t('新建失败：{msg}', { msg: errorText(err) }), 'error'),
   });
 
   const createNotebook = useMutation({
@@ -87,14 +89,14 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
     onSuccess: (created) => {
       setNewNotebookParent(null);
       void queryClient.invalidateQueries({ queryKey: ['dirs'] });
-      toast('笔记本已创建');
+      toast(t('笔记本已创建'));
       if (!canNavigate()) {
-        toast('笔记本已创建；当前笔记尚未保存，已留在本页');
+        toast(t('笔记本已创建；当前笔记尚未保存，已留在本页'));
         return;
       }
       navigate(`/notes?dir=${encodeURIComponent(created.path)}`);
     },
-    onError: (err) => toast(`新建笔记本失败：${errorText(err)}`, 'error'),
+    onError: (err) => toast(t('新建笔记本失败：{msg}', { msg: errorText(err) }), 'error'),
   });
 
   const showList = !!dir;
@@ -110,7 +112,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
           className="pane-splitter"
           role="separator"
           aria-orientation="vertical"
-          aria-label="调整笔记列表宽度"
+          aria-label={t('调整笔记列表宽度')}
           onPointerDown={listWidth.startDrag}
         />
       )}
@@ -119,8 +121,8 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
           <NoteEditor key={noteId} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
         ) : showList ? (
           <div className="empty-state" style={{ height: '100%' }}>
-            <strong>从中间的列表选择一篇笔记</strong>
-            <span className="caption">或点列表右上角的 + 新建笔记。Ctrl+K 全局搜索。</span>
+            <strong>{t('从中间的列表选择一篇笔记')}</strong>
+            <span className="caption">{t('或点列表右上角的 + 新建笔记。Ctrl+K 全局搜索。')}</span>
           </div>
         ) : (
           <NotesHome scope={scope} dir={dir} shareId={shareId} />
@@ -160,6 +162,7 @@ function NewNoteModal({
   onClose: () => void;
   onSubmit: (title: string, categoryPath: string) => void;
 }) {
+  const { t } = useI18n();
   const [title, setTitle] = useState('');
   const [targetDir, setTargetDir] = useState(initialDir);
 
@@ -175,13 +178,13 @@ function NewNoteModal({
   return (
     <Modal
       open={open}
-      title="新建笔记"
+      title={t('新建笔记')}
       width={480}
       onClose={onClose}
       footer={
         <>
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
-            取消
+            {t('取消')}
           </button>
           <button
             type="button"
@@ -189,20 +192,20 @@ function NewNoteModal({
             disabled={disabled}
             onClick={() => onSubmit(title.trim(), targetDir.trim())}
           >
-            {busy ? '创建中…' : '创建并打开'}
+            {busy ? t('创建中…') : t('创建并打开')}
           </button>
         </>
       }
     >
       <div style={{ display: 'grid', gap: 14 }}>
         <div>
-          <label className="label" htmlFor="new-note-title">标题</label>
+          <label className="label" htmlFor="new-note-title">{t('标题')}</label>
           <input
             id="new-note-title"
             className="field"
             value={title}
             autoFocus
-            placeholder="例如：周会纪要 · 12 月第 1 周"
+            placeholder={t('例如：周会纪要 · 12 月第 1 周')}
             onChange={(event) => setTitle(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !disabled) onSubmit(title.trim(), targetDir.trim());
@@ -210,15 +213,15 @@ function NewNoteModal({
           />
         </div>
         <div>
-          <label className="label" htmlFor="new-note-dir">目标笔记本</label>
+          <label className="label" htmlFor="new-note-dir">{t('目标笔记本')}</label>
           <input
             id="new-note-dir"
             className="field"
             value={targetDir}
-            placeholder="留空表示根层，例如：工作/2026/Q4"
+            placeholder={t('留空表示根层，例如：工作/2026/Q4')}
             onChange={(event) => setTargetDir(event.target.value)}
           />
-          <p className="caption" style={{ marginTop: 5 }}>笔记本需已存在；不存在时请先选择或新建笔记本。</p>
+          <p className="caption" style={{ marginTop: 5 }}>{t('笔记本需已存在；不存在时请先选择或新建笔记本。')}</p>
         </div>
       </div>
     </Modal>
@@ -238,6 +241,7 @@ function NewNotebookModal({
   onClose: () => void;
   onSubmit: (name: string, parent: string) => void;
 }) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [parent, setParent] = useState(initialParent);
 
@@ -253,13 +257,13 @@ function NewNotebookModal({
   return (
     <Modal
       open={open}
-      title="新建笔记本"
+      title={t('新建笔记本')}
       width={480}
       onClose={onClose}
       footer={
         <>
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
-            取消
+            {t('取消')}
           </button>
           <button
             type="button"
@@ -267,20 +271,20 @@ function NewNotebookModal({
             disabled={disabled}
             onClick={() => onSubmit(name.trim(), parent.trim())}
           >
-            {busy ? '创建中…' : '创建笔记本'}
+            {busy ? t('创建中…') : t('创建笔记本')}
           </button>
         </>
       }
     >
       <div style={{ display: 'grid', gap: 14 }}>
         <div>
-          <label className="label" htmlFor="new-dir-name">笔记本名</label>
+          <label className="label" htmlFor="new-dir-name">{t('笔记本名')}</label>
           <input
             id="new-dir-name"
             className="field"
             value={name}
             autoFocus
-            placeholder="例如：项目A"
+            placeholder={t('例如：项目A')}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !disabled) onSubmit(name.trim(), parent.trim());
@@ -288,15 +292,15 @@ function NewNotebookModal({
           />
         </div>
         <div>
-          <label className="label" htmlFor="new-dir-parent">父笔记本</label>
+          <label className="label" htmlFor="new-dir-parent">{t('父笔记本')}</label>
           <input
             id="new-dir-parent"
             className="field"
             value={parent}
-            placeholder="留空表示根层，例如：工作/2026"
+            placeholder={t('留空表示根层，例如：工作/2026')}
             onChange={(event) => setParent(event.target.value)}
           />
-          <p className="caption" style={{ marginTop: 5 }}>父笔记本必须已存在；重名会提示已存在。</p>
+          <p className="caption" style={{ marginTop: 5 }}>{t('父笔记本必须已存在；重名会提示已存在。')}</p>
         </div>
       </div>
     </Modal>
