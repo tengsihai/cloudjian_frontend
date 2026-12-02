@@ -63,9 +63,9 @@ export function insertCodeBlock(view: EditorView) {
 }
 
 /** 链接：有选区用选区作文本，否则插入占位；选中 URL 位置便于直接替换。 */
-export function insertLink(view: EditorView) {
+export function insertLink(view: EditorView, placeholder = '链接文字') {
   const { from, to } = view.state.selection.main;
-  const selected = view.state.sliceDoc(from, to) || '链接文字';
+  const selected = view.state.sliceDoc(from, to) || placeholder;
   const url = 'https://';
   const insert = `[${selected}](${url})`;
   const urlStart = from + selected.length + 3;

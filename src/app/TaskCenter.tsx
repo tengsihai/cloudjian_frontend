@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { api } from '../lib/api';
 import type { Job } from '../lib/types';
 import { useToast } from './ToastContext';
+import { useI18n } from './useI18n';
 
 export interface TrackedJob {
   jobId: string;
@@ -20,12 +21,11 @@ interface TaskCenterValue {
 
 const TaskCenterContext = createContext<TaskCenterValue | null>(null);
 
-const DONE_LABEL = '已完成';
-
 export function TaskCenterProvider({ children }: { children: ReactNode }) {
   const [jobs, setJobs] = useState<TrackedJob[]>([]);
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
+  const { t } = useI18n();
   const timers = useRef<Map<string, number>>(new Map());
 
   const track = useCallback(
@@ -58,10 +58,10 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
             return;
           }
           if (job.status === 'done' || job.status === 'partial') {
-            toast(`${label}${DONE_LABEL}`);
+            toast(`${label}${t('已完成')}`);
           }
           if (job.status === 'failed') {
-            toast(`${label}失败${job.error ? `：${job.error}` : ''}`, 'error');
+            toast(`${label}${t('失败')}${job.error ? `：${job.error}` : ''}`, 'error');
           }
           onDone?.();
         } catch {
@@ -73,7 +73,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       };
       timers.current.set(jobId, window.setTimeout(tick, 450));
     },
-    [toast],
+    [toast, t],
   );
 
   const value = useMemo<TaskCenterValue>(
@@ -91,8 +91,8 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       <button
         type="button"
         className="task-fab"
-        title="任务中心"
-        aria-label="任务中心"
+        title={t('任务中心')}
+        aria-label={t('任务中心')}
         onClick={() => setOpen((prev) => !prev)}
       >
         <span aria-hidden>⧗</span>
@@ -101,20 +101,20 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       {open && (
         <div className="task-panel">
           <div className="row" style={{ marginBottom: 6 }}>
-            <b style={{ fontSize: 14 }}>任务中心</b>
+            <b style={{ fontSize: 14 }}>{t('任务中心')}</b>
             <span className="sp" />
             <button type="button" className="btn text sm" onClick={() => setJobs([])}>
-              清空记录
+              {t('清空记录')}
             </button>
           </div>
-          {jobs.length === 0 && <p className="muted caption">暂无进行中的任务</p>}
+          {jobs.length === 0 && <p className="muted caption">{t('暂无进行中的任务')}</p>}
           {jobs.map((job) => (
             <div className="task-card" key={job.jobId}>
               <div className="row">
                 <span>{job.label}</span>
                 <span className="sp" />
                 <span className={`badge ${job.status === 'failed' ? 'bad' : job.status === 'running' ? 'info' : 'ok'}`}>
-                  {job.status === 'running' ? '进行中' : job.status === 'failed' ? '失败' : job.status === 'partial' ? '部分完成' : '已完成'}
+                  {job.status === 'running' ? t('进行中') : job.status === 'failed' ? t('失败') : job.status === 'partial' ? t('部分完成') : t('已完成')}
                 </span>
               </div>
               {job.status === 'running' && job.total > 0 && (

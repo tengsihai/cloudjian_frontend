@@ -4,12 +4,14 @@ import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { renderMarkdown } from '../lib/markdown';
 import { usePreferences } from '../app/PreferencesContext';
+import { useI18n } from '../app/useI18n';
 import { errorText } from '../app/ToastContext';
 import { EmptyState } from '../components/EmptyState';
 
 export function PublicNotePage() {
   const { token = '' } = useParams();
   const { uiLang } = usePreferences();
+  const { t } = useI18n();
   const query = useQuery({
     queryKey: ['public-note', token],
     queryFn: () => api.getPublicNote(token),
@@ -37,8 +39,8 @@ export function PublicNotePage() {
             <span className="caption">CloudJian</span>
           </div>
           <EmptyState
-            title={status === 429 ? '请求过于频繁，请稍后再试' : '链接无效或已失效'}
-            hint={status === 429 ? '请等待片刻后重新打开链接。' : errorText(query.error)}
+            title={status === 429 ? t('请求过于频繁，请稍后再试') : t('链接无效或已失效')}
+            hint={status === 429 ? t('请等待片刻后重新打开链接。') : errorText(query.error)}
           />
         </div>
       </div>
@@ -54,7 +56,7 @@ export function PublicNotePage() {
       <article>
         <h1 className="h1" style={{ marginTop: 36, marginBottom: 8 }}>{query.data.title}</h1>
         <p className="caption" style={{ marginBottom: 30 }}>
-          更新于 {formatDateTime(query.data.updated_at, uiLang)}
+          {t('更新于 {time}', { time: formatDateTime(query.data.updated_at, uiLang) })}
         </p>
         <div
           className="md-preview"
@@ -62,7 +64,7 @@ export function PublicNotePage() {
           dangerouslySetInnerHTML={{ __html: renderMarkdown(query.data.content) }}
         />
       </article>
-      <footer className="public-foot">内容由云笺用户公开分享</footer>
+      <footer className="public-foot">{t('内容由云笺用户公开分享')}</footer>
     </div>
   );
 }

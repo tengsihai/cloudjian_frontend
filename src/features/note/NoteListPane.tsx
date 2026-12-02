@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { FileAddOutlined, FolderOutlined } from '@ant-design/icons';
+import { FileAddOutlined, FolderAddOutlined, FolderOutlined } from '@ant-design/icons';
 import { api } from '../../lib/api';
-import { requestNewNote } from '../../lib/events';
+import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import { usePreferences } from '../../app/PreferencesContext';
+import { useI18n } from '../../app/useI18n';
 import { errorText } from '../../app/ToastContext';
 
 /** 三栏中的中栏：当前笔记本下的笔记列表。 */
@@ -22,6 +23,7 @@ export function NoteListPane({
 }) {
   const navigate = useNavigate();
   const { uiLang } = usePreferences();
+  const { t } = useI18n();
   const notes = useQuery({
     queryKey: ['notes', 'pane', scope, dir, shareId],
     queryFn: () =>
@@ -52,13 +54,24 @@ export function NoteListPane({
       <div className="note-list-head">
         <div className="note-list-title" title={dir}>
           <FolderOutlined />
-          <b>{baseName(dir) || '共享笔记本'}</b>
+          <b>{baseName(dir) || t('共享笔记本')}</b>
         </div>
+        {scope === 'mine' && (
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('在当前笔记本新建子笔记本')}
+            aria-label={t('在当前笔记本新建子笔记本')}
+            onClick={() => requestNewNotebook(dir)}
+          >
+            <FolderAddOutlined />
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn"
-          title="在当前笔记本新建笔记"
-          aria-label="在当前笔记本新建笔记"
+          title={t('在当前笔记本新建笔记')}
+          aria-label={t('在当前笔记本新建笔记')}
           onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
         >
           <FileAddOutlined />
@@ -74,7 +87,7 @@ export function NoteListPane({
         ) : notes.isError ? (
           <p className="caption" style={{ padding: 12 }}>{errorText(notes.error)}</p>
         ) : items.length === 0 ? (
-          <p className="caption" style={{ padding: 12 }}>这个笔记本还没有笔记</p>
+          <p className="caption" style={{ padding: 12 }}>{t('这个笔记本还没有笔记')}</p>
         ) : (
           items.map((item) => (
             <button
@@ -83,8 +96,8 @@ export function NoteListPane({
               className={`note-row${activeNoteId === item.note_id ? ' on' : ''}`}
               onClick={() => open(item.note_id)}
             >
-              <span className="t">{item.title || '未命名笔记'}</span>
-              <span className="snippet">{item.snippet || '（暂无内容）'}</span>
+              <span className="t">{item.title || t('未命名笔记')}</span>
+              <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
               <span className="m">{formatDateTime(item.updated_at, uiLang)}</span>
             </button>
           ))

@@ -1,5 +1,6 @@
 import { API_BASE } from './config';
 import { getAccessToken, onPasswordChangeRequired, onUnauthorized } from './auth';
+import { localizeVars } from './i18n';
 
 export class HttpError extends Error {
   readonly status: number;
@@ -72,7 +73,8 @@ export async function request<T>(
 
   if (!response.ok) {
     const envelope = payload as { error_message?: string; message?: string } | null;
-    const message = envelope?.error_message ?? envelope?.message ?? `请求失败（${response.status}）`;
+    const message =
+      envelope?.error_message ?? envelope?.message ?? localizeVars('请求失败（{status}）', { status: response.status });
     throw new HttpError(response.status, message);
   }
 

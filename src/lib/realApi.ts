@@ -1,4 +1,5 @@
 import { request } from './http';
+import { localizeVars } from './i18n';
 import type {
   AdminUser,
   AssetItem,
@@ -471,7 +472,7 @@ export const realApi = {
       headers: presign.headers,
       body: file,
     });
-    if (!res.ok) throw new Error(`图片上传失败（${res.status}）`);
+    if (!res.ok) throw new Error(localizeVars('图片上传失败（{status}）', { status: res.status }));
     return {
       preview_url: URL.createObjectURL(file),
       etag: (res.headers.get('etag') ?? '').replace(/"/g, ''),

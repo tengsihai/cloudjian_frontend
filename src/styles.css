@@ -668,6 +668,13 @@ body.pane-resizing {
   font-weight: 600;
 }
 
+/* 头像原图是 128×128，必须等比缩进圆形容器；不设尺寸会被 overflow 裁掉边角。 */
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .main {
   min-width: 0;
 }
@@ -730,6 +737,9 @@ body.pane-resizing {
 .workbench {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* 单行必须显式约束成 1fr：隐式 auto 行会被中栏笔记列表的 min-content 撑高，
+     三栏一起溢出视口，滚动后底部就错位。 */
+  grid-template-rows: minmax(0, 1fr);
   height: calc(100vh - var(--topbar));
 }
 
@@ -737,10 +747,17 @@ body.pane-resizing {
   grid-template-columns: var(--list) 6px minmax(0, 1fr);
 }
 
+/* 回收站是「列表 + 详情」两栏，没有可拖拽的分隔条。 */
+.workbench.two {
+  grid-template-columns: var(--list) minmax(0, 1fr);
+}
+
 .note-list-pane {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   background: var(--surface);
 }
 
@@ -796,6 +813,8 @@ body.pane-resizing {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   border-right: 1px solid var(--subtle);
   background: var(--surface);
 }
@@ -910,6 +929,7 @@ body.pane-resizing {
 
 .editor-pane {
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
   background: var(--base);
 }

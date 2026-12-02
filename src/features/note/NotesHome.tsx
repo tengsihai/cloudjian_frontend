@@ -7,6 +7,7 @@ import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
+import { useI18n } from '../../app/useI18n';
 import { errorText } from '../../app/ToastContext';
 
 type HomeTab = 'recent' | 'shared';
@@ -15,6 +16,7 @@ type HomeTab = 'recent' | 'shared';
 export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; dir: string; shareId: string }) {
   const navigate = useNavigate();
   const { uiLang } = usePreferences();
+  const { t } = useI18n();
   const [tab, setTab] = useState<HomeTab>(scope === 'shared' ? 'shared' : 'recent');
 
   const recent = useQuery({
@@ -54,16 +56,16 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
         >
           <FileAddOutlined />
           <span className="home-action-body">
-            <span className="home-action-title">新建笔记</span>
-            <span className="home-action-desc">随时记录灵感</span>
+            <span className="home-action-title">{t('新建笔记')}</span>
+            <span className="home-action-desc">{t('随时记录灵感')}</span>
           </span>
         </button>
         {scope === 'mine' && (
           <button type="button" className="home-action-card" onClick={() => requestNewNotebook(dir)}>
             <BookOutlined />
             <span className="home-action-body">
-              <span className="home-action-title">新建笔记本</span>
-              <span className="home-action-desc">使用笔记本整理知识</span>
+              <span className="home-action-title">{t('新建笔记本')}</span>
+              <span className="home-action-desc">{t('使用笔记本整理知识')}</span>
             </span>
           </button>
         )}
@@ -77,7 +79,7 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
           className={tab === 'recent' ? 'on' : ''}
           onClick={() => setTab('recent')}
         >
-          最近
+          {t('最近')}
         </button>
         <button
           type="button"
@@ -86,7 +88,7 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
           className={tab === 'shared' ? 'on' : ''}
           onClick={() => setTab('shared')}
         >
-          共享给我的
+          {t('共享给我的')}
         </button>
       </div>
 
@@ -102,24 +104,24 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
         </div>
       ) : active.isError ? (
         <div className="empty-state" style={{ height: 260 }}>
-          <strong>加载失败</strong>
+          <strong>{t('加载失败')}</strong>
           <span className="caption">{errorText(active.error)}</span>
         </div>
       ) : items.length === 0 ? (
         <div className="empty-state" style={{ height: 260 }}>
           <FolderOutlined style={{ fontSize: 40, color: 'var(--accent)' }} />
-          <strong>{tab === 'recent' ? '还没有笔记' : '还没有共享给你的笔记'}</strong>
-          <span className="caption">{tab === 'recent' ? '点右上角「新建笔记」开始。' : '同事共享后会出现在这里。'}</span>
+          <strong>{tab === 'recent' ? t('还没有笔记') : t('还没有共享给你的笔记')}</strong>
+          <span className="caption">{tab === 'recent' ? t('点右上角「新建笔记」开始。') : t('同事共享后会出现在这里。')}</span>
         </div>
       ) : (
         <div className="note-cards">
           {items.map((item) => (
             <button key={item.note_id} type="button" className="note-card" onClick={() => open(item)}>
-              <b>{item.title || '未命名笔记'}</b>
-              <span className="snippet">{item.snippet || '（暂无内容）'}</span>
+              <b>{item.title || t('未命名笔记')}</b>
+              <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
               <span className="meta">
                 <span>{formatDateTime(item.updated_at, uiLang)}</span>
-                {item.level !== 'owner' && item.owner_name && <span>· {item.owner_name} 共享</span>}
+                {item.level !== 'owner' && item.owner_name && <span>· {item.owner_name} {t('共享')}</span>}
               </span>
             </button>
           ))}
