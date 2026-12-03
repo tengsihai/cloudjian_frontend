@@ -81,7 +81,9 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
       if (input.shareId) query.set('share', input.shareId);
       if (note.category_path) query.set('dir', note.category_path);
       const suffix = query.toString();
-      navigate(`/${input.shareId ? 'shared' : 'notes'}/${note.note_id}${suffix ? `?${suffix}` : ''}`);
+      navigate(`/${input.shareId ? 'shared' : 'notes'}/${note.note_id}${suffix ? `?${suffix}` : ''}`, {
+        state: { editNew: true },
+      });
     },
     onError: (err) => toast(t('新建失败：{msg}', { msg: errorText(err) }), 'error'),
   });

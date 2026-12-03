@@ -464,10 +464,12 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     const line = doc.line(index);
     const text = line.text;
 
-    // 代码围栏：隐藏围栏行，内容行加代码块底色。
+    // 代码围栏：光标不在围栏行时才隐藏；光标在行内要保留字号和行高，否则光标会「消失」。
     if (/^\s*(```|~~~)/.test(text)) {
-      addLine(line.from, 'cm-lp-fence');
-      if (!cursorIn(line.from, line.to)) addReplace(line.from, line.to);
+      if (!cursorIn(line.from, line.to)) {
+        addLine(line.from, 'cm-lp-fence');
+        addReplace(line.from, line.to);
+      }
       inFence = !inFence;
       continue;
     }
