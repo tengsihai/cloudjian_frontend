@@ -3177,6 +3177,7 @@ input[type="checkbox"] {
 /* 节点外侧的「＋」：悬停或选中时出现，点一下加子节点并就地改名。 */
 .mindmap-preview .mind-add {
   opacity: 0;
+  pointer-events: none;
   cursor: pointer;
   transition: opacity 0.12s ease;
 }
@@ -3184,6 +3185,7 @@ input[type="checkbox"] {
 .mindmap-preview .mind-node:hover .mind-add,
 .mindmap-preview .mind-node.on .mind-add {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .mind-node-input {
