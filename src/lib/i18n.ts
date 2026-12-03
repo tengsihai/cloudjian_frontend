@@ -808,8 +808,9 @@ const enExtra: Dict = {
   '放大': 'Zoom in',
   '适应': 'Fit',
   '导出': 'Export',
-  '点击右侧节点可直接添加子节点、分支或结构':
-    'Click a node on the right to add a child, branch, or new structure',
+  '点击右侧节点可添加子节点或分支，结构仅从中心主题添加':
+    'Click a node on the right to add a child or branch; new structures start from the central topic',
+  '结构只能从中心主题添加': 'Structures can only be added from the central topic',
   '选中节点形状': 'Selected node shape',
   '只作用于选中的节点': 'Applies to the selected node only',
 
@@ -879,6 +880,7 @@ const enExtra: Dict = {
   '新结构': 'New structure',
   '中心主题': 'Central topic',
   '选择笔记': 'Select notes',
+  '导出笔记': 'Export notes',
   '取消选择': 'Cancel selection',
   '已选 {count} 篇': '{count} selected',
   '全选': 'Select all',
@@ -1227,8 +1229,9 @@ const jaExtra: Dict = {
   '放大': '拡大',
   '适应': 'フィット',
   '导出': 'エクスポート',
-  '点击右侧节点可直接添加子节点、分支或结构':
-    '右側のノードをクリックすると、子ノード・ブランチ・新しい構造を追加できます',
+  '点击右侧节点可添加子节点或分支，结构仅从中心主题添加':
+    '右側のノードをクリックすると子ノードやブランチを追加できます。新しい構造は中心テーマからのみ追加できます',
+  '结构只能从中心主题添加': '構造は中心テーマからのみ追加できます',
   '选中节点形状': '選択ノードの形状',
   '只作用于选中的节点': '選択中のノードにのみ適用されます',
   '安全设置': 'セキュリティ',
@@ -1296,6 +1299,7 @@ const jaExtra: Dict = {
   '新结构': '新しい構造',
   '中心主题': '中心テーマ',
   '选择笔记': 'ノートを選択',
+  '导出笔记': 'ノートをエクスポート',
   '取消选择': '選択を解除',
   '已选 {count} 篇': '{count} 件選択中',
   '全选': 'すべて選択',

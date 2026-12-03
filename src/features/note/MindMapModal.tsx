@@ -63,6 +63,8 @@ export function MindMapModal({
   const svg = renderMindmapSvg(outline, 'rounded', selected);
   const selectedLine = lines[Math.min(selected, lines.length - 1)] ?? '';
   const selectedShape = nodeShapeOf(selectedLine) ?? 'rounded';
+  /** 只有中心主题（顶层节点）能新建结构，分支/子节点不允许。 */
+  const selectedIsRoot = selectedLine.trim() !== '' && indentOf(selectedLine) === 0;
 
   /** 形状只改当前选中节点；选回圆角即恢复默认，不写后缀。 */
   function changeShape(next: MindNodeShape) {
@@ -180,7 +182,15 @@ export function MindMapModal({
       <div className="mindmap-toolbar">
         <button type="button" className="btn sm" onClick={addChild}>＋ {t('子节点')}</button>
         <button type="button" className="btn sm" onClick={addBranch}>＋ {t('分支')}</button>
-        <button type="button" className="btn sm" onClick={addRoot}>＋ {t('结构')}</button>
+        <button
+          type="button"
+          className="btn sm"
+          onClick={addRoot}
+          disabled={!selectedIsRoot}
+          title={selectedIsRoot ? undefined : t('结构只能从中心主题添加')}
+        >
+          ＋ {t('结构')}
+        </button>
         <button type="button" className="btn sm" onClick={removeNode}>{t('删除节点')}</button>
         <span className="sp" />
         <div className="mindmap-zoom" role="group" aria-label={t('缩放')}>
@@ -237,7 +247,7 @@ export function MindMapModal({
         </label>
       </div>
       <p className="caption" style={{ marginBottom: 8 }}>
-        {t('点击右侧节点可直接添加子节点、分支或结构')}
+        {t('点击右侧节点可添加子节点或分支，结构仅从中心主题添加')}
       </p>
       <div className="mindmap-editor">
         <textarea
@@ -278,9 +288,11 @@ export function MindMapModal({
               <button type="button" className="btn sm" onClick={() => addBranchAt(nodeMenu.line)}>
                 ＋ {t('分支')}
               </button>
-              <button type="button" className="btn sm" onClick={addRoot}>
-                ＋ {t('结构')}
-              </button>
+              {indentOf(lines[nodeMenu.line] ?? '') === 0 && (
+                <button type="button" className="btn sm" onClick={addRoot}>
+                  ＋ {t('结构')}
+                </button>
+              )}
             </div>
           )}
         </div>

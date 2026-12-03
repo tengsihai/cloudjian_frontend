@@ -29,7 +29,8 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const [dirty, setDirty] = useState(false);
   const [newNote, setNewNote] = useState<NewNoteDraft | null>(null);
   const [newNotebookOpen, setNewNotebookOpen] = useState(false);
-  const listWidth = usePaneWidth('cloudjian.layout.list', 320, 240, 480);
+  // 最小宽度按「导出笔记」选择条一行放不下时的宽度收口，避免选择条换行。
+  const listWidth = usePaneWidth('cloudjian.layout.list', 340, 340, 480);
 
   useEffect(() => {
     setDirty(false);
