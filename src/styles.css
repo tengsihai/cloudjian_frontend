@@ -2748,16 +2748,125 @@ input[type="checkbox"] {
   resize: vertical;
 }
 
+.mindmap-stage {
+  position: relative;
+  height: clamp(360px, 62vh, 680px);
+  min-width: 0;
+}
+
 .mindmap-preview {
   position: relative;
   display: block;
   user-select: none;
-  height: clamp(360px, 62vh, 680px);
+  height: 100%;
   overflow: auto;
-  padding: 12px;
+  /* 顶部留出浮动工具栏的位置。 */
+  padding: 56px 12px 12px;
   border: 1px solid var(--subtle);
   border-radius: var(--r-md);
   background: var(--base);
+}
+
+/* 语雀式浮动工具栏：不随画布滚动。 */
+.mindmap-float-toolbar,
+.mindmap-float-zoom {
+  position: absolute;
+  top: 12px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--subtle);
+  border-radius: 10px;
+  background: var(--elevated);
+  box-shadow: var(--shadow-pop);
+}
+
+.mindmap-float-toolbar {
+  left: 12px;
+}
+
+.mindmap-float-zoom {
+  right: 12px;
+}
+
+.mindmap-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.mindmap-tool:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.mindmap-tool.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mindmap-tool-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--subtle);
+}
+
+.mindmap-shape {
+  display: block;
+  width: 16px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+}
+
+.mindmap-shape.rounded {
+  border-radius: 3px;
+}
+
+.mindmap-shape.rect {
+  border-radius: 0;
+}
+
+.mindmap-shape.pill {
+  border-radius: 99px;
+}
+
+.mindmap-zoom-value {
+  min-width: 42px;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-align: center;
+}
+
+.mindmap-layout-panel {
+  display: flex;
+  gap: 4px;
+}
+
+.mindmap-layout-panel button {
+  width: 36px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 16px;
+}
+
+.mindmap-layout-panel button:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.mindmap-layout-panel button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .mindmap-node-menu {

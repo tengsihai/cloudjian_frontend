@@ -1,4 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Popover, Tooltip } from 'antd';
+import {
+  ApartmentOutlined,
+  BranchesOutlined,
+  CompressOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+} from '@ant-design/icons';
 import { Modal } from '../../components/Overlays';
 import {
   DEFAULT_MINDMAP,
@@ -304,6 +312,17 @@ export function MindMapModal({
     startEditing(Number(raw));
   }
 
+  const shapeOptions: Array<{ value: MindNodeShape; label: string }> = [
+    { value: 'rounded', label: t('圆角') },
+    { value: 'rect', label: t('矩形') },
+    { value: 'pill', label: t('胶囊') },
+  ];
+  const layoutOptions: Array<{ value: MindDirection; glyph: string; label: string }> = [
+    { value: 'right', glyph: '→', label: t('向右') },
+    { value: 'left', glyph: '←', label: t('向左') },
+    { value: 'both', glyph: '↔', label: t('双向') },
+  ];
+
   function removeNode() {
     setNodeMenu(null);
     if (lines.length <= 1) {
@@ -340,86 +359,6 @@ export function MindMapModal({
         </>
       }
     >
-      <div className="mindmap-toolbar">
-        <button type="button" className="btn sm" onClick={addChild}>＋ {t('子节点')}</button>
-        <button type="button" className="btn sm" onClick={addBranch}>＋ {t('分支')}</button>
-        <button type="button" className="btn sm" onClick={removeNode}>{t('删除节点')}</button>
-        <span className="sp" />
-        <div className="mindmap-zoom" role="group" aria-label={t('缩放')}>
-          <button
-            type="button"
-            className="btn sm"
-            aria-label={t('缩小')}
-            title={t('缩小')}
-            onClick={() => {
-              setZoom((value) => Math.max(50, value - 25));
-              setNodeMenu(null);
-              setEditing(null);
-            }}
-          >
-            −
-          </button>
-          <span className="caption">{zoom}%</span>
-          <button
-            type="button"
-            className="btn sm"
-            aria-label={t('放大')}
-            title={t('放大')}
-            onClick={() => {
-              setZoom((value) => Math.min(400, value + 25));
-              setNodeMenu(null);
-              setEditing(null);
-            }}
-          >
-            ＋
-          </button>
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => {
-              setZoom(100);
-              setNodeMenu(null);
-              setEditing(null);
-            }}
-          >
-            {t('适应')}
-          </button>
-        </div>
-        <label className="row" style={{ gap: 6 }} title={t('只作用于选中的节点')}>
-          <span className="caption">{t('选中节点形状')}</span>
-          <select
-            className="select"
-            value={selectedShape}
-            onChange={(event) => {
-              changeShape(event.target.value as MindNodeShape);
-              setNodeMenu(null);
-            }}
-          >
-            <option value="rounded">{t('圆角')}</option>
-            <option value="rect">{t('矩形')}</option>
-            <option value="pill">{t('胶囊')}</option>
-          </select>
-        </label>
-        <label className="row" style={{ gap: 6 }}>
-          <span className="caption">{t('布局方向')}</span>
-          <select
-            className="select"
-            value={direction}
-            onChange={(event) => {
-              setDirection(event.target.value as MindDirection);
-              setNodeMenu(null);
-              setEditing(null);
-            }}
-          >
-            <option value="right">{t('向右')}</option>
-            <option value="left">{t('向左')}</option>
-            <option value="both">{t('双向')}</option>
-          </select>
-        </label>
-      </div>
-      <p className="caption" style={{ marginBottom: 8 }}>
-        {t('点击右侧节点可添加子节点或分支')}
-      </p>
       <div className="mindmap-editor">
         <textarea
           className="field mindmap-source"
@@ -433,17 +372,119 @@ export function MindMapModal({
             setEditing(null);
           }}
         />
-        <div
-          ref={previewRef}
-          className="mindmap-preview"
-          aria-label={t('预览')}
-          onClick={selectFromCanvas}
-          onPointerDown={onPreviewPointerDown}
-          onPointerMove={onPreviewPointerMove}
-          onPointerUp={onPreviewPointerUp}
-          onPointerCancel={onPreviewPointerUp}
-          onDoubleClick={onPreviewDoubleClick}
-        >
+        <div className="mindmap-stage">
+          <div className="mindmap-float-toolbar" role="toolbar" aria-label={t('布局方向')}>
+            <Popover
+              trigger="click"
+              placement="bottomLeft"
+              content={
+                <div className="mindmap-layout-panel">
+                  {layoutOptions.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={direction === option.value ? 'on' : ''}
+                      title={option.label}
+                      onClick={() => {
+                        setDirection(option.value);
+                        setNodeMenu(null);
+                        setEditing(null);
+                      }}
+                    >
+                      {option.glyph}
+                    </button>
+                  ))}
+                </div>
+              }
+            >
+              <button type="button" className="mindmap-tool" title={t('布局方向')} aria-label={t('布局方向')}>
+                <ApartmentOutlined />
+              </button>
+            </Popover>
+            <span className="mindmap-tool-sep" />
+            <Tooltip title={t('子节点')}>
+              <button type="button" className="mindmap-tool" aria-label={t('子节点')} onClick={addChild}>
+                <PlusOutlined />
+              </button>
+            </Tooltip>
+            <Tooltip title={t('分支')}>
+              <button type="button" className="mindmap-tool" aria-label={t('分支')} onClick={addBranch}>
+                <BranchesOutlined />
+              </button>
+            </Tooltip>
+            <span className="mindmap-tool-sep" />
+            {shapeOptions.map((option) => (
+              <Tooltip key={option.value} title={option.label}>
+                <button
+                  type="button"
+                  className={`mindmap-tool${selectedShape === option.value ? ' on' : ''}`}
+                  aria-label={option.label}
+                  onClick={() => changeShape(option.value)}
+                >
+                  <span className={`mindmap-shape ${option.value}`} />
+                </button>
+              </Tooltip>
+            ))}
+            <span className="mindmap-tool-sep" />
+            <Tooltip title={t('删除节点')}>
+              <button type="button" className="mindmap-tool" aria-label={t('删除节点')} onClick={removeNode}>
+                <DeleteOutlined />
+              </button>
+            </Tooltip>
+          </div>
+          <div className="mindmap-float-zoom" role="group" aria-label={t('缩放')}>
+            <button
+              type="button"
+              className="mindmap-tool"
+              aria-label={t('缩小')}
+              title={t('缩小')}
+              onClick={() => {
+                setZoom((value) => Math.max(50, value - 25));
+                setNodeMenu(null);
+                setEditing(null);
+              }}
+            >
+              −
+            </button>
+            <span className="mindmap-zoom-value">{zoom}%</span>
+            <button
+              type="button"
+              className="mindmap-tool"
+              aria-label={t('放大')}
+              title={t('放大')}
+              onClick={() => {
+                setZoom((value) => Math.min(400, value + 25));
+                setNodeMenu(null);
+                setEditing(null);
+              }}
+            >
+              ＋
+            </button>
+            <button
+              type="button"
+              className="mindmap-tool"
+              aria-label={t('适应')}
+              title={t('适应')}
+              onClick={() => {
+                setZoom(100);
+                setNodeMenu(null);
+                setEditing(null);
+              }}
+            >
+              <CompressOutlined />
+            </button>
+          </div>
+          <div
+            ref={previewRef}
+            className="mindmap-preview"
+            aria-label={t('预览')}
+            onClick={selectFromCanvas}
+            onPointerDown={onPreviewPointerDown}
+            onPointerMove={onPreviewPointerMove}
+            onPointerUp={onPreviewPointerUp}
+            onPointerCancel={onPreviewPointerUp}
+            onDoubleClick={onPreviewDoubleClick}
+          >
           {svg ? (
             <div
               className="mindmap-canvas"
@@ -502,6 +543,7 @@ export function MindMapModal({
               }}
             />
           )}
+          </div>
         </div>
       </div>
     </Modal>
