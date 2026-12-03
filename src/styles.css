@@ -24,6 +24,13 @@
   --info: #2563a8;
   --info-soft: rgba(37, 99, 168, 0.1);
   --info-ink: #1d4f88;
+  /* 思维导图：每个顶层分支一种颜色，连线和节点边框共用。 */
+  --mm-1: #4c7a45;
+  --mm-2: #2f6bb0;
+  --mm-3: #b3762a;
+  --mm-4: #b3546c;
+  --mm-5: #7b5cb8;
+  --mm-6: #2f8a7d;
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
@@ -63,6 +70,12 @@
   --success-ink: #a5e0c4;
   --info: #86b6ee;
   --info-soft: rgba(134, 182, 238, 0.14);
+  --mm-1: #a6ce8b;
+  --mm-2: #86b6ee;
+  --mm-3: #e0b060;
+  --mm-4: #f0a0b0;
+  --mm-5: #b9a6ef;
+  --mm-6: #86d6c8;
   --info-ink: #b8d5f7;
   color-scheme: dark;
 }
@@ -765,12 +778,13 @@ body.pane-resizing {
 }
 
 .workbench.three {
-  grid-template-columns: var(--list) 6px minmax(0, 1fr);
+  /* 中栏给一个硬下限：选择/导出条必须单行放得下，不能靠 JS 里存的旧列宽把栏压窄。 */
+  grid-template-columns: max(var(--list), 340px) 6px minmax(0, 1fr);
 }
 
 /* 回收站是「列表 + 详情」两栏，没有可拖拽的分隔条。 */
 .workbench.two {
-  grid-template-columns: var(--list) minmax(0, 1fr);
+  grid-template-columns: max(var(--list), 340px) minmax(0, 1fr);
 }
 
 .note-list-pane {
@@ -945,6 +959,7 @@ body.pane-resizing {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
+  overflow-x: auto;
   border-bottom: 1px solid var(--subtle);
   background: var(--surface);
 }
@@ -953,6 +968,12 @@ body.pane-resizing {
 .note-select-bar .btn {
   flex: none;
   white-space: nowrap;
+}
+
+.note-select-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
 }
 
 .note-row .t {
@@ -1142,13 +1163,17 @@ body.pane-resizing {
 
 .editor-scroll {
   height: 100%;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .editor-inner {
+  display: flex;
+  flex-direction: column;
   max-width: none;
+  height: 100%;
+  min-height: 0;
   margin: 0 auto;
-  padding: 34px 48px 96px;
+  padding: 34px 48px 24px;
 }
 
 .editor-title {
@@ -1295,8 +1320,10 @@ body.pane-resizing {
 
 .editor-body {
   display: grid;
+  flex: 1 1 auto;
   grid-template-columns: 1fr;
-  min-height: 520px;
+  min-height: 0;
+  overflow: hidden;
   border: 1px solid var(--subtle);
   border-radius: 0 0 var(--r-md) var(--r-md);
   background: var(--surface);
@@ -1304,6 +1331,7 @@ body.pane-resizing {
 
 .editor-body > * {
   min-width: 0;
+  min-height: 0;
 }
 
 .editor-body.split {
@@ -1316,6 +1344,8 @@ body.pane-resizing {
 
 .md-preview {
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
   overflow-wrap: anywhere;
   padding: 18px 24px 40px;
   color: var(--ink-1);
@@ -2514,6 +2544,7 @@ input[type="checkbox"] {
   display: flex;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   width: 100%;
 }
 
@@ -3115,6 +3146,14 @@ input[type="checkbox"] {
   align-items: center;
   gap: 8px;
   margin-bottom: 10px;
+}
+
+.mind-node rect {
+  transition: filter 0.15s ease;
+}
+
+.mind-root rect {
+  filter: drop-shadow(0 2px 6px rgba(16, 24, 40, 0.18));
 }
 
 .mindmap-preview .mind-node {

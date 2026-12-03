@@ -9,6 +9,8 @@ export type MindNodeShape = 'rounded' | 'rect' | 'pill';
 interface MindNode {
   text: string;
   shape: MindNodeShape | null;
+  /** 所属顶层分支的序号，决定节点与连线的颜色。 */
+  branch: number;
   depth: number;
   line: number;
   children: MindNode[];
@@ -66,6 +68,7 @@ function parseOutline(source: string): MindNode[] {
     const node: MindNode = {
       text: stripShape(expanded.trim()),
       shape: nodeShapeOf(expanded),
+      branch: 0,
       depth: Math.floor(indent / 2),
       line,
       children: [],
@@ -76,6 +79,7 @@ function parseOutline(source: string): MindNode[] {
     while (stack.length && stack[stack.length - 1].depth >= node.depth) stack.pop();
     const parent = stack[stack.length - 1] ?? null;
     node.parent = parent;
+    node.branch = parent ? parent.branch : roots.length;
     if (parent) parent.children.push(node);
     else roots.push(node);
     stack.push(node);
@@ -83,11 +87,38 @@ function parseOutline(source: string): MindNode[] {
   return roots;
 }
 
-const NODE_W = 168;
-const NODE_H = 30;
-const COL_GAP = 210;
-const ROW_GAP = 46;
-const PAD = 20;
+const NODE_W = 176;
+const NODE_H = 34;
+const COL_GAP = 220;
+const ROW_GAP = 48;
+const PAD = 24;
+const NODE_FONT = 13;
+const BRANCH_COLORS = [
+  'var(--mm-1)',
+  'var(--mm-2)',
+  'var(--mm-3)',
+  'var(--mm-4)',
+  'var(--mm-5)',
+  'var(--mm-6)',
+];
+
+function branchColor(branch: number) {
+  return BRANCH_COLORS[Math.abs(branch) % BRANCH_COLORS.length];
+}
+
+/** 估算文字宽度并截断，保证节点里的标题不会溢出圆角框。 */
+function fitLabel(text: string) {
+  const limit = NODE_W - 24;
+  let width = 0;
+  let result = '';
+  for (const char of text) {
+    const charWidth = /[⺀-￿]/.test(char) ? NODE_FONT : NODE_FONT * 0.56;
+    if (width + charWidth > limit - NODE_FONT * 0.8) return `${result}…`;
+    width += charWidth;
+    result += char;
+  }
+  return result;
+}
 
 /** 返回可直接内嵌的 SVG 字符串；输入为空时返回 null。 */
 export function renderMindmapSvg(
@@ -133,16 +164,23 @@ export function renderMindmapSvg(
       const y2 = child.y + NODE_H / 2;
       const mid = (x1 + x2) / 2;
       edges.push(
-        `<path d="M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}" fill="none" stroke="var(--subtle)" stroke-width="1.5" />`,
+        `<path d="M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}" fill="none" stroke="${branchColor(child.branch)}" stroke-width="2" stroke-linecap="round" stroke-opacity="0.7" />`,
       );
     }
     const selected = selectedLine === node.line;
-    const fill = node.depth === 0 || selected ? 'var(--accent-soft)' : 'var(--surface)';
-    const stroke = node.depth === 0 || selected ? 'var(--accent)' : 'var(--subtle)';
-    const label = node.text.length > 18 ? `${node.text.slice(0, 17)}…` : node.text;
+    const isRoot = node.depth === 0;
+    const color = branchColor(node.branch);
+    const fill = selected ? 'var(--accent-soft)' : isRoot ? color : 'var(--surface)';
+    const stroke = selected ? 'var(--accent)' : color;
+    const textFill = isRoot && !selected ? 'var(--on-accent)' : 'var(--ink-1)';
+    const label = fitLabel(node.text);
+    const rectStroke =
+      isRoot && !selected
+        ? ' stroke="none"'
+        : ` stroke="${stroke}" stroke-width="${selected ? 2.5 : 1.5}"`;
     boxes.push(
-      `<g class="mind-node${selected ? ' on' : ''}" data-node="${node.line}" role="button" tabindex="0"><rect x="${node.x}" y="${y}" width="${NODE_W}" height="${NODE_H}" rx="${SHAPE_RADIUS[node.shape ?? shape]}" fill="${fill}" stroke="${stroke}"${selected ? ' stroke-width="2"' : ''} />` +
-        `<text x="${node.x + NODE_W / 2}" y="${y + NODE_H / 2}" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="var(--sans)" fill="var(--ink-1)">${escapeXml(label)}</text></g>`,
+      `<g class="mind-node${isRoot ? ' mind-root' : ''}${selected ? ' on' : ''}" data-node="${node.line}" role="button" tabindex="0"><rect x="${node.x}" y="${y}" width="${NODE_W}" height="${NODE_H}" rx="${SHAPE_RADIUS[node.shape ?? shape]}" fill="${fill}"${rectStroke} />` +
+        `<text x="${node.x + NODE_W / 2}" y="${y + NODE_H / 2}" text-anchor="middle" dominant-baseline="central" font-size="${NODE_FONT}" font-family="var(--font)" font-weight="${isRoot ? 600 : 500}" fill="${textFill}">${escapeXml(label)}</text></g>`,
     );
   }
 

@@ -6,6 +6,7 @@ import type { MenuProps } from 'antd';
 import {
   BookOutlined,
   CheckSquareOutlined,
+  CloseOutlined,
   CloudDownloadOutlined,
   FileAddOutlined,
   MoreOutlined,
@@ -352,21 +353,27 @@ export function NoteListPane({
 
       {selecting && (
         <div className="note-select-bar">
-          <span className="caption">{t('已选 {count} 篇', { count: selectedIds.length })}</span>
-          <span className="sp" />
-          <button type="button" className="btn sm text" onClick={toggleSelectAll}>
-            {allSelected ? t('取消全选') : t('全选')}
-          </button>
           <button
             type="button"
             className="btn sm primary"
             disabled={!selectedIds.length || exportingSelected}
             onClick={() => void exportSelected()}
           >
-            <CloudDownloadOutlined /> {exportingSelected ? t('导出中…') : t('导出所选')}
+            <CloudDownloadOutlined />{' '}
+            {exportingSelected ? t('导出中…') : `${t('导出所选')} (${selectedIds.length})`}
           </button>
-          <button type="button" className="btn sm text" onClick={exitSelecting}>
-            {t('取消')}
+          <span className="sp" />
+          <button type="button" className="btn sm text" onClick={toggleSelectAll}>
+            {allSelected ? t('取消全选') : t('全选')}
+          </button>
+          <button
+            type="button"
+            className="icon-btn note-select-close"
+            aria-label={t('取消选择')}
+            title={t('取消选择')}
+            onClick={exitSelecting}
+          >
+            <CloseOutlined />
           </button>
         </div>
       )}

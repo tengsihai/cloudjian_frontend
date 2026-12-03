@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
@@ -118,6 +119,11 @@ export function NoteEditor({
   const draftKey = `cloudjian.draft.${noteId}`;
   const previewRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const location = useLocation();
+  // 新建笔记跳转时带 state：直接进编辑态和所见即所得，省掉再点一次「编辑」。
+  const openInEditorRef = useRef(
+    Boolean((location.state as { editNew?: boolean } | null)?.editNew),
+  );
 
   const [loaded, setLoaded] = useState(false);
   const [title, setTitle] = useState('');
@@ -129,8 +135,8 @@ export function NoteEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  // 打开笔记先进入预览；点右上角「编辑」才进入编辑模式。
-  const [mode, setMode] = useState<ViewMode>('preview');
+  // 打开笔记先进入预览；新建笔记首次打开则直接进编辑，点右上角也可切换。
+  const [mode, setMode] = useState<ViewMode>(openInEditorRef.current ? 'wysiwyg' : 'preview');
   const [activeImage, setActiveImage] = useState<{
     src: string;
     alt: string;
@@ -179,7 +185,7 @@ export function NoteEditor({
     setEtag(data.etag);
     setUpdatedAt(data.updated_at);
     setVersion(data.version);
-    setMode('preview');
+    setMode(openInEditorRef.current ? 'wysiwyg' : 'preview');
     setLoaded(true);
     try {
       const raw = localStorage.getItem(draftKey);
@@ -835,7 +841,6 @@ export function NoteEditor({
                 <CodeMirror
                   value={content}
                   height="100%"
-                  minHeight="520px"
                   theme="none"
                   basicSetup={{
                     lineNumbers: mode !== 'wysiwyg',
