@@ -315,11 +315,11 @@ export function NoteListPane({
           </Dropdown>
         </Tooltip>
         {scope === 'mine' && items.length > 0 && (
-          <Tooltip title={selecting ? t('取消选择') : t('选择笔记')}>
+          <Tooltip title={selecting ? t('取消选择') : t('导出笔记')}>
             <button
               type="button"
               className={`icon-btn${selecting ? ' on' : ''}`}
-              aria-label={selecting ? t('取消选择') : t('选择笔记')}
+              aria-label={selecting ? t('取消选择') : t('导出笔记')}
               onClick={() => (selecting ? exitSelecting() : enterSelecting())}
             >
               <CheckSquareOutlined />

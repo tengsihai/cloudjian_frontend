@@ -941,11 +941,18 @@ body.pane-resizing {
 
 .note-select-bar {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   border-bottom: 1px solid var(--subtle);
   background: var(--surface);
+}
+
+.note-select-bar .caption,
+.note-select-bar .btn {
+  flex: none;
+  white-space: nowrap;
 }
 
 .note-row .t {
