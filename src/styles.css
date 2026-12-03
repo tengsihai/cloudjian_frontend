@@ -2847,7 +2847,8 @@ input[type="checkbox"] {
 }
 
 .mindmap-layout-panel {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
   gap: 4px;
 }
 

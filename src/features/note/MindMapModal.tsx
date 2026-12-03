@@ -59,6 +59,7 @@ export function MindMapModal({
   const [selected, setSelected] = useState(0);
   const [zoom, setZoom] = useState(100);
   const [direction, setDirection] = useState<MindDirection>('right');
+  const [layoutOpen, setLayoutOpen] = useState(false);
   /** 点选节点后在画布上就地弹出的快捷操作条。 */
   const [nodeMenu, setNodeMenu] = useState<{ line: number; left: number; top: number } | null>(null);
   /** 双击节点 / 点「＋」后就地编辑的输入框。 */
@@ -81,6 +82,7 @@ export function MindMapModal({
       setSelected(0);
       setZoom(100);
       setDirection('right');
+      setLayoutOpen(false);
       setNodeMenu(null);
       setEditing(null);
     }
@@ -318,9 +320,15 @@ export function MindMapModal({
     { value: 'pill', label: t('胶囊') },
   ];
   const layoutOptions: Array<{ value: MindDirection; glyph: string; label: string }> = [
-    { value: 'right', glyph: '→', label: t('向右') },
+    { value: 'left-up', glyph: '↖', label: t('左上') },
+    { value: 'up', glyph: '↑', label: t('向上') },
+    { value: 'right-up', glyph: '↗', label: t('右上') },
     { value: 'left', glyph: '←', label: t('向左') },
     { value: 'both', glyph: '↔', label: t('双向') },
+    { value: 'right', glyph: '→', label: t('向右') },
+    { value: 'left-down', glyph: '↙', label: t('左下') },
+    { value: 'down', glyph: '↓', label: t('向下') },
+    { value: 'right-down', glyph: '↘', label: t('右下') },
   ];
 
   function removeNode() {
@@ -377,6 +385,8 @@ export function MindMapModal({
             <Popover
               trigger="click"
               placement="bottomLeft"
+              open={layoutOpen}
+              onOpenChange={setLayoutOpen}
               content={
                 <div className="mindmap-layout-panel">
                   {layoutOptions.map((option) => (
@@ -387,6 +397,7 @@ export function MindMapModal({
                       title={option.label}
                       onClick={() => {
                         setDirection(option.value);
+                        setLayoutOpen(false);
                         setNodeMenu(null);
                         setEditing(null);
                       }}
