@@ -6,7 +6,8 @@ interface ModalProps {
   title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  width?: number;
+  width?: number | string;
+  className?: string;
   layer?: number;
   onClose?: () => void;
   dismissible?: boolean;
@@ -18,6 +19,7 @@ export function Modal({
   children,
   footer,
   width = 460,
+  className,
   layer = 41,
   onClose,
   dismissible = true,
@@ -36,7 +38,12 @@ export function Modal({
   return (
     <>
       <div className="scrim" style={{ zIndex: layer - 1 }} onClick={dismissible ? onClose : undefined} />
-      <div className="modal" style={{ width, zIndex: layer }} role="dialog" aria-modal="true">
+      <div
+        className={className ? `modal ${className}` : 'modal'}
+        style={{ width, zIndex: layer }}
+        role="dialog"
+        aria-modal="true"
+      >
         <div className="modal-head">
           <h2>{title}</h2>
           <span className="sp" />

@@ -11,6 +11,7 @@ import {
   CloudDownloadOutlined,
   FolderAddOutlined,
   InboxOutlined,
+  MoreOutlined,
   PlusOutlined,
   ShareAltOutlined,
   SortAscendingOutlined,
@@ -366,6 +367,26 @@ function MineDirNode({
     }
   }
 
+  /** 笔记本行的次要操作收进「更多」菜单，避免侧栏每行挂一排按钮。 */
+  const moreMenu: MenuProps = {
+    items: [
+      { key: 'rename', icon: <EditOutlined />, label: t('重命名') },
+      { key: 'share', icon: <ShareAltOutlined />, label: t('分享') },
+      { key: 'export', icon: <CloudDownloadOutlined />, label: t('导出'), disabled: exporting },
+      { key: 'group', icon: <FolderAddOutlined />, label: t('新建分组'), disabled: groupBusy },
+      { type: 'divider' },
+      { key: 'delete', icon: <DeleteOutlined />, label: t('删除'), danger: true },
+    ],
+    onClick: ({ key, domEvent }) => {
+      domEvent.stopPropagation();
+      if (key === 'rename') startRename();
+      if (key === 'share') setShareOpen(true);
+      if (key === 'export') void exportDir();
+      if (key === 'group') void createGroup();
+      if (key === 'delete') setConfirming(true);
+    },
+  };
+
   async function removeDir() {
     setDeleting(true);
     const oldPath = item.path;
@@ -420,72 +441,21 @@ function MineDirNode({
         )}
         {!renaming && (
           <>
-            <button
-              type="button"
-              className="tree-add"
-              title={t('重命名「{name}」', { name: item.name })}
-              aria-label={t('重命名「{name}」', { name: item.name })}
-              onClick={(event) => {
-                event.stopPropagation();
-                startRename();
-              }}
-            >
-              <EditOutlined />
-            </button>
-            <button
-              type="button"
-              className="tree-add"
-              title={t('分享「{name}」', { name: item.name })}
-              aria-label={t('分享「{name}」', { name: item.name })}
-              onClick={(event) => {
-                event.stopPropagation();
-                setShareOpen(true);
-              }}
-            >
-              <ShareAltOutlined />
-            </button>
-            <button
-              type="button"
-              className="tree-add"
-              title={t('导出「{name}」', { name: item.name })}
-              aria-label={t('导出「{name}」', { name: item.name })}
-              disabled={exporting}
-              onClick={(event) => {
-                event.stopPropagation();
-                void exportDir();
-              }}
-            >
-              <CloudDownloadOutlined />
-            </button>
-            <button
-              type="button"
-              className="tree-add danger"
-              title={t('删除「{name}」', { name: item.name })}
-              aria-label={t('删除「{name}」', { name: item.name })}
-              onClick={(event) => {
-                event.stopPropagation();
-                setConfirming(true);
-              }}
-            >
-              <DeleteOutlined />
-            </button>
-            <button
-              type="button"
-              className="tree-add"
-              title={t('在「{name}」下新建分组', { name: item.name })}
-              aria-label={t('在「{name}」下新建分组', { name: item.name })}
-              disabled={groupBusy}
-              onClick={(event) => {
-                event.stopPropagation();
-                void createGroup();
-              }}
-            >
-              <FolderAddOutlined />
-            </button>
             <TreeAddButton
               label={t('在「{name}」下新建笔记', { name: item.name })}
               onClick={() => requestNewNote({ dir: item.path })}
             />
+            <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
+              <button
+                type="button"
+                className="tree-add"
+                title={t('更多操作')}
+                aria-label={t('更多操作')}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <MoreOutlined />
+              </button>
+            </Dropdown>
           </>
         )}
       </div>
