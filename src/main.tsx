@@ -7,6 +7,7 @@ import App from './App';
 import { AuthProvider } from './app/AuthContext';
 import { PreferencesProvider, usePreferences } from './app/PreferencesContext';
 import { ToastProvider } from './app/ToastContext';
+import 'katex/dist/katex.min.css';
 import './styles.css';
 
 const queryClient = new QueryClient({

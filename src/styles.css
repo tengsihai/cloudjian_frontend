@@ -2851,6 +2851,62 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 
+.cm-lp-setext,
+.cm-lp-refdef {
+  font-size: 0;
+  line-height: 0;
+}
+
+.cm-lp-footnote-def {
+  padding-left: 8px;
+  border-left: 2px solid var(--subtle);
+  background: var(--base);
+  color: var(--ink-3);
+  font-size: 0.9em;
+}
+
+.cm-lp-footnote-mark {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.cm-lp-footnote {
+  color: var(--accent);
+  font-size: 0.75em;
+  vertical-align: super;
+  cursor: help;
+}
+
+.cm-lp-task {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+
+.cm-lp-task input {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--accent);
+}
+
+.cm-lp-math-inline {
+  display: inline-block;
+  padding: 0 2px;
+}
+
+.cm-lp-math-block {
+  overflow-x: auto;
+  padding: 8px 0;
+  text-align: center;
+}
+
+.cm-lp-html a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .md-cm.wysiwyg .cm-content {
   font-family: var(--font);
   font-size: 14.5px;
