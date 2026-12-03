@@ -718,94 +718,96 @@ export function NoteEditor({
             </div>
           )}
 
-          <div className="editor-toolbar" style={{ marginTop: 14 }}>
-            {canEdit ? (
-              mode === 'preview' ? (
-                <span className="badge info">{t('预览')}</span>
+          <div className="editor-sticky">
+            <div className="editor-toolbar">
+              {canEdit ? (
+                mode === 'preview' ? (
+                  <span className="badge info">{t('预览')}</span>
+                ) : (
+                  <div className="seg">
+                    <button
+                      type="button"
+                      className={mode === 'wysiwyg' ? 'on' : ''}
+                      onClick={() => setMode('wysiwyg')}
+                    >
+                      {t('所见即所得')}
+                    </button>
+                    <button type="button" className={mode === 'split' ? 'on' : ''} onClick={() => setMode('split')}>
+                      {t('分屏')}
+                    </button>
+                    <button type="button" className={mode === 'code' ? 'on' : ''} onClick={() => setMode('code')}>
+                      {t('代码')}
+                    </button>
+                  </div>
+                )
               ) : (
-                <div className="seg">
-                  <button
-                    type="button"
-                    className={mode === 'wysiwyg' ? 'on' : ''}
-                    onClick={() => setMode('wysiwyg')}
-                  >
-                    {t('所见即所得')}
-                  </button>
-                  <button type="button" className={mode === 'split' ? 'on' : ''} onClick={() => setMode('split')}>
-                    {t('分屏')}
-                  </button>
-                  <button type="button" className={mode === 'code' ? 'on' : ''} onClick={() => setMode('code')}>
-                    {t('代码')}
-                  </button>
-                </div>
-              )
-            ) : (
-              <span className="badge warn">{t('只读共享 · 仅可阅读')}</span>
-            )}
-            <span className="sp" />
-            <span className={`save-state ${saveClass}`}>{saveState}</span>
-            {canEdit && (
-              <button type="button" className="btn sm primary" onClick={() => void saveNow()} disabled={saving || !dirty}>
-                <SaveOutlined /> {t('保存')}
-                <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: 'inherit' }}>
-                  Ctrl S
-                </span>
-              </button>
-            )}
-            <Tooltip title={t('版本历史')}>
-              <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
-                <HistoryOutlined />
-              </button>
-            </Tooltip>
-            {isOwner && (
-              <Tooltip title={t('分享')}>
-                <button type="button" className="icon-btn" aria-label={t('分享')} onClick={() => setShareOpen(true)}>
-                  <ShareAltOutlined />
+                <span className="badge warn">{t('只读共享 · 仅可阅读')}</span>
+              )}
+              <span className="sp" />
+              <span className={`save-state ${saveClass}`}>{saveState}</span>
+              {canEdit && (
+                <button type="button" className="btn sm primary" onClick={() => void saveNow()} disabled={saving || !dirty}>
+                  <SaveOutlined /> {t('保存')}
+                  <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: 'inherit' }}>
+                    Ctrl S
+                  </span>
+                </button>
+              )}
+              <Tooltip title={t('版本历史')}>
+                <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
+                  <HistoryOutlined />
                 </button>
               </Tooltip>
-            )}
-            <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
-              <span>
-                <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-                  <button type="button" className="icon-btn" aria-label={t('更多操作')}>
-                    <MoreOutlined />
-                  </button>
-                </Dropdown>
-              </span>
-            </Tooltip>
-            {isOwner && (
-              <>
-                <Tooltip title={note.visibility === 'public' ? t('设为私有') : t('设为公开')}>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={note.visibility === 'public' ? t('设为私有') : t('设为公开')}
-                    onClick={() => void toggleVisibility()}
-                  >
-                    {note.visibility === 'public' ? <PublicIcon label={t('公开')} /> : <LockOutlined />}
+              {isOwner && (
+                <Tooltip title={t('分享')}>
+                  <button type="button" className="icon-btn" aria-label={t('分享')} onClick={() => setShareOpen(true)}>
+                    <ShareAltOutlined />
                   </button>
                 </Tooltip>
-                <Tooltip title={t('删除（移入回收站）')}>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={t('删除笔记')}
-                    onClick={() => setConfirmDelete(true)}
-                  >
-                    <DeleteOutlined />
-                  </button>
-                </Tooltip>
-              </>
+              )}
+              <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
+                <span>
+                  <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
+                    <button type="button" className="icon-btn" aria-label={t('更多操作')}>
+                      <MoreOutlined />
+                    </button>
+                  </Dropdown>
+                </span>
+              </Tooltip>
+              {isOwner && (
+                <>
+                  <Tooltip title={note.visibility === 'public' ? t('设为私有') : t('设为公开')}>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={note.visibility === 'public' ? t('设为私有') : t('设为公开')}
+                      onClick={() => void toggleVisibility()}
+                    >
+                      {note.visibility === 'public' ? <PublicIcon label={t('公开')} /> : <LockOutlined />}
+                    </button>
+                  </Tooltip>
+                  <Tooltip title={t('删除（移入回收站）')}>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={t('删除笔记')}
+                      onClick={() => setConfirmDelete(true)}
+                    >
+                      <DeleteOutlined />
+                    </button>
+                  </Tooltip>
+                </>
+              )}
+            </div>
+
+            {showEdit && (
+              <EditorToolbar
+                getView={() => viewRef.current}
+                onImage={() => setImageOpen(true)}
+                onMindmap={() => setMindMapOpen(true)}
+              />
             )}
           </div>
-
-          {showEdit && (
-            <EditorToolbar
-              getView={() => viewRef.current}
-              onImage={() => setImageOpen(true)}
-              onMindmap={() => setMindMapOpen(true)}
-            />
-          )}
           {statsOpen && <DocStats note={note} content={content} />}
 
           <div

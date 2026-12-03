@@ -1136,6 +1136,17 @@ body.pane-resizing {
   font-size: 12.5px;
 }
 
+/* 模式栏与格式栏一起吸顶：正文滚到下方时工具栏仍然可见。 */
+.editor-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  margin-top: 14px;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  background: var(--surface);
+  box-shadow: 0 8px 16px -14px rgba(16, 24, 40, 0.4);
+}
+
 .editor-toolbar {
   display: flex;
   align-items: center;
@@ -2664,6 +2675,7 @@ input[type="checkbox"] {
 }
 
 .mindmap-preview {
+  position: relative;
   display: block;
   height: clamp(360px, 62vh, 680px);
   overflow: auto;
@@ -2671,6 +2683,20 @@ input[type="checkbox"] {
   border: 1px solid var(--subtle);
   border-radius: var(--r-md);
   background: var(--base);
+}
+
+.mindmap-node-menu {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  background: var(--elevated);
+  box-shadow: var(--shadow-pop);
+  transform: translate(-50%, calc(-100% - 8px));
+  white-space: nowrap;
 }
 
 .mindmap-canvas {
