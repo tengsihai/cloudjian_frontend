@@ -7,8 +7,10 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
+import * as katex from 'katex';
 import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
+import { sanitizeInlineHtml } from './markdown';
 
 export interface LivePreviewHandlers {
   noteId: string;
@@ -22,8 +24,206 @@ interface Entry {
   decoration: Decoration;
 }
 
+interface RefDef {
+  url: string;
+  title?: string;
+}
+
+interface MathBlock {
+  start: number;
+  end: number;
+  from: number;
+  to: number;
+  tex: string;
+}
+
 type FullscreenHandler = (src: string, alt: string) => void;
 type DeleteHandler = (src: string, alt: string, assetId: string | null) => void;
+
+class TextWidget extends WidgetType {
+  constructor(
+    private readonly text: string,
+    private readonly className: string,
+  ) {
+    super();
+  }
+
+  eq(other: TextWidget) {
+    return other.text === this.text && other.className === this.className;
+  }
+
+  toDOM() {
+    const span = document.createElement('span');
+    span.className = this.className;
+    span.textContent = this.text;
+    return span;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class TaskWidget extends WidgetType {
+  constructor(
+    private readonly checked: boolean,
+    private readonly from: number,
+    private readonly to: number,
+    private readonly view: EditorView,
+  ) {
+    super();
+  }
+
+  eq(other: TaskWidget) {
+    return other.checked === this.checked && other.from === this.from;
+  }
+
+  toDOM() {
+    const label = document.createElement('label');
+    label.className = 'cm-lp-task';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = this.checked;
+    input.addEventListener('change', () => {
+      const insert = input.checked ? '[x]' : '[ ]';
+      this.view.dispatch({ changes: { from: this.from, to: this.to, insert } });
+    });
+    label.appendChild(input);
+    return label;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class TableWidget extends WidgetType {
+  constructor(
+    private readonly rows: string[][],
+    private readonly align: Array<'left' | 'center' | 'right' | ''>,
+  ) {
+    super();
+  }
+
+  eq(other: TableWidget) {
+    return other.rows.length === this.rows.length &&
+      other.align.join(',') === this.align.join(',') &&
+      other.rows.every((row, index) => row.join('\u0001') === this.rows[index].join('\u0001'));
+  }
+
+  toDOM() {
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-lp-table-wrap';
+    const table = document.createElement('table');
+    table.className = 'cm-lp-table';
+    const [head, ...body] = this.rows;
+    const alignOf = (index: number) => (this.align[index] || undefined);
+    if (head) {
+      const thead = document.createElement('thead');
+      const tr = document.createElement('tr');
+      head.forEach((cell, index) => {
+        const th = document.createElement('th');
+        th.textContent = cell;
+        if (alignOf(index)) th.style.textAlign = alignOf(index)!;
+        tr.appendChild(th);
+      });
+      thead.appendChild(tr);
+      table.appendChild(thead);
+    }
+    const tbody = document.createElement('tbody');
+    for (const row of body) {
+      const tr = document.createElement('tr');
+      row.forEach((cell, index) => {
+        const td = document.createElement('td');
+        td.textContent = cell;
+        if (alignOf(index)) td.style.textAlign = alignOf(index)!;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    return wrap;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class MathWidget extends WidgetType {
+  constructor(
+    private readonly tex: string,
+    private readonly display: boolean,
+  ) {
+    super();
+  }
+
+  eq(other: MathWidget) {
+    return other.tex === this.tex && other.display === this.display;
+  }
+
+  toDOM() {
+    const node = document.createElement(this.display ? 'div' : 'span');
+    node.className = this.display ? 'cm-lp-math-block' : 'cm-lp-math-inline';
+    try {
+      katex.render(this.tex, node, { displayMode: this.display, throwOnError: false });
+    } catch {
+      node.textContent = this.display ? `$$${this.tex}$$` : `$${this.tex}$`;
+    }
+    return node;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class HtmlWidget extends WidgetType {
+  constructor(private readonly html: string) {
+    super();
+  }
+
+  eq(other: HtmlWidget) {
+    return other.html === this.html;
+  }
+
+  toDOM() {
+    const span = document.createElement('span');
+    span.className = 'cm-lp-html';
+    span.innerHTML = sanitizeInlineHtml(this.html);
+    return span;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class FootnoteRefWidget extends WidgetType {
+  constructor(
+    private readonly label: string,
+    private readonly text: string,
+  ) {
+    super();
+  }
+
+  eq(other: FootnoteRefWidget) {
+    return other.label === this.label && other.text === this.text;
+  }
+
+  toDOM() {
+    const sup = document.createElement('sup');
+    sup.className = 'cm-lp-footnote';
+    sup.textContent = this.label;
+    if (this.text) sup.title = this.text;
+    return sup;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
 
 class ImageWidget extends WidgetType {
   constructor(
@@ -85,15 +285,100 @@ class ImageWidget extends WidgetType {
   }
 
   ignoreEvent() {
-    return false;
+    return true;
   }
+}
+
+function parseTableRow(text: string) {
+  return text
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+function isTableRow(text: string) {
+  return text.includes('|') && !/^\s*(```|~~~)/.test(text);
+}
+
+function isTableSeparator(text: string) {
+  return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(text);
+}
+
+function parseAlign(text: string): Array<'left' | 'center' | 'right' | ''> {
+  return parseTableRow(text).map((cell) => {
+    const left = cell.startsWith(':');
+    const right = cell.endsWith(':');
+    if (left && right) return 'center';
+    if (right) return 'right';
+    if (left) return 'left';
+    return '';
+  });
+}
+
+function collectFences(doc: EditorView['state']['doc']) {
+  const ranges: Array<[number, number]> = [];
+  let start: number | null = null;
+  for (let index = 1; index <= doc.lines; index += 1) {
+    const line = doc.line(index);
+    if (!/^\s*(```|~~~)/.test(line.text)) continue;
+    if (start === null) start = line.from;
+    else {
+      ranges.push([start, line.to]);
+      start = null;
+    }
+  }
+  return ranges;
+}
+
+function collectMathBlocks(doc: EditorView['state']['doc']): MathBlock[] {
+  const blocks: MathBlock[] = [];
+  let inFence = false;
+  for (let index = 1; index <= doc.lines; index += 1) {
+    const line = doc.line(index);
+    if (/^\s*(```|~~~)/.test(line.text)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    if (line.text.trim() !== '$$') continue;
+    let end = index + 1;
+    while (end <= doc.lines && doc.line(end).text.trim() !== '$$') end += 1;
+    if (end > doc.lines) continue;
+    const parts: string[] = [];
+    for (let row = index + 1; row < end; row += 1) parts.push(doc.line(row).text);
+    blocks.push({
+      start: index,
+      end,
+      from: line.from,
+      to: doc.line(end).to,
+      tex: parts.join('\n'),
+    });
+    index = end;
+  }
+  return blocks;
+}
+
+function isMultiLineSafe(inner: string) {
+  if (!inner.includes('\n')) return false;
+  if (/\n\s*\n/.test(inner)) return false;
+  return inner
+    .split('\n')
+    .slice(1)
+    .every(
+      (line) =>
+        line.trim() !== '' &&
+        !/^\s*(#{1,6}\s|>|[-*+]\s|\d+\.\s|\||```|~~~|\$\$)/.test(line),
+    );
 }
 
 function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): DecorationSet {
   const entries: Entry[] = [];
   const doc = view.state.doc;
   const ranges = view.state.selection.ranges;
-  const cursorOnLine = (from: number, to: number) =>
+  /** 光标是否落在某个语法片段里；在片段内显示原始标记便于编辑，否则就地渲染。 */
+  const cursorIn = (from: number, to: number) =>
     ranges.some((range) => range.from <= to && range.to >= from);
 
   const addReplace = (from: number, to: number) => {
@@ -102,56 +387,252 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   const addMark = (from: number, to: number, cls: string) => {
     if (to > from) entries.push({ from, to, decoration: Decoration.mark({ class: cls }) });
   };
+  const addLine = (pos: number, cls: string) => {
+    entries.push({ from: pos, to: pos, decoration: Decoration.line({ class: cls }) });
+  };
+  const overlaps = (target: Array<[number, number]>, from: number, to: number) =>
+    target.some(([start, end]) => from < end && to > start);
+
+  const lines: string[] = [];
+  for (let index = 1; index <= doc.lines; index += 1) lines.push(doc.line(index).text);
+
+  // 引用式链接定义：[id]: url "title"
+  const refs = new Map<string, RefDef>();
+  const refDefLines = new Set<number>();
+  const footnoteDefs = new Map<string, string>();
+  const footnoteDefLines = new Set<number>();
+  lines.forEach((text, zeroIndex) => {
+    const footnote = text.match(/^\s{0,3}\[\^([^\]]+)\]:\s*(.*)$/);
+    if (footnote) {
+      footnoteDefs.set(footnote[1], footnote[2]);
+      footnoteDefLines.add(zeroIndex + 1);
+      return;
+    }
+    const ref = text.match(/^\s{0,3}\[(?!\^)([^\]]+)\]:\s*(\S+)(?:\s+"([^"]*)")?\s*$/);
+    if (ref) {
+      refs.set(ref[1].trim().toLowerCase(), { url: ref[2], title: ref[3] });
+      refDefLines.add(zeroIndex + 1);
+    }
+  });
+
+  // Setext 标题：下一行是 === / --- 时，当前行按一级/二级标题渲染。
+  const setextHeading = new Map<number, 1 | 2>();
+  const setextUnderline = new Set<number>();
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    const next = lines[index + 1];
+    const current = lines[index];
+    const mark = next.match(/^\s{0,3}(=+|-+)\s*$/);
+    if (!mark || !current.trim()) continue;
+    if (/^\s*(#{1,6}\s|>|[-*+]\s|\d+\.\s|\||```|~~~|\$\$)/.test(current)) continue;
+    setextHeading.set(index + 1, mark[1].startsWith('=') ? 1 : 2);
+    setextUnderline.add(index + 2);
+  }
+
+  const fences = collectFences(doc);
+  const mathBlocks = collectMathBlocks(doc);
+
+  // 跨行强调：只在没有空行、且续行不是新块时生效。
+  const multiClaims: Array<[number, number]> = [];
+  const fullText = doc.toString();
+  const multiSpecs: Array<{ regex: RegExp; mark: string; marker: number }> = [
+    { regex: /\*\*([^*]+?)\*\*/gs, mark: 'cm-lp-strong', marker: 2 },
+    { regex: /~~([^~]+?)~~/gs, mark: 'cm-lp-strike', marker: 2 },
+    { regex: /(?<!\*)\*([^*]+?)\*(?!\*)/gs, mark: 'cm-lp-em', marker: 1 },
+    { regex: /(?<!_)_([^_]+?)_(?!_)/gs, mark: 'cm-lp-em', marker: 1 },
+  ];
+  for (const spec of multiSpecs) {
+    spec.regex.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = spec.regex.exec(fullText))) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (!isMultiLineSafe(match[1])) continue;
+      if (fences.some(([from, to]) => start >= from && start < to)) continue;
+      // 跳过列表项开头的 *（它是无序列表标记，不是斜体起始符）。
+      const lineStart = fullText.lastIndexOf('\n', start) + 1;
+      const before = fullText.slice(lineStart, start);
+      if (before.trim() === '' && /^[*-]\s/.test(fullText.slice(start, start + 2))) continue;
+      addReplace(start, start + spec.marker);
+      addReplace(end - spec.marker, end);
+      addMark(start + spec.marker, end - spec.marker, spec.mark);
+      multiClaims.push([start, end]);
+    }
+  }
 
   let inFence = false;
   for (let index = 1; index <= doc.lines; index += 1) {
     const line = doc.line(index);
     const text = line.text;
+
+    // 代码围栏：隐藏围栏行，内容行加代码块底色。
     if (/^\s*(```|~~~)/.test(text)) {
+      addLine(line.from, 'cm-lp-fence');
+      if (!cursorIn(line.from, line.to)) addReplace(line.from, line.to);
       inFence = !inFence;
       continue;
     }
-    if (inFence) continue;
+    if (inFence) {
+      addLine(line.from, 'cm-lp-codeblock');
+      continue;
+    }
 
-    const active = cursorOnLine(line.from, line.to);
+    // 多行块级公式
+    const mathBlock = mathBlocks.find((block) => block.start === index);
+    if (mathBlock) {
+      if (!cursorIn(mathBlock.from, mathBlock.to)) {
+        entries.push({
+          from: mathBlock.from,
+          to: mathBlock.to,
+          decoration: Decoration.replace({
+            widget: new MathWidget(mathBlock.tex, true),
+            block: true,
+          }),
+        });
+        index = mathBlock.end;
+        continue;
+      }
+    }
+
+    // 引用式链接定义行：收起为不可见定义。
+    if (refDefLines.has(index)) {
+      addLine(line.from, 'cm-lp-refdef');
+      if (!cursorIn(line.from, line.to)) addReplace(line.from, line.to);
+      continue;
+    }
+
+    // 脚注定义行
+    if (footnoteDefLines.has(index)) {
+      addLine(line.from, 'cm-lp-footnote-def');
+      const marker = text.match(/^(\s{0,3})\[\^([^\]]+)\]:\s*/);
+      if (marker) {
+        const from = line.from + marker[1].length;
+        const to = from + marker[0].length - marker[1].length;
+        if (!cursorIn(from, to)) {
+          entries.push({
+            from,
+            to,
+            decoration: Decoration.replace({
+              widget: new TextWidget(`${marker[2]}. `, 'cm-lp-footnote-mark'),
+            }),
+          });
+        }
+      }
+      continue;
+    }
+
+    // Setext 下划线
+    if (setextUnderline.has(index)) {
+      addLine(line.from, 'cm-lp-setext');
+      if (!cursorIn(line.from, line.to)) addReplace(line.from, line.to);
+      continue;
+    }
+
+    if (setextHeading.has(index)) {
+      addLine(line.from, `cm-lp-h${setextHeading.get(index)}`);
+    }
+
+    // 表格
+    if (isTableRow(text) && index + 1 <= doc.lines && isTableSeparator(doc.line(index + 1).text)) {
+      let endIndex = index + 2;
+      while (endIndex <= doc.lines && isTableRow(doc.line(endIndex).text)) endIndex += 1;
+      const start = line.from;
+      const end = doc.line(endIndex - 1).to;
+      if (!cursorIn(start, end)) {
+        const rows: string[][] = [parseTableRow(text)];
+        for (let rowIndex = index + 2; rowIndex < endIndex; rowIndex += 1) {
+          rows.push(parseTableRow(doc.line(rowIndex).text));
+        }
+        entries.push({
+          from: start,
+          to: end,
+          decoration: Decoration.replace({
+            widget: new TableWidget(rows, parseAlign(doc.line(index + 1).text)),
+            block: true,
+          }),
+        });
+        index = endIndex - 1;
+        continue;
+      }
+    }
+
+    // 分隔线
+    const hr = text.match(/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/);
+    if (hr) {
+      addLine(line.from, 'cm-lp-hr');
+      if (!cursorIn(line.from, line.to)) addReplace(line.from, line.to);
+      continue;
+    }
 
     const heading = text.match(/^(#{1,6})\s+/);
     if (heading) {
-      entries.push({
-        from: line.from,
-        to: line.from,
-        decoration: Decoration.line({ class: `cm-lp-h${heading[1].length}` }),
-      });
-      if (!active) addReplace(line.from, line.from + heading[0].length);
+      addLine(line.from, `cm-lp-h${heading[1].length}`);
+      if (!cursorIn(line.from, line.from + heading[0].length)) {
+        addReplace(line.from, line.from + heading[0].length);
+      }
     }
 
     const quote = text.match(/^>\s?/);
     if (quote) {
-      entries.push({
-        from: line.from,
-        to: line.from,
-        decoration: Decoration.line({ class: 'cm-lp-quote' }),
-      });
-      if (!active) addReplace(line.from, line.from + quote[0].length);
+      addLine(line.from, 'cm-lp-quote');
+      if (!cursorIn(line.from, line.from + quote[0].length)) {
+        addReplace(line.from, line.from + quote[0].length);
+      }
     }
 
-    const list = text.match(/^(\s*)([-*+]|\d+\.)\s+/);
+    const task = text.match(/^(\s*)([-*+]|\d+\.)\s+\[([ xX])\]\s+/);
+    const list = task ?? text.match(/^(\s*)([-*+]|\d+\.)\s+/);
     if (list) {
-      entries.push({
-        from: line.from,
-        to: line.from,
-        decoration: Decoration.line({ class: 'cm-lp-list' }),
-      });
+      addLine(line.from, 'cm-lp-list');
+      const markerStart = line.from + list[1].length;
+      const markerEnd = line.from + list[0].length;
+      if (task) {
+        const checkFrom = markerStart + task[2].length + 1;
+        const checkTo = checkFrom + 3;
+        if (!cursorIn(markerStart, markerEnd)) {
+          entries.push({
+            from: markerStart,
+            to: markerEnd,
+            decoration: Decoration.replace({
+              widget: new TaskWidget(task[3].toLowerCase() === 'x', checkFrom, checkTo, view),
+            }),
+          });
+        }
+      } else if (/^[-*+]$/.test(list[2]) && !cursorIn(markerStart, markerEnd)) {
+        entries.push({
+          from: markerStart,
+          to: markerEnd,
+          decoration: Decoration.replace({ widget: new TextWidget('• ', 'cm-lp-bullet') }),
+        });
+      }
     }
 
-    if (active) continue;
+    // 独占一行的 $$...$$
+    const lineMath = text.match(/^\s*\$\$([\s\S]+?)\$\$\s*$/);
+    if (lineMath) {
+      if (!cursorIn(line.from, line.to)) {
+        entries.push({
+          from: line.from,
+          to: line.to,
+          decoration: Decoration.replace({
+            widget: new MathWidget(lineMath[1].trim(), true),
+            block: true,
+          }),
+        });
+        continue;
+      }
+    }
 
-    const imagePattern = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+    const claimedInline: Array<[number, number]> = [];
+    const claim = (from: number, to: number) => claimedInline.push([from, to]);
     let match: RegExpExecArray | null;
-    const claimed: Array<[number, number]> = [];
-    while ((match = imagePattern.exec(text))) {
+
+    // 图片（行内与引用式）
+    const imageInline = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g;
+    while ((match = imageInline.exec(text))) {
       const from = line.from + match.index;
       const to = from + match[0].length;
+      claim(from, to);
+      if (cursorIn(from, to)) continue;
       const assetId = match[2].match(/^asset:\/\/([^/?#]+)/i)?.[1] ?? null;
       entries.push({
         from,
@@ -167,42 +648,143 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
           ),
         }),
       });
-      claimed.push([from, to]);
     }
-    const insideWidget = (from: number, to: number) =>
-      claimed.some(([start, end]) => from < end && to > start);
+    const imageRef = /!\[([^\]]*)\]\[([^\]]*)\]/g;
+    while ((match = imageRef.exec(text))) {
+      const key = (match[2] || match[1]).trim().toLowerCase();
+      const ref = refs.get(key);
+      if (!ref) continue;
+      const from = line.from + match.index;
+      const to = from + match[0].length;
+      claim(from, to);
+      if (cursorIn(from, to)) continue;
+      entries.push({
+        from,
+        to,
+        decoration: Decoration.replace({
+          widget: new ImageWidget(ref.url, match[1], null, handlers.noteId, handlers.onFullscreen, handlers.onDelete),
+        }),
+      });
+    }
 
-    const patterns: Array<{ regex: RegExp; mark: string; markers: 'both' | 'outside' }> = [
-      { regex: /\*\*([^*\n]+)\*\*/g, mark: 'cm-lp-strong', markers: 'both' },
-      { regex: /~~([^~\n]+)~~/g, mark: 'cm-lp-strike', markers: 'both' },
-      { regex: /(?<!\*)\*([^*\n]+)\*(?!\*)/g, mark: 'cm-lp-em', markers: 'both' },
-      { regex: /(?<!_)_([^_\n]+)_(?!_)/g, mark: 'cm-lp-em', markers: 'both' },
-      { regex: /`([^`\n]+)`/g, mark: 'cm-lp-code', markers: 'both' },
+    // 脚注引用
+    const footnoteRef = /(?<!\\)\[\^([^\]\n]+)\]/g;
+    while ((match = footnoteRef.exec(text))) {
+      const from = line.from + match.index;
+      const to = from + match[0].length;
+      if (overlaps(claimedInline, from, to) || cursorIn(from, to)) continue;
+      claim(from, to);
+      entries.push({
+        from,
+        to,
+        decoration: Decoration.replace({
+          widget: new FootnoteRefWidget(match[1], footnoteDefs.get(match[1]) ?? ''),
+        }),
+      });
+    }
+
+    // 行内链接
+    const linkInline = /\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g;
+    while ((match = linkInline.exec(text))) {
+      const start = line.from + match.index;
+      const end = start + match[0].length;
+      if (overlaps(claimedInline, start, end) || cursorIn(start, end)) continue;
+      claim(start, end);
+      const labelStart = start + 1;
+      const labelEnd = labelStart + match[1].length;
+      addReplace(start, labelStart);
+      addReplace(labelEnd, end);
+      addMark(labelStart, labelEnd, 'cm-lp-link');
+    }
+
+    // 引用式链接：[text][id] / [text][]
+    const linkRef = /\[([^\]\n]+)\]\[([^\]\n]*)\]/g;
+    while ((match = linkRef.exec(text))) {
+      const key = (match[2] || match[1]).trim().toLowerCase();
+      if (!refs.has(key)) continue;
+      const start = line.from + match.index;
+      const end = start + match[0].length;
+      if (overlaps(claimedInline, start, end) || cursorIn(start, end)) continue;
+      claim(start, end);
+      const labelStart = start + 1;
+      const labelEnd = labelStart + match[1].length;
+      addReplace(start, labelStart);
+      addReplace(labelEnd, end);
+      addMark(labelStart, labelEnd, 'cm-lp-link');
+    }
+
+    // 快捷键引用：[id]
+    const shortcutRef = /\[(?!\^)([^\]\n]+)\]/g;
+    while ((match = shortcutRef.exec(text))) {
+      const key = match[1].trim().toLowerCase();
+      if (!refs.has(key)) continue;
+      const start = line.from + match.index;
+      const end = start + match[0].length;
+      if (overlaps(claimedInline, start, end) || cursorIn(start, end)) continue;
+      claim(start, end);
+      addReplace(start, start + 1);
+      addReplace(end - 1, end);
+      addMark(start + 1, end - 1, 'cm-lp-link');
+    }
+
+    // 行内公式
+    const inlineMath = /(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g;
+    while ((match = inlineMath.exec(text))) {
+      const start = line.from + match.index;
+      const end = start + match[0].length;
+      if (overlaps(claimedInline, start, end) || cursorIn(start, end)) continue;
+      claim(start, end);
+      if (/^\$/.test(text.slice(match.index + 1))) continue;
+      entries.push({
+        from: start,
+        to: end,
+        decoration: Decoration.replace({ widget: new MathWidget(match[1], false) }),
+      });
+    }
+
+    // 内联 HTML
+    const htmlPattern = /(?:<([a-z][a-z0-9-]*)(?:\s[^<>]*)?>[\s\S]*?<\/\1>|<br\s*\/?>)/gi;
+    while ((match = htmlPattern.exec(text))) {
+      const start = line.from + match.index;
+      const end = start + match[0].length;
+      if (overlaps(claimedInline, start, end) || cursorIn(start, end)) continue;
+      const safe = sanitizeInlineHtml(match[0]);
+      if (!safe.trim()) continue;
+      claim(start, end);
+      entries.push({
+        from: start,
+        to: end,
+        decoration: Decoration.replace({ widget: new HtmlWidget(match[0]) }),
+      });
+    }
+
+    // 单行强调
+    const patterns: Array<{ regex: RegExp; mark: string }> = [
+      { regex: /\*\*\*([^*\n]+)\*\*\*/g, mark: 'cm-lp-strong cm-lp-em' },
+      { regex: /\*\*([^*\n]+)\*\*/g, mark: 'cm-lp-strong' },
+      { regex: /~~([^~\n]+)~~/g, mark: 'cm-lp-strike' },
+      { regex: /(?<!\*)\*([^*\n]+)\*(?!\*)/g, mark: 'cm-lp-em' },
+      { regex: /(?<!_)_([^_\n]+)_(?!_)/g, mark: 'cm-lp-em' },
+      { regex: /`([^`\n]+)`/g, mark: 'cm-lp-code' },
     ];
-
     for (const pattern of patterns) {
       pattern.regex.lastIndex = 0;
       while ((match = pattern.regex.exec(text))) {
         const start = line.from + match.index;
         const end = start + match[0].length;
-        if (insideWidget(start, end)) continue;
-        const marker = pattern.markers === 'both' ? match[0].length - match[1].length : 0;
-        const side = marker / 2;
+        if (
+          overlaps(claimedInline, start, end) ||
+          overlaps(multiClaims, start, end) ||
+          cursorIn(start, end)
+        ) {
+          continue;
+        }
+        const side = (match[0].length - match[1].length) / 2;
         addReplace(start, start + side);
         addReplace(end - side, end);
         addMark(start + side, end - side, pattern.mark);
+        claim(start, end);
       }
-    }
-
-    const linkPattern = /\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
-    while ((match = linkPattern.exec(text))) {
-      const start = line.from + match.index;
-      if (insideWidget(start, start + match[0].length)) continue;
-      const labelStart = start + 1;
-      const labelEnd = labelStart + match[1].length;
-      addReplace(start, labelStart);
-      addReplace(labelEnd, start + match[0].length);
-      addMark(labelStart, labelEnd, 'cm-lp-link');
     }
   }
 
@@ -220,7 +802,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   return builder.finish();
 }
 
-/** 所见即所得：在 CodeMirror 上隐藏 Markdown 标记、就地渲染强调与图片。 */
+/** 所见即所得：在 CodeMirror 上隐藏 Markdown 标记、就地渲染块级与行内语法。 */
 export function livePreview(handlers: LivePreviewHandlers) {
   class Plugin {
     decorations: DecorationSet;

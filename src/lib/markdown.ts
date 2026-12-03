@@ -236,6 +236,17 @@ export function sanitizeSvg(source: string) {
   return DOMPurify.sanitize(source, SVG_SANITIZE_CONFIG);
 }
 
+/** 所见即所得里渲染内联 HTML 时使用：只放行常见排版标签与安全属性。 */
+export function sanitizeInlineHtml(html: string) {
+  return DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: [
+      'a', 'b', 'strong', 'i', 'em', 'u', 's', 'del', 'mark', 'sub', 'sup',
+      'kbd', 'code', 'br', 'span', 'small', 'abbr', 'cite', 'q',
+    ],
+    ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'class', 'style', 'aria-label'],
+  });
+}
+
 export function renderMarkdown(source: string) {
   const raw = marked.parse(source ?? '', { async: false, renderer: svgRenderer });
   return DOMPurify.sanitize(raw, MARKDOWN_SANITIZE_CONFIG);
