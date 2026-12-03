@@ -247,6 +247,13 @@ export function MindMapModal({
     const drag = dragRef.current;
     const preview = previewRef.current;
     if (!drag || !preview) return;
+    if (event.buttons === 0) {
+      // 在画布外松开（没收到 pointerup）时清掉残留拖拽状态。
+      dragRef.current = null;
+      preview.classList.remove('dragging');
+      preview.querySelectorAll('.mind-node.drop').forEach((element) => element.classList.remove('drop'));
+      return;
+    }
     if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
     if (!drag.moved) {
       // 真正开始拖动才捕获指针，避免普通点击被改派到画布容器。
