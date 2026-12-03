@@ -9,7 +9,7 @@ import {
   uploadImage,
 } from '../../lib/assets';
 import { formatBytes, formatDateTime } from '../../lib/format';
-import type { AssetItem, Visibility } from '../../lib/types';
+import type { AssetItem } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { Drawer } from '../../components/Overlays';
@@ -19,7 +19,6 @@ export function ImageDrawer({
   noteId,
   canEdit,
   isOwner,
-  visibility,
   onInsert,
   onClose,
 }: {
@@ -27,7 +26,6 @@ export function ImageDrawer({
   noteId: string;
   canEdit: boolean;
   isOwner: boolean;
-  visibility: Visibility;
   onInsert: (markdown: string) => void;
   onClose: () => void;
 }) {
@@ -83,7 +81,7 @@ export function ImageDrawer({
     const failures: string[] = [];
     for (const file of files) {
       try {
-        const result = await uploadImage(file, { note_id: noteId, visibility });
+        const result = await uploadImage(file, { note_id: noteId, visibility: 'public' });
         uploaded.push(result.markdown);
         setUrls((current) => ({ ...current, [result.asset_id]: result.preview_url }));
       } catch (err) {
@@ -126,9 +124,7 @@ export function ImageDrawer({
       onClose={onClose}
     >
       <p className="caption" style={{ marginBottom: 10 }}>
-        {t('图片可见性随笔记：{visibility} · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG', {
-          visibility: visibility === 'public' ? t('公开') : t('私有'),
-        })}
+        {t('图片一律公开，正文引用 CDN 地址 · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG')}
       </p>
 
       {canEdit ? (
@@ -203,7 +199,11 @@ export function ImageDrawer({
                 type="button"
                 className="btn sm text"
                 disabled={!canEdit}
-                onClick={() => onInsert(`![${item.filename}](asset://${item.asset_id})`)}
+                onClick={() =>
+                  onInsert(
+                    `![${item.filename}](${item.url && /^https?:/i.test(item.url) ? item.url : `asset://${item.asset_id}`})`,
+                  )
+                }
               >
                 {t('插入')}
               </button>

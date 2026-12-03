@@ -8,12 +8,17 @@ import {
   EditOutlined,
   FileTextOutlined,
   BookOutlined,
+  CloudDownloadOutlined,
+  FolderAddOutlined,
   InboxOutlined,
   PlusOutlined,
   ShareAltOutlined,
   SortAscendingOutlined,
 } from '@ant-design/icons';
 import { api } from '../lib/api';
+import { ApiError } from '../lib/errors';
+import { downloadUrl } from '../lib/format';
+import { MenuLabel } from './MenuLabel';
 import { useAuth } from '../app/AuthContext';
 import { useTaskCenter } from '../app/TaskCenter';
 import { useI18n } from '../app/useI18n';
@@ -113,12 +118,12 @@ export function MineTree() {
           ['updated', t('更新时间')],
         ] as Array<[SortKey, string]>).map(([key, label]) => ({
           key: `sort:${key}`,
-          label: sort === key ? `✓ ${label}` : label,
+          label: <MenuLabel active={sort === key}>{label}</MenuLabel>,
         })),
       },
       { type: 'divider' },
-      { key: 'dir:asc', label: sortDir === 'asc' ? `✓ ${t('升序')}` : t('升序') },
-      { key: 'dir:desc', label: sortDir === 'desc' ? `✓ ${t('降序')}` : t('降序') },
+      { key: 'dir:asc', label: <MenuLabel active={sortDir === 'asc'}>{t('升序')}</MenuLabel> },
+      { key: 'dir:desc', label: <MenuLabel active={sortDir === 'desc'}>{t('降序')}</MenuLabel> },
     ],
     onClick: ({ key }) => {
       if (key.startsWith('sort:')) changeSort({ sort: key.slice(5) as SortKey });
@@ -201,6 +206,7 @@ function MineDirNode({
   activeNote,
   sort,
   sortDir,
+  autoRenamePath = '',
 }: {
   item: DirItem;
   depth: number;
@@ -208,6 +214,7 @@ function MineDirNode({
   activeNote: string | null;
   sort: SortKey;
   sortDir: SortDir;
+  autoRenamePath?: string;
 }) {
   const go = useTreeNavigate();
   const { session } = useAuth();
@@ -222,6 +229,9 @@ function MineDirNode({
   const [deleting, setDeleting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [groupBusy, setGroupBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [pendingRename, setPendingRename] = useState('');
   const children = useQuery({
     queryKey: ['dirs', 'mine', userUuid, item.path, sort, sortDir],
     queryFn: () => api.getDirs({ scope: 'mine', path: item.path, sort, sort_dir: sortDir }),
@@ -243,6 +253,15 @@ function MineDirNode({
     }
   }, [currentDir, item.path]);
 
+  // 新建分组后，节点挂载时自动进入行内重命名。
+  useEffect(() => {
+    if (autoRenamePath && autoRenamePath === item.path) {
+      setOpen(true);
+      setDraft(item.name);
+      setRenaming(true);
+    }
+  }, [autoRenamePath, item.path, item.name]);
+
   function selectDir() {
     setOpen(true);
     if (currentDir !== item.path || !!activeNote) go(`/notes?dir=${encodeURIComponent(item.path)}`);
@@ -260,6 +279,61 @@ function MineDirNode({
   function startRename() {
     setDraft(item.name);
     setRenaming(true);
+  }
+
+  /** 在笔记本下新建分组：默认「新分组」，重名时依次追加序号。 */
+  async function createGroup() {
+    if (groupBusy) return;
+    setGroupBusy(true);
+    try {
+      let created: { path: string } | null = null;
+      for (let attempt = 1; attempt <= 20 && !created; attempt += 1) {
+        const name = attempt === 1 ? t('新分组') : `${t('新分组')} ${attempt}`;
+        try {
+          created = await api.createDir({ path: item.path, name });
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 409) continue;
+          throw err;
+        }
+      }
+      if (!created) throw new Error(t('同名分组过多，请先整理现有分组'));
+      setOpen(true);
+      setPendingRename(created.path);
+      clearDirCache(userUuid);
+      await queryClient.invalidateQueries({ queryKey: ['dirs'] });
+      // 子节点可能在下一轮渲染才挂载，挂载时按 pendingRename 自动进入行内重命名。
+      setPendingRename(created.path);
+    } catch (err) {
+      toast(t('新建分组失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setGroupBusy(false);
+    }
+  }
+
+  async function exportDir() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const result = await api.createExport({ category_path: item.path, recursive: true });
+      if (result.job_id) {
+        const jobId = result.job_id;
+        track(jobId, t('正在导出「{name}」…', { name: item.name }), () => {
+          void api
+            .getExport(jobId)
+            .then((done) => {
+              if (done.download_url) downloadUrl(done.download_url);
+            })
+            .catch(() => undefined);
+        });
+        toast(t('已开始导出笔记本'));
+      } else if (result.download_url) {
+        downloadUrl(result.download_url);
+      }
+    } catch (err) {
+      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function submitRename() {
@@ -332,6 +406,7 @@ function MineDirNode({
             autoFocus
             aria-label={t('新笔记本名')}
             onClick={(event) => event.stopPropagation()}
+            onFocus={(event) => event.currentTarget.select()}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               event.stopPropagation();
@@ -371,6 +446,19 @@ function MineDirNode({
             </button>
             <button
               type="button"
+              className="tree-add"
+              title={t('导出「{name}」', { name: item.name })}
+              aria-label={t('导出「{name}」', { name: item.name })}
+              disabled={exporting}
+              onClick={(event) => {
+                event.stopPropagation();
+                void exportDir();
+              }}
+            >
+              <CloudDownloadOutlined />
+            </button>
+            <button
+              type="button"
               className="tree-add danger"
               title={t('删除「{name}」', { name: item.name })}
               aria-label={t('删除「{name}」', { name: item.name })}
@@ -381,6 +469,19 @@ function MineDirNode({
             >
               <DeleteOutlined />
             </button>
+            <button
+              type="button"
+              className="tree-add"
+              title={t('在「{name}」下新建分组', { name: item.name })}
+              aria-label={t('在「{name}」下新建分组', { name: item.name })}
+              disabled={groupBusy}
+              onClick={(event) => {
+                event.stopPropagation();
+                void createGroup();
+              }}
+            >
+              <FolderAddOutlined />
+            </button>
             <TreeAddButton
               label={t('在「{name}」下新建笔记', { name: item.name })}
               onClick={() => requestNewNote({ dir: item.path })}
@@ -388,6 +489,11 @@ function MineDirNode({
           </>
         )}
       </div>
+      {renaming && (
+        <div className="tree-rename-static" style={{ paddingLeft: 8 + depth * 16 + 23 }}>
+          {draft || item.name}
+        </div>
+      )}
       {children.data?.items.filter((child) => child.type === 'dir').map((child) =>
         child.type === 'dir' ? (
           <MineDirNode
@@ -398,6 +504,7 @@ function MineDirNode({
             activeNote={activeNote}
             sort={sort}
             sortDir={sortDir}
+            autoRenamePath={pendingRename}
           />
         ) : (
           <MineNoteNode key={child.path} item={child} depth={depth + 1} activeNote={activeNote} />
@@ -464,11 +571,7 @@ export function SharedTree() {
 
   const items = shares.data?.items ?? [];
   if (items.length === 0) {
-    return (
-      <div className="tree">
-        <p className="caption" style={{ padding: '8px 10px' }}>{t('同事共享给你的内容会出现在这里')}</p>
-      </div>
-    );
+    return <div className="tree" />;
   }
 
   return (

@@ -169,7 +169,6 @@ export function SettingsPage() {
                         </button>
                       )}
                     </div>
-                    <p className="caption">{t('支持 PNG / JPG / WebP，自动裁剪为 128×128；保存设置后生效。')}</p>
                   </div>
                 </div>
                 <input
@@ -187,12 +186,9 @@ export function SettingsPage() {
                     className="field"
                     value={draft.nickname ?? ''}
                     maxLength={24}
-                    placeholder={t('例如：小王')}
+                    placeholder={session?.user.username ?? ''}
                     onChange={(event) => setDraft({ ...draft, nickname: event.target.value })}
                   />
-                  <p className="caption" style={{ marginTop: 5 }}>
-                    {t('昵称只用于界面展示，不影响登录用户名。')}
-                  </p>
                 </div>
               </div>
               <div className="card">
@@ -213,7 +209,6 @@ export function SettingsPage() {
                         <option key={option.value} value={option.value}>{option.label}</option>
                       ))}
                     </select>
-                    <p className="caption" style={{ marginTop: 5 }}>{t('保存后生效，日期与数字按所选语言格式化。')}</p>
                   </div>
                   <div>
                     <span className="label">{t('时区')}</span>
@@ -245,7 +240,6 @@ export function SettingsPage() {
                         </label>
                       ))}
                     </div>
-                    <p className="caption" style={{ marginTop: 5 }}>{t('切换立即预览，保存后同步到其他设备。')}</p>
                   </div>
                 </div>
               </div>
@@ -264,8 +258,8 @@ export function SettingsPage() {
                     onChange={(event) => setDraft({ ...draft, editor_mode: event.target.value as EditorMode })}
                   >
                     <option value="wysiwyg">{t('所见即所得')}</option>
-                    <option value="ir">{t('即时渲染')}</option>
-                    <option value="sv">{t('分屏预览')}</option>
+                    <option value="sv">{t('分屏')}</option>
+                    <option value="ir">{t('代码编辑')}</option>
                   </select>
                 </div>
                 <div>

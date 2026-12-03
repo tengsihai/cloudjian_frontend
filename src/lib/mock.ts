@@ -1237,6 +1237,65 @@ export const mockApi = {
     return toSummary(db, created);
   },
 
+  async createExport(input: {
+    note_id?: string;
+    category_path?: string;
+    recursive?: boolean;
+  }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
+    await delay(120);
+    const db = loadDb();
+    if (input.note_id) {
+      const item = db.notes.find((entry) => entry.note_id === input.note_id);
+      if (!item) throw new ApiError(404, '笔记不存在或已删除', 'NOTE_NOT_FOUND');
+      if (item.owner_uuid !== db.me.user_uuid) throw new ApiError(403, '不能导出共享内容', 'EXPORT_FORBIDDEN');
+      const markdown = resolveAssetPlaceholders(db, item.content);
+      return {
+        download_url: `data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`,
+      };
+    }
+    const dirPath = (input.category_path ?? '').replace(/^\/+|\/+$/g, '');
+    const noteItems = db.notes.filter(
+      (item) =>
+        item.owner_uuid === db.me.user_uuid &&
+        (input.recursive ? under(item.category_path, dirPath) : item.category_path === dirPath),
+    );
+    if (!db.me || !dirPath) throw new ApiError(400, '导出范围不合法', 'EXPORT_SCOPE_INVALID');
+    const markdown = noteItems
+      .map((item) => `# ${item.title}\n\n${resolveAssetPlaceholders(db, item.content)}`)
+      .join('\n\n---\n\n');
+    const job: Job = {
+      job_id: uid('job'),
+      type: 'export_dir',
+      status: 'running',
+      progress: 0,
+      total: 1,
+    };
+    db.jobs.push(job);
+    saveDb(db);
+    window.setTimeout(() => {
+      const next = loadDb();
+      const target = next.jobs.find((entry) => entry.job_id === job.job_id);
+      if (target) {
+        target.status = 'done';
+        target.progress = 1;
+        target.result = {
+          download_url: `data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`,
+        };
+        saveDb(next);
+      }
+    }, 1400);
+    return { job_id: job.job_id };
+  },
+
+  async getExport(jobId: string): Promise<{ download_url?: string; expires_at?: number; status?: string }> {
+    await delay(80);
+    const db = loadDb();
+    const job = db.jobs.find((entry) => entry.job_id === jobId);
+    if (!job) throw new ApiError(404, '导出任务不存在', 'EXPORT_NOT_FOUND');
+    const url = typeof job.result?.download_url === 'string' ? job.result.download_url : undefined;
+    return { download_url: url, status: job.status };
+  },
+
   async getAccessLogs(): Promise<{ current: { ip: string; location: string }; items: AccessLogItem[] }> {
     await delay(180);
     const db = loadDb();
@@ -1822,7 +1881,7 @@ export const mockApi = {
   }> {
     await delay(180);
     const db = loadDb();
-    const { item } = requireEdit(db, input.note_id);
+    requireEdit(db, input.note_id);
     const existing = db.assets[input.asset_id];
     if (existing) {
       const preview = assetUrl(existing) ?? input.preview_url;
@@ -1841,7 +1900,8 @@ export const mockApi = {
       content_type: input.content_type,
       size: input.size,
       preview_url: input.preview_url,
-      visibility: item.visibility,
+      // 图片一律公开，不随笔记可见性变化。
+      visibility: 'public',
       created_at: Date.now(),
       ref_count: 0,
       public_ref_count: 0,

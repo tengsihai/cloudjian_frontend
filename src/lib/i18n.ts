@@ -826,6 +826,49 @@ const enExtra: Dict = {
   '访问地点由 IP 反查得到，仅供安全参考。':
     'Location comes from IP lookup and is for security reference only.',
   '登录地点': 'Login location',
+
+  // ── 笔记标题 / 分组 / 导出 / 图片 / 思维导图 ──
+  '无标题文档': 'Untitled document',
+  '选择一个笔记本': 'Choose a notebook',
+  '未分类（根层）': 'Unfiled (root)',
+  '新笔记先叫「无标题文档」，保存时取正文第一行作为标题。':
+    'A new note starts as “Untitled document”; the first line becomes the title when saved.',
+  '文档大小': 'File size',
+  '新分组': 'New group',
+  '新建分组': 'New group',
+  '在「{name}」下新建分组': 'New group under “{name}”',
+  '新建分组失败：{msg}': 'Failed to create group: {msg}',
+  '同名分组过多，请先整理现有分组': 'Too many groups with the same name; tidy up existing groups first',
+  '导出「{name}」': 'Export “{name}”',
+  '导出笔记本': 'Export notebook',
+  '正在导出「{name}」…': 'Exporting “{name}”…',
+  '已开始导出笔记本': 'Notebook export started',
+  '导出失败：{msg}': 'Export failed: {msg}',
+  '导出任务已开始': 'Export started',
+  '重命名': 'Rename',
+  '重命名笔记': 'Rename note',
+  '标题不能为空': 'Title cannot be empty',
+  '已重命名': 'Renamed',
+  '全屏预览': 'Fullscreen',
+  '删除图片': 'Delete image',
+  '图片操作': 'Image actions',
+  '图片一律公开，正文引用 CDN 地址 · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG':
+    'Images are public and referenced by CDN URL · up to 10MB each · PNG / JPG / GIF / WebP / SVG',
+  '没有找到图片引用': 'Image reference not found',
+  '图片仍被其他笔记引用，已只移除本文引用':
+    'Image is still referenced by other notes; only this note’s reference was removed',
+  '子节点': 'Child node',
+  '分支': 'Branch',
+  '结构': 'Structure',
+  '删除节点': 'Delete node',
+  '节点形状': 'Node shape',
+  '圆角': 'Rounded',
+  '矩形': 'Rectangle',
+  '胶囊': 'Pill',
+  '新节点': 'New node',
+  '新分支': 'New branch',
+  '新结构': 'New structure',
+  '中心主题': 'Central topic',
 };
 
 const jaExtra: Dict = {
@@ -1182,6 +1225,49 @@ const jaExtra: Dict = {
   '访问地点由 IP 反查得到，仅供安全参考。':
     'アクセス地域は IP 逆引きによるもので、セキュリティ参考情報です。',
   '登录地点': 'ログイン地域',
+
+  // ── ノートタイトル / グループ / エクスポート / 画像 / マインドマップ ──
+  '无标题文档': '無題のドキュメント',
+  '选择一个笔记本': 'ノートブックを選択',
+  '未分类（根层）': '未分類（ルート）',
+  '新笔记先叫「无标题文档」，保存时取正文第一行作为标题。':
+    '新しいノートは「無題のドキュメント」で始まり、保存時に本文の 1 行目がタイトルになります。',
+  '文档大小': 'ファイルサイズ',
+  '新分组': '新しいグループ',
+  '新建分组': '新しいグループ',
+  '在「{name}」下新建分组': '「{name}」の下にグループを作成',
+  '新建分组失败：{msg}': 'グループの作成に失敗しました：{msg}',
+  '同名分组过多，请先整理现有分组': '同名グループが多すぎます。既存のグループを整理してください',
+  '导出「{name}」': '「{name}」をエクスポート',
+  '导出笔记本': 'ノートブックをエクスポート',
+  '正在导出「{name}」…': '「{name}」をエクスポート中…',
+  '已开始导出笔记本': 'ノートブックのエクスポートを開始しました',
+  '导出失败：{msg}': 'エクスポートに失敗しました：{msg}',
+  '导出任务已开始': 'エクスポートを開始しました',
+  '重命名': '名前を変更',
+  '重命名笔记': 'ノートの名前を変更',
+  '标题不能为空': 'タイトルは空にできません',
+  '已重命名': '名前を変更しました',
+  '全屏预览': '全画面表示',
+  '删除图片': '画像を削除',
+  '图片操作': '画像操作',
+  '图片一律公开，正文引用 CDN 地址 · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG':
+    '画像はすべて公開で、本文は CDN アドレスを参照します · 1 枚最大 10MB · PNG / JPG / GIF / WebP / SVG',
+  '没有找到图片引用': '画像の参照が見つかりません',
+  '图片仍被其他笔记引用，已只移除本文引用':
+    '画像は他のノートから参照されています。このノートの参照だけを削除しました',
+  '子节点': '子ノード',
+  '分支': 'ブランチ',
+  '结构': '構造',
+  '删除节点': 'ノードを削除',
+  '节点形状': 'ノードの形状',
+  '圆角': '角丸',
+  '矩形': '矩形',
+  '胶囊': 'カプセル',
+  '新节点': '新しいノード',
+  '新分支': '新しいブランチ',
+  '新结构': '新しい構造',
+  '中心主题': '中心テーマ',
 };
 
 Object.assign(en, enExtra);

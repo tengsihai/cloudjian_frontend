@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/events';
@@ -64,6 +64,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
         title: input.title,
         category_path: input.category_path,
         share_id: input.shareId || undefined,
+        content: '',
       }),
     onSuccess: (note, input) => {
       setNewNote(null);
@@ -116,7 +117,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
           onPointerDown={listWidth.startDrag}
         />
       )}
-      <section className="editor-pane">
+      <section className={`editor-pane${noteId ? ' has-note' : ''}`}>
         {noteId ? (
           <NoteEditor key={noteId} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
         ) : showList ? (
@@ -131,11 +132,18 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
 
       <NewNoteModal
         open={newNote !== null}
+        scope={scope}
+        shareId={newNote?.shareId ?? ''}
         initialDir={newNote?.dir ?? dir}
         busy={create.isPending}
         onClose={() => setNewNote(null)}
-        onSubmit={(title, categoryPath) =>
-          newNote && create.mutate({ title, category_path: categoryPath, shareId: newNote.shareId })
+        onSubmit={(categoryPath) =>
+          newNote &&
+          create.mutate({
+            title: t('无标题文档'),
+            category_path: categoryPath,
+            shareId: newNote.shareId,
+          })
         }
       />
       <NewNotebookModal
@@ -150,29 +158,50 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
 
 function NewNoteModal({
   open,
+  scope,
+  shareId,
   initialDir,
   busy,
   onClose,
   onSubmit,
 }: {
   open: boolean;
+  scope: 'mine' | 'shared';
+  shareId: string;
   initialDir: string;
   busy: boolean;
   onClose: () => void;
-  onSubmit: (title: string, categoryPath: string) => void;
+  onSubmit: (categoryPath: string) => void;
 }) {
   const { t } = useI18n();
-  const [title, setTitle] = useState('');
   const [targetDir, setTargetDir] = useState(initialDir);
 
+  const dirs = useQuery({
+    queryKey: ['dirs', 'new-note', scope, shareId],
+    queryFn: () =>
+      api.getDirs({
+        scope,
+        share_id: shareId || undefined,
+        path: '',
+        depth: 3,
+        sort: 'name',
+        sort_dir: 'asc',
+      }),
+    enabled: open,
+    staleTime: 0,
+  });
+  const notebooks = (dirs.data?.items ?? []).filter((item) => item.type === 'dir');
+
   useEffect(() => {
-    if (open) {
-      setTitle('');
-      setTargetDir(initialDir);
-    }
+    if (!open) return;
+    // 默认选中当前笔记本；当前是根层时选第一个笔记本，没有笔记本则留在根层。
+    if (initialDir) setTargetDir(initialDir);
+    else setTargetDir('');
   }, [open, initialDir]);
 
-  const disabled = !title.trim() || busy;
+  useEffect(() => {
+    if (open && !targetDir && notebooks.length) setTargetDir(notebooks[0].path);
+  }, [open, notebooks, targetDir]);
 
   return (
     <Modal
@@ -188,40 +217,49 @@ function NewNoteModal({
           <button
             type="button"
             className="btn primary"
-            disabled={disabled}
-            onClick={() => onSubmit(title.trim(), targetDir.trim())}
+            disabled={busy}
+            onClick={() => onSubmit(targetDir)}
           >
             {busy ? t('创建中…') : t('创建并打开')}
           </button>
         </>
       }
     >
-      <div style={{ display: 'grid', gap: 14 }}>
-        <div>
-          <label className="label" htmlFor="new-note-title">{t('标题')}</label>
-          <input
-            id="new-note-title"
-            className="field"
-            value={title}
-            autoFocus
-            placeholder={t('例如：周会纪要 · 12 月第 1 周')}
-            onChange={(event) => setTitle(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !disabled) onSubmit(title.trim(), targetDir.trim());
-            }}
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="new-note-dir">{t('目标笔记本')}</label>
-          <input
-            id="new-note-dir"
-            className="field"
-            value={targetDir}
-            placeholder={t('留空表示根层，例如：工作')}
-            onChange={(event) => setTargetDir(event.target.value)}
-          />
-          <p className="caption" style={{ marginTop: 5 }}>{t('笔记本需已存在；不存在时请先选择或新建笔记本。')}</p>
-        </div>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <span className="label">{t('选择一个笔记本')}</span>
+        {dirs.isLoading ? (
+          <div className="skeleton" style={{ height: 36 }} />
+        ) : notebooks.length ? (
+          <div className="new-note-dirs" role="listbox" aria-label={t('选择一个笔记本')}>
+            {notebooks.map((item) => (
+              <button
+                key={item.path}
+                type="button"
+                role="option"
+                aria-selected={targetDir === item.path}
+                className={`new-note-dir${targetDir === item.path ? ' on' : ''}`}
+                onClick={() => setTargetDir(item.path)}
+              >
+                <span className="new-note-dir-check">{targetDir === item.path ? '✓' : ''}</span>
+                <span className="new-note-dir-text">{item.path}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="new-note-dirs">
+            <button
+              type="button"
+              role="option"
+              aria-selected={targetDir === ''}
+              className={`new-note-dir${targetDir === '' ? ' on' : ''}`}
+              onClick={() => setTargetDir('')}
+            >
+              <span className="new-note-dir-check">{targetDir === '' ? '✓' : ''}</span>
+              <span className="new-note-dir-text">{t('未分类（根层）')}</span>
+            </button>
+          </div>
+        )}
+        <p className="caption">{t('新笔记先叫「无标题文档」，保存时取正文第一行作为标题。')}</p>
       </div>
     </Modal>
   );
@@ -283,7 +321,6 @@ function NewNotebookModal({
               if (event.key === 'Enter' && !disabled) onSubmit(name.trim());
             }}
           />
-          <p className="caption" style={{ marginTop: 5 }}>{t('笔记本为单层，重名会提示已存在。')}</p>
         </div>
       </div>
     </Modal>
