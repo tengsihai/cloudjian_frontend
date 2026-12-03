@@ -5,6 +5,7 @@ import {
   nodeShapeOf,
   renderMindmapSvg,
   withNodeShape,
+  type MindDirection,
   type MindNodeShape,
 } from '../../lib/mindmap';
 import { useI18n } from '../../app/useI18n';
@@ -30,8 +31,8 @@ function subtreeEnd(lines: string[], index: number) {
 }
 
 /**
- * 思维导图插入器：左侧大纲与右侧图形双向配合。
- * 点选右侧节点会就地弹出操作条，可直接加子节点、分支或新结构；顶部工具栏负责删除与形状。
+ * 思维导图插入器：左侧大纲与右侧图形双向配合，只有一个中心主题。
+ * 点选右侧节点会就地弹出操作条，可加子节点或分支；顶部工具栏负责方向、形状与删除。
  */
 export function MindMapModal({
   open,
@@ -40,13 +41,14 @@ export function MindMapModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onInsert: (outline: string, shape: MindNodeShape) => void;
+  onInsert: (outline: string, direction: MindDirection) => void;
 }) {
   const { t } = useI18n();
   const previewRef = useRef<HTMLDivElement>(null);
   const [outline, setOutline] = useState(DEFAULT_MINDMAP);
   const [selected, setSelected] = useState(0);
   const [zoom, setZoom] = useState(100);
+  const [direction, setDirection] = useState<MindDirection>('right');
   /** 点选节点后在画布上就地弹出的快捷操作条。 */
   const [nodeMenu, setNodeMenu] = useState<{ line: number; left: number; top: number } | null>(null);
 
@@ -55,16 +57,15 @@ export function MindMapModal({
       setOutline(DEFAULT_MINDMAP);
       setSelected(0);
       setZoom(100);
+      setDirection('right');
       setNodeMenu(null);
     }
   }, [open]);
 
   const lines = useMemo(() => outline.split(/\r?\n/), [outline]);
-  const svg = renderMindmapSvg(outline, 'rounded', selected);
+  const svg = renderMindmapSvg(outline, 'rounded', selected, direction);
   const selectedLine = lines[Math.min(selected, lines.length - 1)] ?? '';
   const selectedShape = nodeShapeOf(selectedLine) ?? 'rounded';
-  /** 只有中心主题（顶层节点）能新建结构，分支/子节点不允许。 */
-  const selectedIsRoot = selectedLine.trim() !== '' && indentOf(selectedLine) === 0;
 
   /** 形状只改当前选中节点；选回圆角即恢复默认，不写后缀。 */
   function changeShape(next: MindNodeShape) {
@@ -108,12 +109,6 @@ export function MindMapModal({
 
   function addBranch() {
     addBranchAt(selected);
-  }
-
-  function addRoot() {
-    const next = [...lines.filter((line, index) => line.trim() || index < lines.length - 1), t('新结构')];
-    updateLines(next, next.length - 1);
-    setNodeMenu(null);
   }
 
   /** 在画布上点节点：选中并把快捷操作条锚定到节点上方。 */
@@ -170,7 +165,7 @@ export function MindMapModal({
             className="btn primary"
             disabled={!svg}
             onClick={() => {
-              onInsert(outline, 'rounded');
+              onInsert(outline, direction);
               onClose();
             }}
           >
@@ -182,15 +177,6 @@ export function MindMapModal({
       <div className="mindmap-toolbar">
         <button type="button" className="btn sm" onClick={addChild}>＋ {t('子节点')}</button>
         <button type="button" className="btn sm" onClick={addBranch}>＋ {t('分支')}</button>
-        <button
-          type="button"
-          className="btn sm"
-          onClick={addRoot}
-          disabled={!selectedIsRoot}
-          title={selectedIsRoot ? undefined : t('结构只能从中心主题添加')}
-        >
-          ＋ {t('结构')}
-        </button>
         <button type="button" className="btn sm" onClick={removeNode}>{t('删除节点')}</button>
         <span className="sp" />
         <div className="mindmap-zoom" role="group" aria-label={t('缩放')}>
@@ -245,9 +231,24 @@ export function MindMapModal({
             <option value="pill">{t('胶囊')}</option>
           </select>
         </label>
+        <label className="row" style={{ gap: 6 }}>
+          <span className="caption">{t('布局方向')}</span>
+          <select
+            className="select"
+            value={direction}
+            onChange={(event) => {
+              setDirection(event.target.value as MindDirection);
+              setNodeMenu(null);
+            }}
+          >
+            <option value="right">{t('向右')}</option>
+            <option value="left">{t('向左')}</option>
+            <option value="both">{t('双向')}</option>
+          </select>
+        </label>
       </div>
       <p className="caption" style={{ marginBottom: 8 }}>
-        {t('点击右侧节点可添加子节点或分支，结构仅从中心主题添加')}
+        {t('点击右侧节点可添加子节点或分支')}
       </p>
       <div className="mindmap-editor">
         <textarea
@@ -288,11 +289,6 @@ export function MindMapModal({
               <button type="button" className="btn sm" onClick={() => addBranchAt(nodeMenu.line)}>
                 ＋ {t('分支')}
               </button>
-              {indentOf(lines[nodeMenu.line] ?? '') === 0 && (
-                <button type="button" className="btn sm" onClick={addRoot}>
-                  ＋ {t('结构')}
-                </button>
-              )}
             </div>
           )}
         </div>

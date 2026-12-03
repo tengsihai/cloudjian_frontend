@@ -246,7 +246,6 @@ class ImageWidget extends WidgetType {
     wrap.className = 'cm-lp-image';
     const image = document.createElement('img');
     image.alt = this.alt;
-    image.loading = 'lazy';
     if (/^asset:\/\//i.test(this.src)) {
       if (this.assetId) void resolveAssetPreview(this.assetId, this.noteId).then((url) => {
         if (url) image.src = url;

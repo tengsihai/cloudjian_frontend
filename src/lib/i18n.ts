@@ -808,9 +808,12 @@ const enExtra: Dict = {
   '放大': 'Zoom in',
   '适应': 'Fit',
   '导出': 'Export',
-  '点击右侧节点可添加子节点或分支，结构仅从中心主题添加':
-    'Click a node on the right to add a child or branch; new structures start from the central topic',
-  '结构只能从中心主题添加': 'Structures can only be added from the central topic',
+  '点击右侧节点可添加子节点或分支':
+    'Click a node on the right to add a child or branch',
+  '布局方向': 'Layout direction',
+  '向右': 'Right',
+  '向左': 'Left',
+  '双向': 'Both sides',
   '选中节点形状': 'Selected node shape',
   '只作用于选中的节点': 'Applies to the selected node only',
 
@@ -1229,9 +1232,12 @@ const jaExtra: Dict = {
   '放大': '拡大',
   '适应': 'フィット',
   '导出': 'エクスポート',
-  '点击右侧节点可添加子节点或分支，结构仅从中心主题添加':
-    '右側のノードをクリックすると子ノードやブランチを追加できます。新しい構造は中心テーマからのみ追加できます',
-  '结构只能从中心主题添加': '構造は中心テーマからのみ追加できます',
+  '点击右侧节点可添加子节点或分支':
+    '右側のノードをクリックすると子ノードやブランチを追加できます',
+  '布局方向': 'レイアウト方向',
+  '向右': '右向き',
+  '向左': '左向き',
+  '双向': '両側',
   '选中节点形状': '選択ノードの形状',
   '只作用于选中的节点': '選択中のノードにのみ適用されます',
   '安全设置': 'セキュリティ',
