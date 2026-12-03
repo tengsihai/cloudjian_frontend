@@ -1239,11 +1239,47 @@ export const mockApi = {
 
   async createExport(input: {
     note_id?: string;
+    note_ids?: string[];
     category_path?: string;
     recursive?: boolean;
   }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
     await delay(120);
     const db = loadDb();
+    if (input.note_ids?.length) {
+      const wanted = Array.from(new Set(input.note_ids));
+      const selected = wanted
+        .map((noteId) => db.notes.find((entry) => entry.note_id === noteId))
+        .filter((entry): entry is NonNullable<typeof entry> => !!entry);
+      if (selected.length !== wanted.length) throw new ApiError(404, '笔记不存在或已删除', 'NOTE_NOT_FOUND');
+      if (selected.some((entry) => entry.owner_uuid !== db.me.user_uuid)) {
+        throw new ApiError(403, '不能导出共享内容', 'EXPORT_FORBIDDEN');
+      }
+      const markdown = selected
+        .map((entry) => `# ${entry.title}\n\n${resolveAssetPlaceholders(db, entry.content)}`)
+        .join('\n\n---\n\n');
+      const job: Job = {
+        job_id: uid('job'),
+        type: 'export_dir',
+        status: 'running',
+        progress: 0,
+        total: 1,
+      };
+      db.jobs.push(job);
+      saveDb(db);
+      window.setTimeout(() => {
+        const next = loadDb();
+        const target = next.jobs.find((entry) => entry.job_id === job.job_id);
+        if (target) {
+          target.status = 'done';
+          target.progress = 1;
+          target.result = {
+            download_url: `data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`,
+          };
+          saveDb(next);
+        }
+      }, 1400);
+      return { job_id: job.job_id };
+    }
     if (input.note_id) {
       const item = db.notes.find((entry) => entry.note_id === input.note_id);
       if (!item) throw new ApiError(404, '笔记不存在或已删除', 'NOTE_NOT_FOUND');

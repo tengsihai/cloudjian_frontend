@@ -874,6 +874,15 @@ const enExtra: Dict = {
   '新分支': 'New branch',
   '新结构': 'New structure',
   '中心主题': 'Central topic',
+  '选择笔记': 'Select notes',
+  '取消选择': 'Cancel selection',
+  '已选 {count} 篇': '{count} selected',
+  '全选': 'Select all',
+  '取消全选': 'Clear selection',
+  '导出所选': 'Export selected',
+  '导出中…': 'Exporting…',
+  '正在导出 {count} 篇笔记…': 'Exporting {count} notes…',
+  '已开始导出 {count} 篇笔记': 'Export of {count} notes started',
 };
 
 const jaExtra: Dict = {
@@ -1278,6 +1287,15 @@ const jaExtra: Dict = {
   '新分支': '新しいブランチ',
   '新结构': '新しい構造',
   '中心主题': '中心テーマ',
+  '选择笔记': 'ノートを選択',
+  '取消选择': '選択を解除',
+  '已选 {count} 篇': '{count} 件選択中',
+  '全选': 'すべて選択',
+  '取消全选': '選択をクリア',
+  '导出所选': '選択したノートをエクスポート',
+  '导出中…': 'エクスポート中…',
+  '正在导出 {count} 篇笔记…': '{count} 件のノートをエクスポート中…',
+  '已开始导出 {count} 篇笔记': '{count} 件のノートのエクスポートを開始しました',
 };
 
 Object.assign(en, enExtra);

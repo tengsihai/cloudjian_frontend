@@ -222,6 +222,7 @@ export const realApi = {
 
   async createExport(input: {
     note_id?: string;
+    note_ids?: string[];
     category_path?: string;
     recursive?: boolean;
   }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
