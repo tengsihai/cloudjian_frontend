@@ -24,13 +24,13 @@
   --info: #2563a8;
   --info-soft: rgba(37, 99, 168, 0.1);
   --info-ink: #1d4f88;
-  /* 思维导图：每个顶层分支一种颜色，连线和节点边框共用。 */
-  --mm-1: #4c7a45;
-  --mm-2: #2f6bb0;
-  --mm-3: #b3762a;
-  --mm-4: #b3546c;
-  --mm-5: #7b5cb8;
-  --mm-6: #2f8a7d;
+  /* 思维导图：每个顶层分支一种柔和的连线颜色。 */
+  --mm-1: #8fc98f;
+  --mm-2: #86aee6;
+  --mm-3: #e0b567;
+  --mm-4: #dc90a5;
+  --mm-5: #a997e3;
+  --mm-6: #7fc9c1;
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
@@ -71,11 +71,11 @@
   --info: #86b6ee;
   --info-soft: rgba(134, 182, 238, 0.14);
   --mm-1: #a6ce8b;
-  --mm-2: #86b6ee;
-  --mm-3: #e0b060;
-  --mm-4: #f0a0b0;
+  --mm-2: #8fbcf0;
+  --mm-3: #e6c07a;
+  --mm-4: #f0a8ba;
   --mm-5: #b9a6ef;
-  --mm-6: #86d6c8;
+  --mm-6: #8fd8cf;
   --info-ink: #b8d5f7;
   color-scheme: dark;
 }
@@ -1345,6 +1345,7 @@ body.pane-resizing {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  contain: paint;
   overflow-wrap: anywhere;
   padding: 18px 24px 40px;
   color: var(--ink-1);
@@ -2750,6 +2751,7 @@ input[type="checkbox"] {
 .mindmap-preview {
   position: relative;
   display: block;
+  user-select: none;
   height: clamp(360px, 62vh, 680px);
   overflow: auto;
   padding: 12px;
@@ -3147,20 +3149,57 @@ input[type="checkbox"] {
   margin-bottom: 10px;
 }
 
-.mind-node rect {
-  transition: filter 0.15s ease;
-}
-
-.mind-root rect {
-  filter: drop-shadow(0 2px 6px rgba(16, 24, 40, 0.18));
-}
-
 .mindmap-preview .mind-node {
+  cursor: grab;
+}
+
+.mindmap-preview .mind-root {
   cursor: pointer;
 }
 
+/* 悬停时给文字节点补一层浅底，方便识别可点区域。 */
 .mindmap-preview .mind-node:hover rect {
+  fill: var(--hover);
+}
+
+.mindmap-preview.dragging,
+.mindmap-preview.dragging .mind-node {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.mindmap-preview .mind-node.drop rect {
+  fill: var(--accent-soft);
   stroke: var(--accent);
+  stroke-width: 2;
+}
+
+/* 节点外侧的「＋」：悬停或选中时出现，点一下加子节点并就地改名。 */
+.mindmap-preview .mind-add {
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+
+.mindmap-preview .mind-node:hover .mind-add,
+.mindmap-preview .mind-node.on .mind-add {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mind-node-input {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  padding: 0 8px;
+  border: 1.5px solid var(--accent);
+  border-radius: 6px;
+  outline: none;
+  background: var(--surface);
+  color: var(--ink-1);
+  font-family: var(--font);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .mindmap-preview .mind-node:focus {

@@ -814,6 +814,7 @@ const enExtra: Dict = {
   '向右': 'Right',
   '向左': 'Left',
   '双向': 'Both sides',
+  '节点文字': 'Node text',
   '选中节点形状': 'Selected node shape',
   '只作用于选中的节点': 'Applies to the selected node only',
 
@@ -1238,6 +1239,7 @@ const jaExtra: Dict = {
   '向右': '右向き',
   '向左': '左向き',
   '双向': '両側',
+  '节点文字': 'ノードのテキスト',
   '选中节点形状': '選択ノードの形状',
   '只作用于选中的节点': '選択中のノードにのみ適用されます',
   '安全设置': 'セキュリティ',
