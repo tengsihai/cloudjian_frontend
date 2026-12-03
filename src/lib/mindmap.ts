@@ -247,23 +247,22 @@ export function renderMindmapSvg(
   for (const node of ordered) {
     for (const child of node.children) {
       edges.push(
-        `<path d="${edgePath(node, child)}" fill="none" stroke="${branchColor(child.branch)}" stroke-width="2" stroke-linecap="round" stroke-opacity="0.7" />`,
+        `<path d="${edgePath(node, child)}" fill="none" stroke="${branchColor(child.branch)}" stroke-width="2" stroke-linecap="round" />`,
       );
     }
     const selected = selectedLine === node.line;
     const isRoot = node.depth === 0;
-    const color = branchColor(node.branch);
-    const fill = selected ? 'var(--accent-soft)' : isRoot ? color : 'var(--surface)';
-    const stroke = selected ? 'var(--accent)' : color;
-    const textFill = isRoot && !selected ? 'var(--on-accent)' : 'var(--ink-1)';
     const label = fitLabel(node.text);
-    const rectStroke =
-      isRoot && !selected
-        ? ' stroke="none"'
-        : ` stroke="${stroke}" stroke-width="${selected ? 2.5 : 1.5}"`;
+    const rx = SHAPE_RADIUS[node.shape ?? shape];
+    // 语雀风格：中心主题是浅灰圆角框，其余节点只显示文字，颜色交给连线。
+    const rect = isRoot
+      ? `<rect x="${node.x}" y="${node.y}" width="${NODE_W}" height="${NODE_H}" rx="${rx}" fill="${selected ? 'var(--accent-soft)' : 'var(--hover)'}" stroke="${selected ? 'var(--accent)' : 'var(--subtle)'}" stroke-width="${selected ? 2 : 1}" />`
+      : `<rect x="${node.x}" y="${node.y}" width="${NODE_W}" height="${NODE_H}" rx="${rx}" fill="${selected ? 'var(--accent-soft)' : 'transparent'}" stroke="none" />`;
+    const textX = isRoot ? node.x + NODE_W / 2 : node.side > 0 ? node.x + 10 : node.x + NODE_W - 10;
+    const anchor = isRoot ? 'middle' : node.side > 0 ? 'start' : 'end';
     boxes.push(
-      `<g class="mind-node${isRoot ? ' mind-root' : ''}${selected ? ' on' : ''}" data-node="${node.line}" role="button" tabindex="0"><rect x="${node.x}" y="${node.y}" width="${NODE_W}" height="${NODE_H}" rx="${SHAPE_RADIUS[node.shape ?? shape]}" fill="${fill}"${rectStroke} />` +
-        `<text x="${node.x + NODE_W / 2}" y="${node.y + NODE_H / 2}" text-anchor="middle" dominant-baseline="central" font-size="${NODE_FONT}" font-family="var(--font)" font-weight="${isRoot ? 600 : 500}" fill="${textFill}">${escapeXml(label)}</text></g>`,
+      `<g class="mind-node${isRoot ? ' mind-root' : ''}${selected ? ' on' : ''}" data-node="${node.line}" role="button" tabindex="0">${rect}` +
+        `<text x="${textX}" y="${node.y + NODE_H / 2}" text-anchor="${anchor}" dominant-baseline="central" font-size="${NODE_FONT}" font-family="var(--font)" font-weight="${isRoot ? 600 : 400}" fill="var(--ink-1)">${escapeXml(label)}</text></g>`,
     );
   }
 

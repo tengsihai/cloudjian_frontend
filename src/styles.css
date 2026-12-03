@@ -24,13 +24,13 @@
   --info: #2563a8;
   --info-soft: rgba(37, 99, 168, 0.1);
   --info-ink: #1d4f88;
-  /* 思维导图：每个顶层分支一种颜色，连线和节点边框共用。 */
-  --mm-1: #4c7a45;
-  --mm-2: #2f6bb0;
-  --mm-3: #b3762a;
-  --mm-4: #b3546c;
-  --mm-5: #7b5cb8;
-  --mm-6: #2f8a7d;
+  /* 思维导图：每个顶层分支一种柔和的连线颜色。 */
+  --mm-1: #8fc98f;
+  --mm-2: #86aee6;
+  --mm-3: #e0b567;
+  --mm-4: #dc90a5;
+  --mm-5: #a997e3;
+  --mm-6: #7fc9c1;
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
@@ -71,11 +71,11 @@
   --info: #86b6ee;
   --info-soft: rgba(134, 182, 238, 0.14);
   --mm-1: #a6ce8b;
-  --mm-2: #86b6ee;
-  --mm-3: #e0b060;
-  --mm-4: #f0a0b0;
+  --mm-2: #8fbcf0;
+  --mm-3: #e6c07a;
+  --mm-4: #f0a8ba;
   --mm-5: #b9a6ef;
-  --mm-6: #86d6c8;
+  --mm-6: #8fd8cf;
   --info-ink: #b8d5f7;
   color-scheme: dark;
 }
@@ -1345,6 +1345,7 @@ body.pane-resizing {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  contain: paint;
   overflow-wrap: anywhere;
   padding: 18px 24px 40px;
   color: var(--ink-1);
@@ -3147,20 +3148,13 @@ input[type="checkbox"] {
   margin-bottom: 10px;
 }
 
-.mind-node rect {
-  transition: filter 0.15s ease;
-}
-
-.mind-root rect {
-  filter: drop-shadow(0 2px 6px rgba(16, 24, 40, 0.18));
-}
-
 .mindmap-preview .mind-node {
   cursor: pointer;
 }
 
+/* 悬停时给文字节点补一层浅底，方便识别可点区域。 */
 .mindmap-preview .mind-node:hover rect {
-  stroke: var(--accent);
+  fill: var(--hover);
 }
 
 .mindmap-preview .mind-node:focus {

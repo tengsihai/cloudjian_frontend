@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
@@ -149,6 +149,8 @@ export function NoteEditor({
   const [tagInput, setTagInput] = useState('');
   const [conflict, setConflict] = useState<LoadedNote | null>(null);
   const [draft, setDraft] = useState<DraftPayload | null>(null);
+  // 分屏时预览等输入停顿再更新，避免每敲一个字整块 HTML（含图片）重建造成闪屏。
+  const [previewSource, setPreviewSource] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
@@ -229,12 +231,26 @@ export function NoteEditor({
   const isOwner = note?.level === 'owner';
 
   useEffect(() => {
+    if (mode !== 'split') {
+      setPreviewSource(content);
+      return undefined;
+    }
+    const id = window.setTimeout(() => setPreviewSource(content), 200);
+    return () => window.clearTimeout(id);
+  }, [content, mode]);
+
+  const previewHtml = useMemo(
+    () => renderMarkdown(previewSource || t('_还没有内容_')),
+    [previewSource, t],
+  );
+
+  useEffect(() => {
     if (!previewRef.current) return undefined;
     const id = window.setTimeout(() => {
       if (previewRef.current) void hydrateAssetImages(previewRef.current, noteId);
     }, 0);
     return () => window.clearTimeout(id);
-  }, [content, mode, noteId, canEdit]);
+  }, [previewSource, mode, noteId, canEdit]);
 
   // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
   useEffect(() => {
@@ -879,9 +895,7 @@ export function NoteEditor({
               <div
                 ref={previewRef}
                 className="md-preview"
-                dangerouslySetInnerHTML={{
-                  __html: renderMarkdown(content || t('_还没有内容_')),
-                }}
+                dangerouslySetInnerHTML={{ __html: previewHtml }}
               />
             )}
           </div>
