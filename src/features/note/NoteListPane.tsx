@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   BookOutlined,
+  CheckSquareOutlined,
   CloudDownloadOutlined,
   FileAddOutlined,
   MoreOutlined,
@@ -69,6 +70,14 @@ export function NoteListPane({
   const [deleteTarget, setDeleteTarget] = useState<NoteSummary | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [exportingSelected, setExportingSelected] = useState(false);
+
+  useEffect(() => {
+    setSelecting(false);
+    setSelectedIds([]);
+  }, [scope, dir, shareId]);
 
   const notes = useQuery({
     queryKey: ['notes', 'pane', scope, dir, shareId, sort, sortDir],
@@ -213,6 +222,57 @@ export function NoteListPane({
       .catch((err) => toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error'));
   }
 
+  function enterSelecting() {
+    setSelecting(true);
+    setSelectedIds([]);
+  }
+
+  function exitSelecting() {
+    setSelecting(false);
+    setSelectedIds([]);
+  }
+
+  function toggleSelected(noteId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(noteId) ? prev.filter((id) => id !== noteId) : [...prev, noteId],
+    );
+  }
+
+  const allSelected = items.length > 0 && items.every((item) => selectedIds.includes(item.note_id));
+
+  function toggleSelectAll() {
+    setSelectedIds(allSelected ? [] : items.map((item) => item.note_id));
+  }
+
+  async function exportSelected() {
+    if (!selectedIds.length || exportingSelected) return;
+    const count = selectedIds.length;
+    setExportingSelected(true);
+    try {
+      const result = await api.createExport({ note_ids: selectedIds });
+      if (result.job_id) {
+        const jobId = result.job_id;
+        track(jobId, t('正在导出 {count} 篇笔记…', { count }), () => {
+          void api
+            .getExport(jobId)
+            .then((done) => {
+              if (done.download_url) downloadUrl(done.download_url);
+            })
+            .catch(() => undefined);
+        });
+        toast(t('已开始导出 {count} 篇笔记', { count }));
+        exitSelecting();
+      } else if (result.download_url) {
+        downloadUrl(result.download_url);
+        exitSelecting();
+      }
+    } catch (err) {
+      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setExportingSelected(false);
+    }
+  }
+
   async function exportNotebook() {
     if (exporting) return;
     setExporting(true);
@@ -254,13 +314,25 @@ export function NoteListPane({
             </button>
           </Dropdown>
         </Tooltip>
+        {scope === 'mine' && items.length > 0 && (
+          <Tooltip title={selecting ? t('取消选择') : t('选择笔记')}>
+            <button
+              type="button"
+              className={`icon-btn${selecting ? ' on' : ''}`}
+              aria-label={selecting ? t('取消选择') : t('选择笔记')}
+              onClick={() => (selecting ? exitSelecting() : enterSelecting())}
+            >
+              <CheckSquareOutlined />
+            </button>
+          </Tooltip>
+        )}
         {scope === 'mine' && (
           <Tooltip title={t('导出笔记本')}>
             <button
               type="button"
               className="icon-btn"
               aria-label={t('导出笔记本')}
-              disabled={exporting}
+              disabled={exporting || selecting}
               onClick={() => void exportNotebook()}
             >
               <CloudDownloadOutlined />
@@ -278,6 +350,27 @@ export function NoteListPane({
         </button>
       </div>
 
+      {selecting && (
+        <div className="note-select-bar">
+          <span className="caption">{t('已选 {count} 篇', { count: selectedIds.length })}</span>
+          <span className="sp" />
+          <button type="button" className="btn sm text" onClick={toggleSelectAll}>
+            {allSelected ? t('取消全选') : t('全选')}
+          </button>
+          <button
+            type="button"
+            className="btn sm primary"
+            disabled={!selectedIds.length || exportingSelected}
+            onClick={() => void exportSelected()}
+          >
+            <CloudDownloadOutlined /> {exportingSelected ? t('导出中…') : t('导出所选')}
+          </button>
+          <button type="button" className="btn sm text" onClick={exitSelecting}>
+            {t('取消')}
+          </button>
+        </div>
+      )}
+
       <div className="note-list-body">
         {notes.isLoading ? (
           <div style={{ padding: 12 }}>
@@ -294,17 +387,34 @@ export function NoteListPane({
               key={item.note_id}
               role="button"
               tabIndex={0}
-              className={`note-row${activeNoteId === item.note_id ? ' on' : ''}`}
-              onClick={() => open(item.note_id)}
+              aria-pressed={selecting ? selectedIds.includes(item.note_id) : undefined}
+              className={`note-row${activeNoteId === item.note_id ? ' on' : ''}${
+                selecting ? ' selecting' : ''
+              }${selecting && selectedIds.includes(item.note_id) ? ' selected' : ''}`}
+              onClick={() => (selecting ? toggleSelected(item.note_id) : open(item.note_id))}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') open(item.note_id);
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  if (selecting) toggleSelected(item.note_id);
+                  else open(item.note_id);
+                }
               }}
             >
+              {selecting && (
+                <input
+                  type="checkbox"
+                  className="note-check"
+                  checked={selectedIds.includes(item.note_id)}
+                  readOnly
+                  tabIndex={-1}
+                  aria-label={item.title || t('未命名笔记')}
+                />
+              )}
               <span className="t">{item.title || t('未命名笔记')}</span>
               <span className="m">
                 <span>{formatDateTime(item.updated_at, uiLang)}</span>
                 {item.level !== 'owner' && item.owner_name && <span>· {item.owner_name}</span>}
-                {item.level === 'owner' && (
+                {!selecting && item.level === 'owner' && (
                   <Dropdown
                     trigger={['click']}
                     placement="bottomRight"

@@ -261,6 +261,11 @@ svg {
   color: var(--ink-1);
 }
 
+.icon-btn.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
@@ -912,6 +917,35 @@ body.pane-resizing {
 .note-row.on {
   background: var(--accent-soft);
   box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* 多选导出：勾选框固定在行左侧，整行点击即切换选中。 */
+.note-row.selecting {
+  position: relative;
+  padding-left: 32px;
+}
+
+.note-row.selecting .note-check {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  margin: 0;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.note-row.selected,
+.note-row.selected:hover {
+  background: var(--accent-soft);
+}
+
+.note-select-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--subtle);
+  background: var(--surface);
 }
 
 .note-row .t {
