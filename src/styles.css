@@ -620,11 +620,27 @@ body.pane-resizing {
   min-width: 0;
   height: 24px;
   padding: 0 6px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
+  border: 1.5px solid var(--success);
+  border-radius: 6px;
+  outline: none;
   background: var(--surface);
   color: var(--ink-1);
   font-size: 13px;
+  box-shadow: 0 0 0 2px var(--success-soft);
+}
+
+.tree-rename::selection {
+  background: var(--accent-soft);
+}
+
+.tree-rename-static {
+  height: 18px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tree-node:hover .tree-add,
@@ -934,6 +950,15 @@ body.pane-resizing {
   background: var(--base);
 }
 
+/* 打开笔记后右栏整片都用纸面底色，不再露出灰色背景 */
+.editor-pane.has-note {
+  background: var(--surface);
+}
+
+.editor-pane.has-note .editor-scroll {
+  background: var(--surface);
+}
+
 .notes-home {
   height: 100%;
   overflow: auto;
@@ -963,10 +988,10 @@ body.pane-resizing {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 10px;
-  width: 220px;
-  min-height: 72px;
-  padding: 10px 14px;
+  gap: 8px;
+  width: 168px;
+  min-height: 52px;
+  padding: 6px 10px;
   border: 1px solid var(--subtle);
   border-radius: var(--r-md);
   background: var(--surface);
@@ -981,7 +1006,7 @@ body.pane-resizing {
 
 .home-action-card .anticon {
   color: var(--accent);
-  font-size: 20px;
+  font-size: 17px;
 }
 
 .home-action-body {
@@ -2672,4 +2697,223 @@ input[type="checkbox"] {
 .th-with-help .anticon {
   color: var(--ink-3);
   cursor: help;
+}
+
+/* ── 下拉选项：对号固定最左，文字统一左对齐 ── */
+.menu-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.menu-check {
+  flex: 0 0 14px;
+  width: 14px;
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1;
+  text-align: left;
+}
+
+.menu-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+/* ── 左栏图标统一大小：笔记本与管理后台同级 ── */
+.nav a > .anticon,
+.tree-node > .anticon {
+  font-size: 16px;
+}
+
+/* ── 新建笔记：笔记本选择列表 ── */
+.new-note-dirs {
+  display: grid;
+  gap: 4px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.new-note-dir {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  text-align: left;
+}
+
+.new-note-dir:hover {
+  background: var(--hover);
+}
+
+.new-note-dir.on {
+  background: var(--accent-soft);
+  color: var(--ink-1);
+  font-weight: 500;
+}
+
+.new-note-dir-check {
+  flex: 0 0 14px;
+  width: 14px;
+  color: var(--accent);
+}
+
+.new-note-dir-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 编辑器：右上角编辑入口 ── */
+.editor-inner {
+  position: relative;
+}
+
+.editor-corner {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  z-index: 4;
+}
+
+/* ── 所见即所得：隐藏 Markdown 标记后的正文样式 ── */
+.cm-lp-h1 { font-size: 1.55em; font-weight: 700; line-height: 1.4; }
+.cm-lp-h2 { font-size: 1.32em; font-weight: 700; line-height: 1.45; }
+.cm-lp-h3 { font-size: 1.16em; font-weight: 600; }
+.cm-lp-h4,
+.cm-lp-h5,
+.cm-lp-h6 { font-weight: 600; }
+.cm-lp-strong { font-weight: 700; }
+.cm-lp-em { font-style: italic; }
+.cm-lp-strike { text-decoration: line-through; color: var(--ink-3); }
+.cm-lp-code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--hover);
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+.cm-lp-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cm-lp-quote {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  color: var(--ink-2);
+  background: var(--accent-soft);
+}
+.cm-lp-list { padding-left: 4px; }
+
+.md-cm.wysiwyg .cm-content {
+  font-family: var(--font);
+  font-size: 14.5px;
+  line-height: 1.8;
+}
+
+.cm-lp-image {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.cm-lp-image img {
+  max-width: 100%;
+  max-height: 420px;
+  border-radius: var(--r-sm);
+}
+
+.cm-lp-image-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: none;
+  gap: 4px;
+}
+
+.cm-lp-image:hover .cm-lp-image-actions {
+  display: inline-flex;
+}
+
+.cm-lp-image-actions button {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(20, 24, 30, 0.72);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* ── 预览图片操作条 ── */
+.md-preview img {
+  cursor: pointer;
+}
+
+.md-image-actions {
+  position: fixed;
+  z-index: 60;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-sm);
+  background: var(--elevated);
+  box-shadow: var(--shadow-pop);
+}
+
+.md-image-actions button {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.md-image-actions button:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.md-image-actions button:disabled {
+  opacity: 0.5;
+}
+
+.image-lightbox {
+  display: block;
+  max-width: 100%;
+  max-height: 72vh;
+  margin: 0 auto;
+  border-radius: var(--r-sm);
+}
+
+/* ── 思维导图工具栏与可选节点 ── */
+.mindmap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mindmap-preview .mind-node {
+  cursor: pointer;
+}
+
+.mindmap-preview .mind-node:hover rect {
+  stroke: var(--accent);
+}
+
+.mindmap-preview .mind-node:focus {
+  outline: none;
 }

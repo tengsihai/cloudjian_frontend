@@ -1,22 +1,26 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   BookOutlined,
+  CloudDownloadOutlined,
   FileAddOutlined,
   MoreOutlined,
   SortAscendingOutlined,
 } from '@ant-design/icons';
 import { api } from '../../lib/api';
 import { requestNewNote } from '../../lib/events';
-import { formatDateTime } from '../../lib/format';
+import { downloadUrl, formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
-import { errorText } from '../../app/ToastContext';
+import { useTaskCenter } from '../../app/TaskCenter';
+import { errorText, useToast } from '../../app/ToastContext';
+import { ConfirmDialog, Modal } from '../../components/Overlays';
+import { MenuLabel } from '../../components/MenuLabel';
 import { TransferNoteModal } from './TransferNoteModal';
 
 type NoteSortKey = 'name' | 'created' | 'updated';
@@ -53,9 +57,18 @@ export function NoteListPane({
   const navigate = useNavigate();
   const { uiLang } = usePreferences();
   const { t } = useI18n();
+  const { toast } = useToast();
+  const { track } = useTaskCenter();
+  const queryClient = useQueryClient();
   const [sortState, setSortState] = useState(readSort);
   const { sort, sortDir } = sortState;
   const [transfer, setTransfer] = useState<{ mode: 'move' | 'copy'; note: NoteSummary } | null>(null);
+  const [renameTarget, setRenameTarget] = useState<NoteSummary | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<NoteSummary | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const notes = useQuery({
     queryKey: ['notes', 'pane', scope, dir, shareId, sort, sortDir],
@@ -89,24 +102,24 @@ export function NoteListPane({
 
   const sortMenu: MenuProps = {
     items: [
-      { key: 'name:asc', label: sort === 'name' && sortDir === 'asc' ? `✓ ${t('名称 A → Z')}` : t('名称 A → Z') },
-      { key: 'name:desc', label: sort === 'name' && sortDir === 'desc' ? `✓ ${t('名称 Z → A')}` : t('名称 Z → A') },
+      { key: 'name:asc', label: <MenuLabel active={sort === 'name' && sortDir === 'asc'}>{t('名称：A → Z')}</MenuLabel> },
+      { key: 'name:desc', label: <MenuLabel active={sort === 'name' && sortDir === 'desc'}>{t('名称：Z → A')}</MenuLabel> },
       { type: 'divider' },
       {
         key: 'created:desc',
-        label: sort === 'created' && sortDir === 'desc' ? `✓ ${t('创建时间：新 → 旧')}` : t('创建时间：新 → 旧'),
+        label: <MenuLabel active={sort === 'created' && sortDir === 'desc'}>{t('创建时间：新 → 旧')}</MenuLabel>,
       },
       {
         key: 'created:asc',
-        label: sort === 'created' && sortDir === 'asc' ? `✓ ${t('创建时间：旧 → 新')}` : t('创建时间：旧 → 新'),
+        label: <MenuLabel active={sort === 'created' && sortDir === 'asc'}>{t('创建时间：旧 → 新')}</MenuLabel>,
       },
       {
         key: 'updated:desc',
-        label: sort === 'updated' && sortDir === 'desc' ? `✓ ${t('更新时间：新 → 旧')}` : t('更新时间：新 → 旧'),
+        label: <MenuLabel active={sort === 'updated' && sortDir === 'desc'}>{t('更新时间：新 → 旧')}</MenuLabel>,
       },
       {
         key: 'updated:asc',
-        label: sort === 'updated' && sortDir === 'asc' ? `✓ ${t('更新时间：旧 → 新')}` : t('更新时间：旧 → 新'),
+        label: <MenuLabel active={sort === 'updated' && sortDir === 'asc'}>{t('更新时间：旧 → 新')}</MenuLabel>,
       },
     ],
     onClick: ({ key }) => {
@@ -126,6 +139,106 @@ export function NoteListPane({
     navigate(`/notes/${noteId}?dir=${encodeURIComponent(dir)}`);
   }
 
+  function startRename(note: NoteSummary) {
+    setRenameDraft(note.title?.trim() || t('无标题文档'));
+    setRenameTarget(note);
+  }
+
+  async function submitRename() {
+    if (!renameTarget || renameBusy) return;
+    const title = renameDraft.trim();
+    if (!title) {
+      toast(t('标题不能为空'), 'error');
+      return;
+    }
+    setRenameBusy(true);
+    try {
+      const detail = await api.getNote(renameTarget.note_id);
+      await api.saveNote(renameTarget.note_id, {
+        title,
+        content: detail.content,
+        tags: detail.tags,
+        etag: detail.etag,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notes'] }),
+        queryClient.invalidateQueries({ queryKey: ['note', renameTarget.note_id] }),
+        queryClient.invalidateQueries({ queryKey: ['dirs'] }),
+      ]);
+      toast(t('已重命名'));
+      setRenameTarget(null);
+    } catch (err) {
+      toast(t('重命名失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setRenameBusy(false);
+    }
+  }
+
+  async function removeNote() {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      await api.deleteNote(deleteTarget.note_id);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notes'] }),
+        queryClient.invalidateQueries({ queryKey: ['dirs'] }),
+        queryClient.invalidateQueries({ queryKey: ['trash'] }),
+      ]);
+      toast(t('笔记已移入回收站'));
+      if (activeNoteId === deleteTarget.note_id) {
+        const query = new URLSearchParams();
+        if (scope === 'shared') {
+          if (shareId) query.set('share', shareId);
+          query.set('dir', dir);
+          navigate(`/shared?${query.toString()}`);
+        } else {
+          navigate(`/notes?dir=${encodeURIComponent(dir)}`);
+        }
+      }
+      setDeleteTarget(null);
+    } catch (err) {
+      toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
+  function exportNote(note: NoteSummary) {
+    void api
+      .createExport({ note_id: note.note_id })
+      .then((result) => {
+        if (result.download_url) downloadUrl(result.download_url);
+        else toast(t('导出任务已开始'), 'info');
+      })
+      .catch((err) => toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error'));
+  }
+
+  async function exportNotebook() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const result = await api.createExport({ category_path: dir, recursive: true });
+      if (result.job_id) {
+        const jobId = result.job_id;
+        track(jobId, t('正在导出「{name}」…', { name: baseName(dir) || t('笔记本') }), () => {
+          void api
+            .getExport(jobId)
+            .then((done) => {
+              if (done.download_url) downloadUrl(done.download_url);
+            })
+            .catch(() => undefined);
+        });
+        toast(t('已开始导出笔记本'));
+      } else if (result.download_url) {
+        downloadUrl(result.download_url);
+      }
+    } catch (err) {
+      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="note-list-pane">
       <div className="note-list-head">
@@ -141,6 +254,19 @@ export function NoteListPane({
             </button>
           </Dropdown>
         </Tooltip>
+        {scope === 'mine' && (
+          <Tooltip title={t('导出笔记本')}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('导出笔记本')}
+              disabled={exporting}
+              onClick={() => void exportNotebook()}
+            >
+              <CloudDownloadOutlined />
+            </button>
+          </Tooltip>
+        )}
         <button
           type="button"
           className="icon-btn"
@@ -184,12 +310,20 @@ export function NoteListPane({
                     placement="bottomRight"
                     menu={{
                       items: [
+                        { key: 'rename', label: t('重命名') },
+                        { key: 'export', label: t('导出 Markdown') },
+                        { type: 'divider' as const },
                         { key: 'move', label: t('移动到其他笔记本') },
                         { key: 'copy', label: t('复制到其他笔记本') },
+                        { type: 'divider' as const },
+                        { key: 'delete', label: t('删除'), danger: true },
                       ],
                       onClick: ({ key, domEvent }) => {
                         domEvent.stopPropagation();
-                        setTransfer({ mode: key === 'move' ? 'move' : 'copy', note: item });
+                        if (key === 'rename') startRename(item);
+                        else if (key === 'export') exportNote(item);
+                        else if (key === 'delete') setDeleteTarget(item);
+                        else setTransfer({ mode: key === 'move' ? 'move' : 'copy', note: item });
                       },
                     }}
                   >
@@ -214,6 +348,53 @@ export function NoteListPane({
         mode={transfer?.mode ?? 'move'}
         note={transfer?.note ?? null}
         onClose={() => setTransfer(null)}
+      />
+
+      <Modal
+        open={renameTarget !== null}
+        title={t('重命名笔记')}
+        width={420}
+        onClose={() => setRenameTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
+              {t('取消')}
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={renameBusy || !renameDraft.trim()}
+              onClick={() => void submitRename()}
+            >
+              {renameBusy ? t('保存中…') : t('保存')}
+            </button>
+          </>
+        }
+      >
+        <label className="label" htmlFor="rename-note-title">{t('标题')}</label>
+        <input
+          id="rename-note-title"
+          className="field"
+          autoFocus
+          value={renameDraft}
+          maxLength={120}
+          onChange={(event) => setRenameDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') void submitRename();
+          }}
+        />
+      </Modal>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={t('删除笔记')}
+        body={t('「{title}」会移入回收站，30 天后自动清理。', {
+          title: deleteTarget?.title || t('无标题文档'),
+        })}
+        confirmText={t('删除')}
+        busy={deleteBusy}
+        onConfirm={() => void removeNote()}
+        onClose={() => setDeleteTarget(null)}
       />
     </div>
   );

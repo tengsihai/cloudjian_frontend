@@ -194,7 +194,6 @@ export function AdminUsersPage() {
       <div className="page-head">
         <div>
           <h1>{t('用户管理')}</h1>
-          <p>{t('开号、禁用、调整角色与重置密码。')}</p>
         </div>
         <span className="sp" />
         <button type="button" className="btn primary" onClick={() => setCreateOpen(true)}>

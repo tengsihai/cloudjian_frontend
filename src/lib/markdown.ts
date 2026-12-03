@@ -1,7 +1,7 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
-import { renderMindmapSvg } from './mindmap';
+import { mindmapShapeFromLanguage, renderMindmapSvg } from './mindmap';
 
 marked.setOptions({ gfm: true, breaks: false });
 
@@ -184,11 +184,12 @@ function escapeHtml(value: string) {
 
 const svgRenderer = new Renderer();
 svgRenderer.code = ({ text, lang }) => {
-  const language = (lang ?? '').match(/^[^\s]+/)?.[0] ?? '';
+  const fullLanguage = (lang ?? '').trim();
+  const language = fullLanguage.match(/^[^\s]+/)?.[0] ?? '';
   const normalizedLanguage = language.toLowerCase();
 
   if (normalizedLanguage === 'mindmap') {
-    const svg = renderMindmapSvg(text);
+    const svg = renderMindmapSvg(text, mindmapShapeFromLanguage(fullLanguage));
     if (svg) {
       return [
         '<figure class="md-mindmap">',

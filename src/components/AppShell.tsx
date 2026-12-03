@@ -35,6 +35,7 @@ import { TaskCenterProvider } from '../app/TaskCenter';
 import { useToast } from '../app/ToastContext';
 import { MineTree, SharedTree, TrashTree } from './SidebarTree';
 import { SearchPalette } from './SearchPalette';
+import { MenuLabel } from './MenuLabel';
 
 export function AppShell() {
   const { session, signOut } = useAuth();
@@ -110,13 +111,7 @@ export function AppShell() {
   const langMenu: MenuProps = {
     items: (Object.keys(LANG_LABEL) as UiLang[]).map((key) => ({
       key,
-      label: (
-        <span className="row" style={{ gap: 10, minWidth: 110 }}>
-          {LANG_LABEL[key]}
-          <span className="sp" />
-          {uiLang === key ? '✓' : ''}
-        </span>
-      ),
+      label: <MenuLabel active={uiLang === key}>{LANG_LABEL[key]}</MenuLabel>,
     })),
     onClick: async ({ key }) => {
       const lang = key as UiLang;
@@ -215,11 +210,8 @@ export function AppShell() {
       <aside className={`sidebar${rail ? ' collapsed' : ''}`}>
         <div className="brand">
           <div className="brand-row">
-            <div className="brand-mark">云</div>
-            <div className="brand-name">
-              云笺
-              <small>CloudJian</small>
-            </div>
+            <div className="brand-mark">{uiLang === 'zh-CN' ? '云' : 'C'}</div>
+            <div className="brand-name">{uiLang === 'zh-CN' ? '云笺' : 'CloudJian'}</div>
             {!rail && sideToggle}
             {!rail && userAvatar}
           </div>

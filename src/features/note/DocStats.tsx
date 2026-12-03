@@ -1,4 +1,4 @@
-import { formatDateTime } from '../../lib/format';
+import { formatDateTime, formatDocSize } from '../../lib/format';
 import type { NoteDetail } from '../../lib/types';
 import { useAuth } from '../../app/AuthContext';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -22,6 +22,10 @@ export function DocStats({ note, content }: { note: NoteDetail; content: string 
       <span className="item">
         <span className="caption">{t('字数')}</span>
         <b>{words}</b>
+      </span>
+      <span className="item">
+        <span className="caption">{t('文档大小')}</span>
+        <b>{formatDocSize(content)}</b>
       </span>
       <span className="item">
         <span className="caption">{t('创建时间')}</span>

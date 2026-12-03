@@ -220,6 +220,27 @@ export const realApi = {
     return asSummary(await this.getNote(res.data.note_id));
   },
 
+  async createExport(input: {
+    note_id?: string;
+    category_path?: string;
+    recursive?: boolean;
+  }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
+    const res = await request<{ job_id?: string; download_url?: string; expires_at?: number }>(
+      'POST',
+      '/exports',
+      { body: input },
+    );
+    return res.data;
+  },
+
+  async getExport(jobId: string): Promise<{ download_url?: string; expires_at?: number; status?: string }> {
+    const res = await request<{ download_url?: string; expires_at?: number; status?: string }>(
+      'GET',
+      `/exports/${encodeURIComponent(jobId)}`,
+    );
+    return res.data;
+  },
+
   async getAccessLogs(): Promise<{
     current: { ip: string; location: string };
     items: Array<{ log_id: string; app: string; accessed_at: number; ip: string; location: string }>;
