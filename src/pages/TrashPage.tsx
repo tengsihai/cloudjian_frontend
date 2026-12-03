@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { TrashItem } from '../lib/types';
 import { usePreferences } from '../app/PreferencesContext';
+import { useI18n } from '../app/useI18n';
 import { useTaskCenter } from '../app/TaskCenter';
 import { errorText, useToast } from '../app/ToastContext';
 import { EmptyState } from '../components/EmptyState';
@@ -17,6 +18,7 @@ export function TrashPage() {
   const [search] = useSearchParams();
   const currentPath = search.get('path') ?? '';
   const { uiLang } = usePreferences();
+  const { t } = useI18n();
   const { toast } = useToast();
   const { track } = useTaskCenter();
   const queryClient = useQueryClient();
@@ -61,11 +63,11 @@ export function TrashPage() {
       const { job_id } = await api.restoreTrash(
         item.type === 'note' ? { note_id: item.note_id ?? undefined } : { path: item.path },
       );
-      track(job_id, '正在恢复…', refresh);
-      toast('已开始恢复');
+      track(job_id, t('正在恢复…'), refresh);
+      toast(t('已开始恢复'));
       setSelected(null);
     } catch (err) {
-      toast(`恢复失败：${errorText(err)}`, 'error');
+      toast(t('恢复失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
       setBusy(false);
     }
@@ -79,12 +81,12 @@ export function TrashPage() {
           ? { scope: 'note', note_id: item.note_id ?? undefined }
           : { scope: 'dir', path: item.path },
       );
-      track(job_id, item.type === 'note' ? '正在彻底删除笔记…' : '正在彻底删除目录…', refresh);
-      toast('已开始彻底删除');
+      track(job_id, item.type === 'note' ? t('正在彻底删除笔记…') : t('正在彻底删除笔记本…'), refresh);
+      toast(t('已开始彻底删除'));
       setPurgeTarget(null);
       setSelected(null);
     } catch (err) {
-      toast(`彻底删除失败：${errorText(err)}`, 'error');
+      toast(t('彻底删除失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
       setBusy(false);
     }
@@ -98,12 +100,12 @@ export function TrashPage() {
     setBusy(true);
     try {
       const { job_id } = await api.purgeTrash({ scope: 'notes', note_ids: ids });
-      track(job_id, '正在批量彻底删除…', refresh);
-      toast(`已提交 ${ids.length} 篇笔记`);
+      track(job_id, t('正在批量彻底删除…'), refresh);
+      toast(t('已提交 {count} 篇笔记', { count: ids.length }));
       setChecked([]);
       setBatch(false);
     } catch (err) {
-      toast(`批量删除失败：${errorText(err)}`, 'error');
+      toast(t('批量删除失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
       setBusy(false);
     }
@@ -113,24 +115,24 @@ export function TrashPage() {
     setBusy(true);
     try {
       const { job_id } = await api.purgeTrash({ scope: 'all' });
-      track(job_id, '正在清空回收站…', refresh);
-      toast('已开始清空回收站');
+      track(job_id, t('正在清空回收站…'), refresh);
+      toast(t('已开始清空回收站'));
       setClearOpen(false);
       setTyped('');
       setSelected(null);
     } catch (err) {
-      toast(`清空失败：${errorText(err)}`, 'error');
+      toast(t('清空失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="workbench">
+    <div className="workbench two">
       <section className="list-pane" style={{ width: 'auto' }}>
         <div className="list-head">
           <div className="row">
-            <h2>回收站</h2>
+            <h2>{t('回收站')}</h2>
             <span className="sp" />
             <button
               type="button"
@@ -140,24 +142,24 @@ export function TrashPage() {
                 setChecked([]);
               }}
             >
-              {batch ? '退出批量' : '批量选择'}
+              {batch ? t('退出批量') : t('批量选择')}
             </button>
           </div>
           <div className="list-tools">
             {batch ? (
               <>
-                <span className="caption">已选 {checked.length} 项</span>
+                <span className="caption">{t('已选 {count} 项', { count: checked.length })}</span>
                 <span className="sp" />
                 <button type="button" className="btn sm danger" disabled={!checked.length || busy} onClick={() => void purgeChecked()}>
-                  彻底删除
+                  {t('彻底删除')}
                 </button>
               </>
             ) : (
               <>
-                <span className="caption">内容保留 30 天，到期自动清理。</span>
+                <span className="caption">{t('内容保留 30 天，到期自动清理。')}</span>
                 <span className="sp" />
                 <button type="button" className="btn sm danger" onClick={() => setClearOpen(true)} disabled={!items.length}>
-                  清空回收站
+                  {t('清空回收站')}
                 </button>
               </>
             )}
@@ -195,11 +197,11 @@ export function TrashPage() {
                 <b>{item.name.replace(/\.md$/, '')}</b>
                 <span>{item.path}</span>
               </div>
-              <span className="caption">约 {item.days_left} 天后清理</span>
+              <span className="caption">{t('约 {days} 天后清理', { days: item.days_left })}</span>
             </div>
           ))}
           {!trash.isLoading && items.length === 0 && (
-            <EmptyState title="回收站是空的" hint="删除的笔记和目录会在这里保留 30 天。" />
+            <EmptyState title={t('回收站是空的')} hint={t('删除的笔记和笔记本会在这里保留 30 天。')} />
           )}
         </div>
       </section>
@@ -212,56 +214,58 @@ export function TrashPage() {
                 {selectedItem.name.replace(/\.md$/, '')}
               </h1>
               <p className="caption" style={{ marginBottom: 24 }}>
-                {selectedItem.type === 'dir' ? '目录' : '笔记'} · 删除于{' '}
-                {formatDateTime(selectedItem.deleted_at, uiLang)}
+                {selectedItem.type === 'dir' ? t('笔记本') : t('笔记')} · {t('删除于 {time}', { time: formatDateTime(selectedItem.deleted_at, uiLang) })}
               </p>
               <dl className="kv">
-                <dt>原路径</dt>
+                <dt>{t('原路径')}</dt>
                 <dd style={{ wordBreak: 'break-all' }}>{selectedItem.path}</dd>
-                <dt>剩余保留</dt>
-                <dd>约 {selectedItem.days_left} 天</dd>
-                <dt>恢复规则</dt>
-                <dd>同名内容已存在时，会自动加 -1。</dd>
+                <dt>{t('剩余保留')}</dt>
+                <dd>{t('约 {days} 天', { days: selectedItem.days_left })}</dd>
+                <dt>{t('恢复规则')}</dt>
+                <dd>{t('同名内容已存在时，会自动加 -1。')}</dd>
               </dl>
               <div className="editor-actions" style={{ marginTop: 26 }}>
                 <button type="button" className="btn primary" disabled={busy} onClick={() => void restore(selectedItem)}>
-                  恢复
+                  {t('恢复')}
                 </button>
                 <button type="button" className="btn danger" disabled={busy} onClick={() => setPurgeTarget(selectedItem)}>
-                  彻底删除
+                  {t('彻底删除')}
                 </button>
               </div>
               <p className="caption" style={{ marginTop: 12 }}>
-                恢复和彻底删除都走异步任务，可在右下角任务中心查看进度。
+                {t('恢复和彻底删除都走异步任务，可在右下角任务中心查看进度。')}
               </p>
             </div>
           </div>
         ) : (
           <EmptyState
-            title="选择左侧的条目"
-            hint={currentPath ? `正在查看 ${currentPath} 下的回收内容。` : '可以恢复内容，或彻底删除。'}
+            title={t('选择左侧的条目')}
+            hint={currentPath ? t('正在查看 {path} 下的回收内容。', { path: currentPath }) : t('可以恢复内容，或彻底删除。')}
           />
         )}
       </section>
 
       <ConfirmDialog
         open={!!purgeTarget}
-        title="彻底删除"
+        title={t('彻底删除')}
         body={
           purgeTarget
-            ? `「${purgeTarget.name}」及其内容会被物理删除，无法恢复。${purgeTarget.type === 'dir' ? '目录下的所有笔记和图片会一并删除。' : ''}`
+            ? t('「{name}」及其内容会被物理删除，无法恢复。{extra}', {
+                name: purgeTarget.name,
+                extra: purgeTarget.type === 'dir' ? t('笔记本下的所有笔记和图片会一并删除。') : '',
+              })
             : ''
         }
-        confirmText="彻底删除"
+        confirmText={t('彻底删除')}
         busy={busy}
         onClose={() => setPurgeTarget(null)}
         onConfirm={() => purgeTarget && void purge(purgeTarget)}
       />
       <ConfirmDialog
         open={clearOpen}
-        title="清空回收站"
-        body="回收站中的所有内容会被物理删除，无法恢复。请输入确认词继续。"
-        confirmText="清空回收站"
+        title={t('清空回收站')}
+        body={t('回收站中的所有内容会被物理删除，无法恢复。请输入确认词继续。')}
+        confirmText={t('清空回收站')}
         busy={busy}
         requireText={CONFIRM_WORD[uiLang]}
         typed={typed}

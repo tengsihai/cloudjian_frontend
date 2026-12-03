@@ -2,12 +2,16 @@ export type Role = 'admin' | 'user';
 export type Level = 'owner' | 'read' | 'edit';
 export type Theme = 'light' | 'dark';
 export type UiLang = 'zh-CN' | 'en' | 'ja';
-export type EditorMode = 'ir' | 'split' | 'sv';
+/** 后端 /profile 只接受 ir / wysiwyg / sv（见存储 Schema），不要传 split。 */
+export type EditorMode = 'ir' | 'wysiwyg' | 'sv';
 export type ListSort = 'updated' | 'created' | 'title';
 export type Visibility = 'private' | 'public';
 
 export interface Profile {
   ui_lang: UiLang;
+  /** 昵称：仅用于界面展示，留空时回退到用户名。 */
+  nickname?: string | null;
+  avatar?: string | null;
   tz: string;
   theme: Theme;
   editor_mode: EditorMode;
@@ -25,13 +29,15 @@ export interface SessionUser {
 
 export interface DirItem {
   path: string;
+  /** 笔记本创建时间；由其中最早的笔记推导，可能缺失。 */
+  created_at?: number;
   relative_path: string | null;
   share_root_name: string | null;
   share_id: string | null;
   owner_name: string | null;
   level: Level;
   name: string;
-  /** 笔记标题（note 项）；目录为 null。树节点显示它，path/name 仍是文件名。 */
+  /** 笔记标题（note 项）；笔记本为 null。树节点显示它，path/name 仍是文件名。 */
   title?: string | null;
   type: 'dir' | 'note';
   note_id: string | null;
@@ -49,10 +55,19 @@ export interface NoteSummary {
   share_id: string | null;
   level: Level;
   tags: string[];
+  /** 列表接口可能不返回创建时间；缺失时按更新时间处理。 */
+  created_at?: number;
   updated_at: number;
   version: number;
   visibility: Visibility;
   own_share?: boolean;
+  owner_name?: string | null;
+  snippet?: string;
+}
+
+export interface NoteContributor {
+  user_uuid: string;
+  username: string | null;
 }
 
 export interface NoteDetail extends NoteSummary {
@@ -60,6 +75,9 @@ export interface NoteDetail extends NoteSummary {
   lang: string;
   created_at: number;
   content: string;
+  updated_by?: string | null;
+  updated_by_name?: string | null;
+  contributors?: NoteContributor[];
 }
 
 export interface NotePage {
@@ -138,7 +156,24 @@ export interface AdminUser {
   status: 'active' | 'disabled' | 'FORCE_CHANGE_PASSWORD' | 'deleting';
   created_at: number;
   last_login_at: number | null;
+  last_login_ip: string | null;
+  /** 登录 IP 的归属地；服务端未返回时前端按 IP 前缀离线推导。 */
+  last_login_region?: string | null;
   progress?: { done: number; total: number } | null;
+}
+
+/** 个人安全设置里的笔记访问记录。 */
+export interface AccessLogItem {
+  log_id: string;
+  app: string;
+  accessed_at: number;
+  ip: string;
+  location: string;
+}
+
+export interface AccessLogPage {
+  current: { ip: string; location: string };
+  items: AccessLogItem[];
 }
 
 export interface TeamConfig {

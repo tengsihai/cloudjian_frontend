@@ -5,15 +5,16 @@ import { api } from '../lib/api';
 import { canNavigate } from '../lib/events';
 import type { SearchHit } from '../lib/types';
 import { sharedLocation } from '../lib/paths';
-
-const GROUP_LABEL: Record<SearchHit['origin'], string> = {
-  own: '我的笔记',
-  shared: '共享给我',
-  public: '公开',
-};
+import { useI18n } from '../app/useI18n';
 
 export function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  const { t } = useI18n();
+  const groupLabel: Record<SearchHit['origin'], string> = {
+    own: t('笔记'),
+    shared: t('共享给我'),
+    public: t('公开'),
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
   const [q, setQ] = useState('');
@@ -98,22 +99,22 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
           <input
             ref={inputRef}
             value={value}
-            placeholder="搜索标题和正文…"
+            placeholder={t('搜索标题和正文…')}
             onChange={(event) => setValue(event.target.value)}
           />
           <span className="kbd">Esc</span>
         </div>
         <div className="palette-body">
-          {!q && <p className="caption" style={{ padding: '18px 12px' }}>输入关键词搜索我的、共享的和公开的笔记</p>}
-          {q && search.isLoading && <p className="caption" style={{ padding: '18px 12px' }}>搜索中…</p>}
+          {!q && <p className="caption" style={{ padding: '18px 12px' }}>{t('输入关键词搜索我的、共享的和公开的笔记')}</p>}
+          {q && search.isLoading && <p className="caption" style={{ padding: '18px 12px' }}>{t('搜索中…')}</p>}
           {q && search.isError && (
-            <p className="caption" style={{ padding: '18px 12px', color: 'var(--danger)' }}>搜索失败，请稍后重试</p>
+            <p className="caption" style={{ padding: '18px 12px', color: 'var(--danger)' }}>{t('搜索失败，请稍后重试')}</p>
           )}
           {q && search.data && flat.length === 0 && (
-            <p className="caption" style={{ padding: '18px 12px' }}>没有找到「{q}」相关的内容</p>
+            <p className="caption" style={{ padding: '18px 12px' }}>{t('没有找到「{q}」相关的内容', { q })}</p>
           )}
           {flat.map((hit, index) => {
-            const header = hit.origin !== lastOrigin ? GROUP_LABEL[hit.origin] : null;
+            const header = hit.origin !== lastOrigin ? groupLabel[hit.origin] : null;
             lastOrigin = hit.origin;
             return (
               <div key={`${hit.origin}-${hit.note_id}`}>
@@ -128,18 +129,18 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
                     <b>{highlight(hit.title, q)}</b>
                     <span>
                       {hit.origin === 'own'
-                        ? hit.relative_path || '未分类'
+                        ? hit.relative_path || t('未分类')
                         : hit.origin === 'shared'
-                          ? `${hit.owner_name ?? ''} · ${sharedLocation(hit.relative_path, hit.share_root_name)}`
-                          : `公开 · ${hit.owner_name ?? ''}`}
+                          ? `${hit.owner_name ?? ''} · ${sharedLocation(hit.relative_path, hit.share_root_name, t('共享笔记'))}`
+                          : `${t('公开')} · ${hit.owner_name ?? ''}`}
                     </span>
                   </div>
                   {hit.origin === 'shared' && (
                     <span className={`badge ${hit.level === 'edit' ? 'ok' : 'warn'}`}>
-                      {hit.level === 'edit' ? '可编辑' : '只读'}
+                      {hit.level === 'edit' ? t('可编辑') : t('只读')}
                     </span>
                   )}
-                  {hit.origin === 'public' && <span className="badge info">公开</span>}
+                  {hit.origin === 'public' && <span className="badge info">{t('公开')}</span>}
                 </button>
               </div>
             );

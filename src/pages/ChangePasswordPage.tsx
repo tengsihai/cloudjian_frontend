@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../app/AuthContext';
+import { useI18n } from '../app/useI18n';
 import { validatePassword } from '../lib/auth';
 
 /**
@@ -11,6 +12,7 @@ import { validatePassword } from '../lib/auth';
  */
 export function ChangePasswordPage() {
   const { session, changePassword, signOut } = useAuth();
+  const { t } = useI18n();
   const [previous, setPrevious] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -22,7 +24,7 @@ export function ChangePasswordPage() {
   if (done) return <Navigate to="/login?changed=1" replace />;
   if (!session) return <Navigate to="/login" replace />;
 
-  const policyError = password ? validatePassword(password) : null;
+  const policyError = password ? validatePassword(password, t) : null;
   const mismatch = confirm.length > 0 && confirm !== password;
   const canSubmit = !busy && !!previous && !policyError && !mismatch && password.length > 0 && confirm.length > 0;
 
@@ -37,7 +39,7 @@ export function ChangePasswordPage() {
       setDone(true);
       signOut();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '改密失败，请稍后重试');
+      setError(err instanceof Error ? err.message : t('改密失败，请稍后重试'));
     } finally {
       setBusy(false);
     }
@@ -50,13 +52,13 @@ export function ChangePasswordPage() {
           <div className="brand-mark">云</div>
           <b>云笺</b>
         </div>
-        <h1>先设置一个新密码。</h1>
-        <p>首次登录或管理员重置密码后，需要改密才能进入工作台。</p>
+        <h1>{t('先设置一个新密码。')}</h1>
+        <p>{t('首次登录或管理员重置密码后，需要改密才能进入工作台。')}</p>
       </section>
       <section className="login-right">
         <form className="login-card" onSubmit={(event) => void submit(event)}>
-          <h2>设置新密码</h2>
-          <p className="sub">账号：{session.user.username}</p>
+          <h2>{t('设置新密码')}</h2>
+          <p className="sub">{t('账号：{name}', { name: session.user.username })}</p>
 
           {error && (
             <div className="banner error" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 16 }}>
@@ -65,7 +67,7 @@ export function ChangePasswordPage() {
           )}
 
           <div className="form-row" style={{ marginBottom: 14 }}>
-            <label className="label" htmlFor="prev-password">当前密码</label>
+            <label className="label" htmlFor="prev-password">{t('当前密码')}</label>
             <input
               id="prev-password"
               className="field"
@@ -79,7 +81,7 @@ export function ChangePasswordPage() {
           </div>
 
           <div className="form-row" style={{ marginBottom: 14 }}>
-            <label className="label" htmlFor="new-password">新密码</label>
+            <label className="label" htmlFor="new-password">{t('新密码')}</label>
             <div style={{ position: 'relative' }}>
               <input
                 id="new-password"
@@ -97,11 +99,11 @@ export function ChangePasswordPage() {
                 style={{ position: 'absolute', right: 5, top: 3 }}
                 onClick={() => setVisible((prev) => !prev)}
               >
-                {visible ? '隐藏' : '显示'}
+                {visible ? t('隐藏') : t('显示')}
               </button>
             </div>
             <p className="caption" style={{ marginTop: 6 }}>
-              8–20 位，需包含大写字母、小写字母和数字。
+              {t('8–20 位，需包含大写字母、小写字母和数字。')}
             </p>
             {policyError && password.length > 0 && (
               <p className="caption" style={{ color: 'var(--danger, #c0392b)', marginTop: 4 }}>{policyError}</p>
@@ -109,7 +111,7 @@ export function ChangePasswordPage() {
           </div>
 
           <div className="form-row" style={{ marginBottom: 22 }}>
-            <label className="label" htmlFor="confirm-password">确认新密码</label>
+            <label className="label" htmlFor="confirm-password">{t('确认新密码')}</label>
             <input
               id="confirm-password"
               className="field"
@@ -120,15 +122,15 @@ export function ChangePasswordPage() {
               onChange={(event) => setConfirm(event.target.value)}
             />
             {mismatch && (
-              <p className="caption" style={{ color: 'var(--danger, #c0392b)', marginTop: 4 }}>两次输入不一致</p>
+              <p className="caption" style={{ color: 'var(--danger, #c0392b)', marginTop: 4 }}>{t('两次输入不一致')}</p>
             )}
           </div>
 
           <button className="btn primary" type="submit" disabled={!canSubmit} style={{ width: '100%' }}>
-            {busy ? '提交中…' : '设置新密码并重新登录'}
+            {busy ? t('提交中…') : t('设置新密码并重新登录')}
           </button>
 
-          <div className="login-hint">改密前不能进入任何业务页面，也不能跳过。</div>
+          <div className="login-hint">{t('改密前不能进入任何业务页面，也不能跳过。')}</div>
         </form>
       </section>
     </div>

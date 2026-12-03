@@ -1,57 +1,68 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
+  BookOutlined,
   BulbOutlined,
   DatabaseOutlined,
   DeleteOutlined,
+  FileAddOutlined,
   FileTextOutlined,
-  GlobalOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  PlusOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
   SettingOutlined,
   ShareAltOutlined,
   TeamOutlined,
-  UserOutlined,
+  TranslationOutlined,
 } from '@ant-design/icons';
 import { api } from '../lib/api';
-import { canNavigate } from '../lib/events';
+import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
+import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
+import { LANG_LABEL } from '../lib/i18n';
 import { baseName } from '../lib/paths';
 import type { UiLang } from '../lib/types';
 import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
+import { useI18n } from '../app/useI18n';
 import { TaskCenterProvider } from '../app/TaskCenter';
 import { useToast } from '../app/ToastContext';
-import { TrashTree } from './SidebarTree';
+import { MineTree, SharedTree, TrashTree } from './SidebarTree';
 import { SearchPalette } from './SearchPalette';
-
-const LANG_LABEL: Record<UiLang, string> = {
-  'zh-CN': '中文',
-  en: 'English',
-  ja: '日本語',
-};
+import { MenuLabel } from './MenuLabel';
 
 export function AppShell() {
   const { session, signOut } = useAuth();
-  const { uiLang, theme, applyTheme, saveProfile } = usePreferences();
+  const { profile, uiLang, theme, applyTheme, applyLanguage, saveProfile } = usePreferences();
   const { toast } = useToast();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('cloudjian.sidebar.collapsed') === '1');
+  const sideWidth = usePaneWidth(
+    'cloudjian.layout.side',
+    localStorage.getItem('cloudjian.sidebar.collapsed') === '1' ? 76 : 216,
+    76,
+    () => {
+      const list = Number(localStorage.getItem('cloudjian.layout.list')) || 336;
+      return Math.max(76, Math.min(360, window.innerWidth - list - 480 - 12));
+    },
+  );
+  // 拖到 128px 以下自动进入图标栏形态；再往左最小 76px
+  const rail = sideWidth.width <= 128;
+
+  useEffect(() => {
+    localStorage.setItem('cloudjian.sidebar.collapsed', rail ? '1' : '0');
+  }, [rail]);
 
   function toggleSidebar() {
-    setCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem('cloudjian.sidebar.collapsed', next ? '1' : '0');
-      return next;
-    });
+    sideWidth.setWidth(rail ? 216 : 76);
   }
 
   const trash = useQuery({ queryKey: ['trash', 'count'], queryFn: () => api.getTrash({ depth: 0 }) });
@@ -75,52 +86,63 @@ export function AppShell() {
     return 'notes';
   }, [location.pathname]);
 
+  const treeParams = new URLSearchParams(location.search);
+  const currentDir = treeParams.get('dir') ?? '';
+  const currentShare = treeParams.get('share') ?? '';
+
   const crumb = useMemo(() => {
     const dir = new URLSearchParams(location.search).get('dir') ?? '';
     const map: Record<string, string> = {
-      notes: '我的笔记',
-      shared: '共享给我',
-      trash: '回收站',
-      settings: '个人设置',
+      notes: t('笔记'),
+      shared: t('共享给我'),
+      trash: t('回收站'),
+      settings: t('个人设置'),
       admin: location.pathname.endsWith('/team')
-        ? '管理后台 · 团队设置'
+        ? t('管理后台 · 团队设置')
         : location.pathname.endsWith('/index')
-          ? '管理后台 · 索引重建'
-          : '管理后台 · 用户管理',
+          ? t('管理后台 · 索引重建')
+          : t('管理后台 · 用户管理'),
     };
     const root = map[section];
     if (dir && section !== 'trash') return { root, leaf: baseName(dir) };
     return { root, leaf: '' };
-  }, [section, location.pathname, location.search]);
+  }, [section, location.pathname, location.search, t]);
 
   const langMenu: MenuProps = {
     items: (Object.keys(LANG_LABEL) as UiLang[]).map((key) => ({
       key,
-      label: (
-        <span className="row" style={{ gap: 10, minWidth: 110 }}>
-          {LANG_LABEL[key]}
-          <span className="sp" />
-          {uiLang === key ? '✓' : ''}
-        </span>
-      ),
+      label: <MenuLabel active={uiLang === key}>{LANG_LABEL[key]}</MenuLabel>,
     })),
     onClick: async ({ key }) => {
+      const lang = key as UiLang;
+      // 先即时预览，再落库；失败时保持预览并提示
+      applyLanguage(lang);
       try {
-        await saveProfile({ ui_lang: key as UiLang });
-        document.documentElement.lang = key;
-        toast(`界面语言已切换为 ${LANG_LABEL[key as UiLang]}`);
+        await saveProfile({ ui_lang: lang });
+        toast(t('界面语言已切换为 {lang}', { lang: LANG_LABEL[lang] }));
       } catch {
-        toast('语言切换失败，请稍后重试', 'error');
+        applyLanguage(uiLang);
+        toast(t('语言切换失败，请稍后重试'), 'error');
       }
     },
   };
 
+  const displayName = profile.nickname?.trim() || session?.user.username || '';
   const userMenu: MenuProps = {
     items: [
-      { key: 'name', label: <span className="muted">{session?.user.username}</span>, disabled: true },
+      {
+        key: 'name',
+        label: (
+          <span className="user-menu-id">
+            <b>{displayName}</b>
+            {profile.nickname?.trim() && <span className="muted">@{session?.user.username}</span>}
+          </span>
+        ),
+        disabled: true,
+      },
       { type: 'divider' },
-      { key: 'settings', icon: <SettingOutlined />, label: '个人设置' },
-      { key: 'logout', icon: <LogoutOutlined />, label: '退出登录' },
+      { key: 'settings', icon: <SettingOutlined />, label: t('个人设置') },
+      { key: 'logout', icon: <LogoutOutlined />, label: t('退出登录') },
     ],
     onClick: ({ key }) => {
       if (key === 'settings') navigate('/settings');
@@ -133,38 +155,100 @@ export function AppShell() {
 
   const isAdmin = session?.user.role === 'admin';
   const trashCount = trash.data?.total ?? 0;
+  const userAvatar = (
+    <Dropdown menu={userMenu} trigger={['click']} placement={rail ? 'topLeft' : 'bottomRight'}>
+      <button
+        type="button"
+        className="user-avatar"
+        aria-label={displayName}
+        title={displayName}
+      >
+        <span className="avatar">
+          {profile.avatar ? (
+            <img src={profile.avatar} alt={displayName} />
+          ) : (
+            displayName.slice(0, 1).toUpperCase()
+          )}
+        </span>
+      </button>
+    </Dropdown>
+  );
+
+  const sideToggle = (
+    <button
+      type="button"
+      className="icon-btn side-toggle"
+      aria-label={rail ? t('展开侧边栏') : t('收起侧边栏')}
+      title={rail ? t('展开侧边栏') : t('收起侧边栏')}
+      onClick={toggleSidebar}
+    >
+      {rail ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+    </button>
+  );
+
+  const createMenu: MenuProps = {
+    items: [
+      { key: 'note', icon: <FileAddOutlined />, label: t('新建笔记') },
+      ...(section === 'notes'
+        ? [{ key: 'notebook', icon: <BookOutlined />, label: t('新建笔记本') }]
+        : []),
+    ],
+    onClick: ({ key }) => {
+      if (key === 'note') {
+        requestNewNote({ dir: currentDir, shareId: section === 'shared' ? currentShare : undefined });
+      }
+      if (key === 'notebook') requestNewNotebook();
+    },
+  };
 
   return (
     <TaskCenterProvider>
-      <div className={`app-shell${collapsed ? ' side-collapsed' : ''}`}>
-      <aside className={`sidebar${collapsed ? ' collapsed' : ''}`}>
+      <div
+        className="app-shell"
+        style={{ '--side': `${sideWidth.width}px` } as CSSProperties}
+      >
+      <aside className={`sidebar${rail ? ' collapsed' : ''}`}>
         <div className="brand">
-          <div className="brand-mark">云</div>
-          <div className="brand-name">
-            云笺
-            <small>CloudJian</small>
+          <div className="brand-row">
+            <div className="brand-mark">{uiLang === 'zh-CN' ? '云' : 'C'}</div>
+            <div className="brand-name">{uiLang === 'zh-CN' ? '云笺' : 'CloudJian'}</div>
+            {!rail && sideToggle}
+            {!rail && userAvatar}
           </div>
-          <button
-            type="button"
-            className="icon-btn side-toggle"
-            aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
-            title={collapsed ? '展开侧边栏' : '收起侧边栏'}
-            onClick={toggleSidebar}
-          >
-            {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-          </button>
+          {rail && sideToggle}
+        </div>
+
+        <div className="side-tools">
+          {rail ? (
+            <button type="button" className="icon-btn" aria-label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
+              <SearchOutlined />
+            </button>
+          ) : (
+            <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
+              <SearchOutlined />
+              <span>{t('搜索笔记')}</span>
+              <span className="kbd">Ctrl K</span>
+            </button>
+          )}
+          {(section === 'notes' || section === 'shared') && (
+            <Dropdown menu={createMenu} trigger={['click']} placement="bottomRight">
+              <button type="button" className="icon-btn side-plus" aria-label={t('新建')}>
+                <PlusOutlined />
+              </button>
+            </Dropdown>
+          )}
         </div>
 
         <nav className="nav">
           <Link
             to="/notes"
-            className={section === 'notes' ? 'on' : ''}
+            className={section === 'notes' && location.pathname === '/notes' && !location.search ? 'on' : ''}
             onClick={(event) => {
               if (!canNavigate()) event.preventDefault();
             }}
           >
             <FileTextOutlined />
-            <span className="nav-label">我的笔记</span>
+            <span className="nav-label">{t('笔记')}</span>
           </Link>
           <Link
             to="/shared"
@@ -174,28 +258,7 @@ export function AppShell() {
             }}
           >
             <ShareAltOutlined />
-            <span className="nav-label">共享给我</span>
-          </Link>
-          <Link
-            to="/trash"
-            className={section === 'trash' ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <DeleteOutlined />
-            <span className="nav-label">回收站</span>
-            <span className="count">{trashCount}</span>
-          </Link>
-          <Link
-            to="/settings"
-            className={section === 'settings' ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <SettingOutlined />
-            <span className="nav-label">个人设置</span>
+            <span className="nav-label">{t('共享给我')}</span>
           </Link>
           {isAdmin && (
             <Link
@@ -206,55 +269,59 @@ export function AppShell() {
               }}
             >
               <SafetyCertificateOutlined />
-              <span className="nav-label">管理后台</span>
+              <span className="nav-label">{t('管理后台')}</span>
             </Link>
           )}
         </nav>
 
-        {section === 'trash' && <div className="nav-grp">回收站目录</div>}
-        {section === 'settings' && <div className="nav-grp">偏好</div>}
-        {section === 'admin' && <div className="nav-grp">管理</div>}
+        {section === 'trash' && <div className="nav-grp">{t('回收站笔记本')}</div>}
+        {section === 'admin' && <div className="nav-grp">{t('管理')}</div>}
 
+        {section === 'notes' && <MineTree />}
+        {section === 'shared' && <SharedTree />}
         {section === 'trash' && <TrashTree />}
-        {section === 'settings' && (
-          <div className="tree">
-            <p className="caption" style={{ padding: '4px 10px' }}>
-              偏好会同步到你的所有设备。
-            </p>
-          </div>
-        )}
         {section === 'admin' && (
           <div className="tree">
             <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">
               <span className="tree-caret" />
               <TeamOutlined />
-              <span className="tree-label">用户管理</span>
+              <span className="tree-label">{t('用户管理')}</span>
             </Link>
             <Link className={`tree-node${location.pathname === '/admin/team' ? ' on' : ''}`} to="/admin/team">
               <span className="tree-caret" />
               <SafetyCertificateOutlined />
-              <span className="tree-label">团队设置</span>
+              <span className="tree-label">{t('团队设置')}</span>
             </Link>
             <Link className={`tree-node${location.pathname === '/admin/index' ? ' on' : ''}`} to="/admin/index">
               <span className="tree-caret" />
               <DatabaseOutlined />
-              <span className="tree-label">索引重建</span>
+              <span className="tree-label">{t('索引重建')}</span>
             </Link>
           </div>
         )}
 
-        <Dropdown menu={userMenu} trigger={['click']} placement="topLeft">
-          <button type="button" className="side-user" style={{ width: '100%', textAlign: 'left' }}>
-            <div className="avatar">{session?.user.username.slice(0, 1).toUpperCase()}</div>
-            <div className="meta">
-              <b>{session?.user.username}</b>
-              <span>{isAdmin ? '管理员' : '成员'}</span>
-            </div>
-            <span className="sp" />
-            <UserOutlined />
-          </button>
-        </Dropdown>
+        <Link
+          to="/trash"
+          className={`side-trash${section === 'trash' ? ' on' : ''}`}
+          onClick={(event) => {
+            if (!canNavigate()) event.preventDefault();
+          }}
+        >
+          <DeleteOutlined />
+          <span className="nav-label">{t('回收站')}</span>
+          {!rail && <span className="count">{trashCount}</span>}
+        </Link>
+
+        {rail && <div className="side-user-rail">{userAvatar}</div>}
       </aside>
+
+      <div
+        className="pane-splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t('调整导航栏宽度')}
+        onPointerDown={sideWidth.startDrag}
+      />
 
       <div className="main">
         <SessionBar />
@@ -269,31 +336,26 @@ export function AppShell() {
             )}
           </div>
           <span className="sp" />
-          <button type="button" className="search-entry" onClick={() => setSearchOpen(true)}>
-            <SearchOutlined />
-            搜索笔记
-            <span className="kbd">Ctrl K</span>
-          </button>
           <div className="top-actions">
             <Dropdown menu={langMenu} trigger={['click']} placement="bottomRight">
-              <Tooltip title={`界面语言：${LANG_LABEL[uiLang]}`}>
-                <button type="button" className="icon-btn" aria-label="界面语言">
-                  <GlobalOutlined />
+              <Tooltip title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}>
+                <button type="button" className="icon-btn" aria-label={t('界面语言')}>
+                  <TranslationOutlined />
                 </button>
               </Tooltip>
             </Dropdown>
-            <Tooltip title={theme === 'light' ? '切换到暗色' : '切换到浅色'}>
+            <Tooltip title={theme === 'light' ? t('切换到暗色') : t('切换到浅色')}>
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="切换主题"
+                aria-label={t('切换主题')}
                 onClick={async () => {
                   const next = theme === 'light' ? 'dark' : 'light';
                   applyTheme(next);
                   try {
                     await saveProfile({ theme: next });
                   } catch {
-                    toast('主题偏好保存失败，本次仅在本机生效', 'error');
+                    toast(t('主题偏好保存失败，本次仅在本机生效'), 'error');
                   }
                 }}
               >
@@ -317,6 +379,7 @@ export function AppShell() {
 
 function SessionBar() {
   const { session } = useAuth();
+  const { t } = useI18n();
   const [, force] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => force((value) => value + 1), 30_000);
@@ -328,14 +391,14 @@ function SessionBar() {
   const minutes = Math.max(0, Math.ceil(remaining / 60_000));
   return (
     <div className="session-bar">
-      会话将在 {minutes} 分钟后结束
+      {t('会话将在 {minutes} 分钟后结束', { minutes })}
       <span className="sp" />
       <button
         type="button"
         className="btn sm"
         onClick={() => window.dispatchEvent(new CustomEvent('cloudjian:save'))}
       >
-        立即保存
+        {t('立即保存')}
       </button>
     </div>
   );

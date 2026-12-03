@@ -1,0 +1,90 @@
+import type { EditorView } from '@codemirror/view';
+
+/** 选区包裹：选中文本加前后标记；无选区时插入占位文本并选中。 */
+export function wrapInline(view: EditorView, before: string, after = before, placeholder = '文本') {
+  const { from, to } = view.state.selection.main;
+  const selected = view.state.sliceDoc(from, to);
+  const text = selected || placeholder;
+  view.dispatch({
+    changes: { from, to, insert: `${before}${text}${after}` },
+    selection: { anchor: from + before.length, head: from + before.length + text.length },
+  });
+  view.focus();
+}
+
+function selectedLines(view: EditorView) {
+  const { from, to } = view.state.selection.main;
+  const first = view.state.doc.lineAt(from);
+  const last = view.state.doc.lineAt(to);
+  const lines = [];
+  for (let n = first.number; n <= last.number; n += 1) lines.push(view.state.doc.line(n));
+  return lines;
+}
+
+/** 行首标记（引用、列表）：全部已带标记时移除，否则补齐。 */
+export function toggleLinePrefix(view: EditorView, prefix: string) {
+  const lines = selectedLines(view);
+  const allPrefixed = lines.every((line) => line.text.startsWith(prefix));
+  view.dispatch({
+    changes: lines.map((line) =>
+      allPrefixed
+        ? { from: line.from, to: line.from + prefix.length, insert: '' }
+        : { from: line.from, insert: prefix },
+    ),
+  });
+  view.focus();
+}
+
+/** 标题：同一级别再点一次取消，跨级别直接替换。 */
+export function toggleHeading(view: EditorView, level: number) {
+  const prefix = `${'#'.repeat(level)} `;
+  const changes = selectedLines(view).map((line) => {
+    const match = /^#{1,6}\s+/.exec(line.text);
+    if (!match) return { from: line.from, insert: prefix };
+    if (match[0] === prefix) return { from: line.from, to: line.from + match[0].length, insert: '' };
+    return { from: line.from, to: line.from + match[0].length, insert: prefix };
+  });
+  view.dispatch({ changes });
+  view.focus();
+}
+
+/** 代码块：包裹选区，无选区时插入空块并把光标放进块内。 */
+export function insertCodeBlock(view: EditorView) {
+  const { from, to } = view.state.selection.main;
+  const selected = view.state.sliceDoc(from, to);
+  const body = selected || '';
+  const insert = `\`\`\`\n${body}\n\`\`\``;
+  const anchor = from + 4;
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor, head: anchor + body.length },
+  });
+  view.focus();
+}
+
+/** 在光标处插入一段独立的块（如思维导图），自动与上下文空行分隔。 */
+export function insertBlock(view: EditorView, block: string) {
+  const { from, to } = view.state.selection.main;
+  const before = from > 0 ? view.state.sliceDoc(from - 1, from) : '';
+  const after = to < view.state.doc.length ? view.state.sliceDoc(to, to + 1) : '';
+  const content = `${before && before !== '\n' ? '\n\n' : ''}${block}${after && after !== '\n' ? '\n\n' : '\n'}`;
+  view.dispatch({
+    changes: { from, to, insert: content },
+    selection: { anchor: from + content.length },
+  });
+  view.focus();
+}
+
+/** 链接：有选区用选区作文本，否则插入占位；选中 URL 位置便于直接替换。 */
+export function insertLink(view: EditorView, placeholder = '链接文字') {
+  const { from, to } = view.state.selection.main;
+  const selected = view.state.sliceDoc(from, to) || placeholder;
+  const url = 'https://';
+  const insert = `[${selected}](${url})`;
+  const urlStart = from + selected.length + 3;
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: urlStart, head: urlStart + url.length },
+  });
+  view.focus();
+}

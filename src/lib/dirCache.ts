@@ -25,13 +25,13 @@ function load(userUuid: string): Store {
   }
 }
 
-/** 目录树本地缓存：先渲染上次结果，再后台刷新。 */
+/** 笔记本树本地缓存：先渲染上次结果，再后台刷新。 */
 export function readDirCache(userUuid: string, path: string): DirItem[] | undefined {
   const entry = load(userUuid)[path];
   return Array.isArray(entry?.items) ? entry.items : undefined;
 }
 
-/** 目录被改名或删除后整份作废：旧路径的 key 不会再被读到，留着只会误导下一次渲染。 */
+/** 笔记本被改名或删除后整份作废：旧路径的 key 不会再被读到，留着只会误导下一次渲染。 */
 export function clearDirCache(userUuid: string): void {
   try {
     localStorage.removeItem(key(userUuid));

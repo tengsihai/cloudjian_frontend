@@ -1,4 +1,5 @@
 import { request } from './http';
+import { localizeVars } from './i18n';
 import type {
   AdminUser,
   AssetItem,
@@ -76,6 +77,8 @@ export const realApi = {
     share_id?: string;
     path?: string;
     depth?: number;
+    sort?: 'name' | 'created' | 'updated';
+    sort_dir?: 'asc' | 'desc';
   }): Promise<{ items: DirItem[] }> {
     const res = await request<{ items: DirItem[] }>('GET', '/dirs', {
       query: {
@@ -83,6 +86,8 @@ export const realApi = {
         share_id: params.share_id,
         path: params.path,
         depth: params.depth,
+        sort: params.sort,
+        sort_dir: params.sort_dir,
       },
     });
     return { items: res.data.items };
@@ -115,34 +120,41 @@ export const realApi = {
 
   async getNotes(params: {
     category_path?: string;
+    scope?: 'mine' | 'shared';
     all?: boolean;
+    include?: 'snippet';
     sort?: 'updated' | 'created' | 'title';
+    sort_dir?: 'asc' | 'desc';
     tag?: string;
     page?: number;
     page_size?: number;
   }): Promise<NotePage> {
-    const res = await request<{
-      items: Array<Omit<NoteSummary, 'relative_path' | 'share_root_name' | 'share_id' | 'level'>>;
-      page: number;
-      page_size: number;
-      has_more: boolean;
-    }>('GET', '/notes', {
-      query: {
-        category_path: params.all ? undefined : (params.category_path ?? ''),
-        sort: params.sort,
-        tag: params.tag,
-        page: params.page,
-        page_size: params.page_size,
+    const res = await request<{ items: NoteSummary[]; page: number; page_size: number; has_more: boolean }>(
+      'GET',
+      '/notes',
+      {
+        query: {
+          scope: params.scope,
+          category_path: params.all || params.scope === 'shared' ? undefined : (params.category_path ?? ''),
+          all: params.all ? 'true' : undefined,
+          include: params.include,
+          sort: params.sort,
+          sort_dir: params.sort_dir,
+          tag: params.tag,
+          page: params.page,
+          page_size: params.page_size,
+        },
       },
-    });
+    );
     return {
       ...res.data,
       items: res.data.items.map((item) => ({
         ...item,
-        relative_path: item.category_path,
-        share_root_name: null,
-        share_id: null,
-        level: 'owner' as const,
+        relative_path: item.relative_path ?? item.category_path,
+        share_root_name: item.share_root_name ?? null,
+        share_id: item.share_id ?? null,
+        level: item.level ?? 'owner',
+        owner_name: item.owner_name ?? null,
       })),
     };
   },
@@ -191,6 +203,53 @@ export const realApi = {
 
   async deleteNote(noteId: string): Promise<void> {
     await request<null>('DELETE', `/notes/${encodeURIComponent(noteId)}`);
+  },
+
+  /** 移动/复制到其他笔记本；真实接口需后端提供对应路由。 */
+  async moveNote(input: { note_id: string; category_path: string }): Promise<NoteSummary> {
+    await request<{ note_id: string }>('POST', `/notes/${encodeURIComponent(input.note_id)}/move`, {
+      body: { category_path: input.category_path },
+    });
+    return asSummary(await this.getNote(input.note_id));
+  },
+
+  async copyNote(input: { note_id: string; category_path: string }): Promise<NoteSummary> {
+    const res = await request<{ note_id: string }>('POST', `/notes/${encodeURIComponent(input.note_id)}/copy`, {
+      body: { category_path: input.category_path },
+    });
+    return asSummary(await this.getNote(res.data.note_id));
+  },
+
+  async createExport(input: {
+    note_id?: string;
+    category_path?: string;
+    recursive?: boolean;
+  }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
+    const res = await request<{ job_id?: string; download_url?: string; expires_at?: number }>(
+      'POST',
+      '/exports',
+      { body: input },
+    );
+    return res.data;
+  },
+
+  async getExport(jobId: string): Promise<{ download_url?: string; expires_at?: number; status?: string }> {
+    const res = await request<{ download_url?: string; expires_at?: number; status?: string }>(
+      'GET',
+      `/exports/${encodeURIComponent(jobId)}`,
+    );
+    return res.data;
+  },
+
+  async getAccessLogs(): Promise<{
+    current: { ip: string; location: string };
+    items: Array<{ log_id: string; app: string; accessed_at: number; ip: string; location: string }>;
+  }> {
+    const res = await request<{
+      current: { ip: string; location: string };
+      items: Array<{ log_id: string; app: string; accessed_at: number; ip: string; location: string }>;
+    }>('GET', '/profile/access-logs');
+    return res.data;
   },
 
   async setVisibility(noteId: string, visibility: Visibility): Promise<{ job_id: string }> {
@@ -379,6 +438,7 @@ export const realApi = {
       status: res.data.status,
       created_at: Date.now(),
       last_login_at: null,
+      last_login_ip: null,
     };
   },
 
@@ -400,6 +460,7 @@ export const realApi = {
       status: res.data.status,
       created_at: existing?.created_at ?? 0,
       last_login_at: existing?.last_login_at ?? null,
+      last_login_ip: existing?.last_login_ip ?? null,
     };
   },
 
@@ -464,7 +525,7 @@ export const realApi = {
       headers: presign.headers,
       body: file,
     });
-    if (!res.ok) throw new Error(`图片上传失败（${res.status}）`);
+    if (!res.ok) throw new Error(localizeVars('图片上传失败（{status}）', { status: res.status }));
     return {
       preview_url: URL.createObjectURL(file),
       etag: (res.headers.get('etag') ?? '').replace(/"/g, ''),

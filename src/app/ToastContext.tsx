@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { localize } from '../lib/i18n';
 
 type ToastKind = 'info' | 'error';
 
@@ -50,6 +51,6 @@ export function useToast() {
 }
 
 export function errorText(err: unknown) {
-  if (err instanceof Error && err.message) return err.message;
-  return '请求失败，请稍后重试';
+  if (err instanceof Error && err.message) return localize(err.message);
+  return localize('请求失败，请稍后重试');
 }

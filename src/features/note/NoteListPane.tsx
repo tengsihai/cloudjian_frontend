@@ -1,0 +1,401 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { Dropdown, Tooltip } from 'antd';
+import type { MenuProps } from 'antd';
+import {
+  BookOutlined,
+  CloudDownloadOutlined,
+  FileAddOutlined,
+  MoreOutlined,
+  SortAscendingOutlined,
+} from '@ant-design/icons';
+import { api } from '../../lib/api';
+import { requestNewNote } from '../../lib/events';
+import { downloadUrl, formatDateTime } from '../../lib/format';
+import { baseName } from '../../lib/paths';
+import type { NoteSummary } from '../../lib/types';
+import { usePreferences } from '../../app/PreferencesContext';
+import { useI18n } from '../../app/useI18n';
+import { useTaskCenter } from '../../app/TaskCenter';
+import { errorText, useToast } from '../../app/ToastContext';
+import { ConfirmDialog, Modal } from '../../components/Overlays';
+import { MenuLabel } from '../../components/MenuLabel';
+import { TransferNoteModal } from './TransferNoteModal';
+
+type NoteSortKey = 'name' | 'created' | 'updated';
+type SortDir = 'asc' | 'desc';
+
+const SORT_KEY = 'cloudjian.sort.notes';
+const SORT_DIR_KEY = 'cloudjian.sort.notes.dir';
+
+function readSort(): { sort: NoteSortKey; sortDir: SortDir } {
+  const sort = localStorage.getItem(SORT_KEY);
+  const dir = localStorage.getItem(SORT_DIR_KEY);
+  return {
+    sort: sort === 'name' || sort === 'created' ? sort : 'updated',
+    sortDir: dir === 'asc' ? 'asc' : 'desc',
+  };
+}
+
+function apiSort(sort: NoteSortKey): 'title' | 'created' | 'updated' {
+  return sort === 'name' ? 'title' : sort;
+}
+
+/** 三栏中的中栏：当前笔记本下的笔记列表（只显示标题与时间，不展示正文摘要）。 */
+export function NoteListPane({
+  scope,
+  dir,
+  shareId,
+  activeNoteId,
+}: {
+  scope: 'mine' | 'shared';
+  dir: string;
+  shareId: string;
+  activeNoteId: string | null;
+}) {
+  const navigate = useNavigate();
+  const { uiLang } = usePreferences();
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const { track } = useTaskCenter();
+  const queryClient = useQueryClient();
+  const [sortState, setSortState] = useState(readSort);
+  const { sort, sortDir } = sortState;
+  const [transfer, setTransfer] = useState<{ mode: 'move' | 'copy'; note: NoteSummary } | null>(null);
+  const [renameTarget, setRenameTarget] = useState<NoteSummary | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<NoteSummary | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const notes = useQuery({
+    queryKey: ['notes', 'pane', scope, dir, shareId, sort, sortDir],
+    queryFn: () =>
+      scope === 'shared'
+        ? api.getNotes({
+            scope: 'shared',
+            sort: apiSort(sort),
+            sort_dir: sortDir,
+            page_size: 100,
+          })
+        : api.getNotes({
+            category_path: dir,
+            sort: apiSort(sort),
+            sort_dir: sortDir,
+            page_size: 100,
+          }),
+  });
+
+  const items = (notes.data?.items ?? []).filter((item) => {
+    if (scope !== 'shared') return true;
+    if (shareId && item.share_id !== shareId) return false;
+    return item.category_path === dir;
+  });
+
+  function changeSort(key: NoteSortKey, direction: SortDir) {
+    localStorage.setItem(SORT_KEY, key);
+    localStorage.setItem(SORT_DIR_KEY, direction);
+    setSortState({ sort: key, sortDir: direction });
+  }
+
+  const sortMenu: MenuProps = {
+    items: [
+      { key: 'name:asc', label: <MenuLabel active={sort === 'name' && sortDir === 'asc'}>{t('名称：A → Z')}</MenuLabel> },
+      { key: 'name:desc', label: <MenuLabel active={sort === 'name' && sortDir === 'desc'}>{t('名称：Z → A')}</MenuLabel> },
+      { type: 'divider' },
+      {
+        key: 'created:desc',
+        label: <MenuLabel active={sort === 'created' && sortDir === 'desc'}>{t('创建时间：新 → 旧')}</MenuLabel>,
+      },
+      {
+        key: 'created:asc',
+        label: <MenuLabel active={sort === 'created' && sortDir === 'asc'}>{t('创建时间：旧 → 新')}</MenuLabel>,
+      },
+      {
+        key: 'updated:desc',
+        label: <MenuLabel active={sort === 'updated' && sortDir === 'desc'}>{t('更新时间：新 → 旧')}</MenuLabel>,
+      },
+      {
+        key: 'updated:asc',
+        label: <MenuLabel active={sort === 'updated' && sortDir === 'asc'}>{t('更新时间：旧 → 新')}</MenuLabel>,
+      },
+    ],
+    onClick: ({ key }) => {
+      const [nextSort, nextDir] = key.split(':') as [NoteSortKey, SortDir];
+      changeSort(nextSort, nextDir);
+    },
+  };
+
+  function open(noteId: string) {
+    const query = new URLSearchParams();
+    if (scope === 'shared') {
+      if (shareId) query.set('share', shareId);
+      query.set('dir', dir);
+      navigate(`/shared/${noteId}?${query.toString()}`);
+      return;
+    }
+    navigate(`/notes/${noteId}?dir=${encodeURIComponent(dir)}`);
+  }
+
+  function startRename(note: NoteSummary) {
+    setRenameDraft(note.title?.trim() || t('无标题文档'));
+    setRenameTarget(note);
+  }
+
+  async function submitRename() {
+    if (!renameTarget || renameBusy) return;
+    const title = renameDraft.trim();
+    if (!title) {
+      toast(t('标题不能为空'), 'error');
+      return;
+    }
+    setRenameBusy(true);
+    try {
+      const detail = await api.getNote(renameTarget.note_id);
+      await api.saveNote(renameTarget.note_id, {
+        title,
+        content: detail.content,
+        tags: detail.tags,
+        etag: detail.etag,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notes'] }),
+        queryClient.invalidateQueries({ queryKey: ['note', renameTarget.note_id] }),
+        queryClient.invalidateQueries({ queryKey: ['dirs'] }),
+      ]);
+      toast(t('已重命名'));
+      setRenameTarget(null);
+    } catch (err) {
+      toast(t('重命名失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setRenameBusy(false);
+    }
+  }
+
+  async function removeNote() {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      await api.deleteNote(deleteTarget.note_id);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notes'] }),
+        queryClient.invalidateQueries({ queryKey: ['dirs'] }),
+        queryClient.invalidateQueries({ queryKey: ['trash'] }),
+      ]);
+      toast(t('笔记已移入回收站'));
+      if (activeNoteId === deleteTarget.note_id) {
+        const query = new URLSearchParams();
+        if (scope === 'shared') {
+          if (shareId) query.set('share', shareId);
+          query.set('dir', dir);
+          navigate(`/shared?${query.toString()}`);
+        } else {
+          navigate(`/notes?dir=${encodeURIComponent(dir)}`);
+        }
+      }
+      setDeleteTarget(null);
+    } catch (err) {
+      toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
+  function exportNote(note: NoteSummary) {
+    void api
+      .createExport({ note_id: note.note_id })
+      .then((result) => {
+        if (result.download_url) downloadUrl(result.download_url);
+        else toast(t('导出任务已开始'), 'info');
+      })
+      .catch((err) => toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error'));
+  }
+
+  async function exportNotebook() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const result = await api.createExport({ category_path: dir, recursive: true });
+      if (result.job_id) {
+        const jobId = result.job_id;
+        track(jobId, t('正在导出「{name}」…', { name: baseName(dir) || t('笔记本') }), () => {
+          void api
+            .getExport(jobId)
+            .then((done) => {
+              if (done.download_url) downloadUrl(done.download_url);
+            })
+            .catch(() => undefined);
+        });
+        toast(t('已开始导出笔记本'));
+      } else if (result.download_url) {
+        downloadUrl(result.download_url);
+      }
+    } catch (err) {
+      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <div className="note-list-pane">
+      <div className="note-list-head">
+        <div className="note-list-title" title={dir}>
+          <BookOutlined />
+          <b>{baseName(dir) || t('共享笔记本')}</b>
+        </div>
+        <span className="sp" />
+        <Tooltip title={t('笔记排序')}>
+          <Dropdown menu={sortMenu} trigger={['click']} placement="bottomRight">
+            <button type="button" className="icon-btn" aria-label={t('笔记排序')}>
+              <SortAscendingOutlined />
+            </button>
+          </Dropdown>
+        </Tooltip>
+        {scope === 'mine' && (
+          <Tooltip title={t('导出笔记本')}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('导出笔记本')}
+              disabled={exporting}
+              onClick={() => void exportNotebook()}
+            >
+              <CloudDownloadOutlined />
+            </button>
+          </Tooltip>
+        )}
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('在当前笔记本新建笔记')}
+          aria-label={t('在当前笔记本新建笔记')}
+          onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
+        >
+          <FileAddOutlined />
+        </button>
+      </div>
+
+      <div className="note-list-body">
+        {notes.isLoading ? (
+          <div style={{ padding: 12 }}>
+            <div className="skeleton" style={{ width: '80%', height: 16 }} />
+            <div className="skeleton" style={{ width: '60%', height: 16, marginTop: 8 }} />
+          </div>
+        ) : notes.isError ? (
+          <p className="caption" style={{ padding: 12 }}>{errorText(notes.error)}</p>
+        ) : items.length === 0 ? (
+          <p className="caption" style={{ padding: 12 }}>{t('这个笔记本还没有笔记')}</p>
+        ) : (
+          items.map((item) => (
+            <div
+              key={item.note_id}
+              role="button"
+              tabIndex={0}
+              className={`note-row${activeNoteId === item.note_id ? ' on' : ''}`}
+              onClick={() => open(item.note_id)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') open(item.note_id);
+              }}
+            >
+              <span className="t">{item.title || t('未命名笔记')}</span>
+              <span className="m">
+                <span>{formatDateTime(item.updated_at, uiLang)}</span>
+                {item.level !== 'owner' && item.owner_name && <span>· {item.owner_name}</span>}
+                {item.level === 'owner' && (
+                  <Dropdown
+                    trigger={['click']}
+                    placement="bottomRight"
+                    menu={{
+                      items: [
+                        { key: 'rename', label: t('重命名') },
+                        { key: 'export', label: t('导出 Markdown') },
+                        { type: 'divider' as const },
+                        { key: 'move', label: t('移动到其他笔记本') },
+                        { key: 'copy', label: t('复制到其他笔记本') },
+                        { type: 'divider' as const },
+                        { key: 'delete', label: t('删除'), danger: true },
+                      ],
+                      onClick: ({ key, domEvent }) => {
+                        domEvent.stopPropagation();
+                        if (key === 'rename') startRename(item);
+                        else if (key === 'export') exportNote(item);
+                        else if (key === 'delete') setDeleteTarget(item);
+                        else setTransfer({ mode: key === 'move' ? 'move' : 'copy', note: item });
+                      },
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="note-row-more"
+                      aria-label={t('更多操作')}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <MoreOutlined />
+                    </button>
+                  </Dropdown>
+                )}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+
+      <TransferNoteModal
+        open={transfer !== null}
+        mode={transfer?.mode ?? 'move'}
+        note={transfer?.note ?? null}
+        onClose={() => setTransfer(null)}
+      />
+
+      <Modal
+        open={renameTarget !== null}
+        title={t('重命名笔记')}
+        width={420}
+        onClose={() => setRenameTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
+              {t('取消')}
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={renameBusy || !renameDraft.trim()}
+              onClick={() => void submitRename()}
+            >
+              {renameBusy ? t('保存中…') : t('保存')}
+            </button>
+          </>
+        }
+      >
+        <label className="label" htmlFor="rename-note-title">{t('标题')}</label>
+        <input
+          id="rename-note-title"
+          className="field"
+          autoFocus
+          value={renameDraft}
+          maxLength={120}
+          onChange={(event) => setRenameDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') void submitRename();
+          }}
+        />
+      </Modal>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={t('删除笔记')}
+        body={t('「{title}」会移入回收站，30 天后自动清理。', {
+          title: deleteTarget?.title || t('无标题文档'),
+        })}
+        confirmText={t('删除')}
+        busy={deleteBusy}
+        onConfirm={() => void removeNote()}
+        onClose={() => setDeleteTarget(null)}
+      />
+    </div>
+  );
+}

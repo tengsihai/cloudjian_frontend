@@ -1,5 +1,7 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
+import hljs from 'highlight.js/lib/common';
+import { mindmapShapeFromLanguage, renderMindmapSvg } from './mindmap';
 
 marked.setOptions({ gfm: true, breaks: false });
 
@@ -182,8 +184,21 @@ function escapeHtml(value: string) {
 
 const svgRenderer = new Renderer();
 svgRenderer.code = ({ text, lang }) => {
-  const language = (lang ?? '').match(/^[^\s]+/)?.[0] ?? '';
+  const fullLanguage = (lang ?? '').trim();
+  const language = fullLanguage.match(/^[^\s]+/)?.[0] ?? '';
   const normalizedLanguage = language.toLowerCase();
+
+  if (normalizedLanguage === 'mindmap') {
+    const svg = renderMindmapSvg(text, mindmapShapeFromLanguage(fullLanguage));
+    if (svg) {
+      return [
+        '<figure class="md-mindmap">',
+        `<pre><code class="language-mindmap">${escapeHtml(text)}</code></pre>`,
+        `<div class="md-mindmap-preview" role="img" aria-label="思维导图">${svg}</div>`,
+        '</figure>',
+      ].join('');
+    }
+  }
 
   if (normalizedLanguage === 'svg' || normalizedLanguage === 'image/svg+xml') {
     const sanitized = DOMPurify.sanitize(text, SVG_SANITIZE_CONFIG);
@@ -195,7 +210,13 @@ svgRenderer.code = ({ text, lang }) => {
     ].join('');
   }
 
-  const languageClass = language ? ` class="language-${escapeHtml(language)}"` : '';
+  const languageName = language ? escapeHtml(language) : '';
+  // 与源码视图同口径：按围栏语言高亮关键字；未识别语言按纯文本输出
+  if (normalizedLanguage && hljs.getLanguage(normalizedLanguage)) {
+    const highlighted = hljs.highlight(text, { language: normalizedLanguage, ignoreIllegals: true }).value;
+    return `<pre><code class="hljs language-${languageName}">${highlighted}</code></pre>`;
+  }
+  const languageClass = languageName ? ` class="language-${languageName}"` : '';
   return `<pre><code${languageClass}>${escapeHtml(text)}</code></pre>`;
 };
 

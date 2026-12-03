@@ -53,3 +53,49 @@ export function percent(done: number, total: number) {
   if (!total) return 0;
   return Math.min(100, Math.round((done / total) * 100));
 }
+
+/** Markdown 源文件大小（字节），用于文档信息展示。 */
+export function markdownSize(content: string) {
+  return new TextEncoder().encode(content ?? '').length;
+}
+
+export function formatDocSize(content: string) {
+  const size = markdownSize(content);
+  if (size < 1024) return `${size} B`;
+  return `${(size / 1024).toFixed(1)} KB`;
+}
+
+/**
+ * 取正文第一行作为文档标题：跳过空行与围栏，去掉 Markdown 标记后截断。
+ * 没有任何可用行时返回 fallback。
+ */
+export function titleFromMarkdown(content: string, fallback: string) {
+  for (const raw of (content ?? '').split(/\r?\n/)) {
+    let line = raw.trim();
+    if (!line) continue;
+    if (/^(```|~~~)/.test(line)) continue;
+    if (/^([-*_])\1{2,}$/.test(line)) continue;
+    line = line
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/^>\s*/, '')
+      .replace(/^([-*+]|\d+\.)\s+/, '')
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/`{1,3}/g, '')
+      .replace(/(\*\*|__)(.*?)\1/g, '$2')
+      .replace(/~~(.*?)~~/g, '$1')
+      .replace(/(\*|_)(.*?)\1/g, '$2')
+      .replace(/<[^>]+>/g, '')
+      .trim();
+    if (line) return line.slice(0, 120);
+  }
+  return fallback;
+}
+
+export function downloadUrl(url: string, filename?: string) {
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  if (filename) anchor.download = filename;
+  anchor.rel = 'noopener';
+  anchor.click();
+}

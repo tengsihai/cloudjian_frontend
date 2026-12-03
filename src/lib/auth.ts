@@ -199,11 +199,14 @@ export function roleFromSession(session: AuthSession | null): Role {
 }
 
 /** 8–20 位，含大写、小写、数字；不强制符号（03-需求文档「认证与账号」）。 */
-export function validatePassword(password: string): string | null {
-  if (password.length < 8 || password.length > 20) return '密码长度需为 8–20 位';
-  if (!/[A-Z]/.test(password)) return '密码需包含大写字母';
-  if (!/[a-z]/.test(password)) return '密码需包含小写字母';
-  if (!/[0-9]/.test(password)) return '密码需包含数字';
+export function validatePassword(
+  password: string,
+  t: (zh: string) => string = (zh) => zh,
+): string | null {
+  if (password.length < 8 || password.length > 20) return t('密码长度需为 8–20 位');
+  if (!/[A-Z]/.test(password)) return t('密码需包含大写字母');
+  if (!/[a-z]/.test(password)) return t('密码需包含小写字母');
+  if (!/[0-9]/.test(password)) return t('密码需包含数字');
   return null;
 }
 

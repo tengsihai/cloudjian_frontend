@@ -1,4 +1,5 @@
 import { api } from './api';
+import { localize, localizeVars } from './i18n';
 import { sanitizeSvg } from './markdown';
 import type { Visibility } from './types';
 
@@ -15,6 +16,23 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 const previewCache = new Map<string, { url: string; expiresAt: number | null }>();
+const urlOwners = new Map<string, string>();
+
+/** 记录图片 CDN 地址与 asset_id 的对应关系，便于从正文里的 http 地址反查图片。 */
+export function rememberAssetUrl(assetId: string, url: string | null | undefined) {
+  if (assetId && url) urlOwners.set(url, assetId);
+}
+
+export function assetIdForUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const direct = urlOwners.get(url);
+  if (direct) return direct;
+  const asset = url.match(/asset:\/\/([^/?#]+)/i);
+  if (asset) return asset[1];
+  // CDN 地址：/users/{uuid}/assets/public/{note_id}/{asset_id}/{filename}
+  const cdn = url.match(/\/assets\/(?:public|private)\/[^/]+\/([0-9A-HJKMNP-TV-Z]{26})\//i);
+  return cdn?.[1] ?? null;
+}
 
 function extensionOf(filename: string) {
   return filename.split('.').pop()?.toLowerCase() ?? '';
@@ -27,10 +45,18 @@ export function imageAccept() {
 export function validateImageFile(file: File): { ok: true; content_type: string } | { ok: false; message: string } {
   const content_type = CONTENT_TYPES[extensionOf(file.name)] ?? file.type;
   if (!content_type || !Object.values(CONTENT_TYPES).includes(content_type)) {
-    return { ok: false, message: `${file.name || '图片'} 格式不支持，仅支持 PNG、JPG、GIF、WebP、SVG` };
+    return {
+      ok: false,
+      message: localizeVars('{name} 格式不支持，仅支持 PNG、JPG、GIF、WebP、SVG', {
+        name: file.name || localize('图片文件'),
+      }),
+    };
   }
   if (file.size > MAX_IMAGE_SIZE) {
-    return { ok: false, message: `${file.name || '图片'} 超过 10MB` };
+    return {
+      ok: false,
+      message: localizeVars('{name} 超过 10MB', { name: file.name || localize('图片文件') }),
+    };
   }
   return { ok: true, content_type };
 }
@@ -59,6 +85,7 @@ export function cacheAssetPreview(
 ): void {
   if (!url) return;
   previewCache.set(assetId, { url, expiresAt: expiresAt ?? null });
+  rememberAssetUrl(assetId, url);
 }
 
 export async function resolveAssetPreview(
@@ -104,11 +131,14 @@ export async function uploadImage(
     preview_url: uploaded.preview_url,
   });
   cacheAssetPreview(registered.asset_id, registered.preview_url);
+  rememberAssetUrl(registered.asset_id, registered.url);
+  // 图片一律公开：正文直接写 CDN 的 http 地址，导出与公开页拿到的也是同一个地址。
+  const href = /^https?:/i.test(registered.url) ? registered.url : `asset://${registered.asset_id}`;
   return {
     filename: prepared.file.name,
     asset_id: registered.asset_id,
     preview_url: registered.preview_url,
-    markdown: `![${prepared.file.name}](asset://${registered.asset_id})`,
+    markdown: `![${prepared.file.name}](${href})`,
   };
 }
 
@@ -128,10 +158,31 @@ export async function hydrateAssetImages(
         image.src = url;
       } else {
         image.removeAttribute('src');
-        image.alt = `${image.alt}（图片暂不可用）`;
+        image.alt = `${image.alt}${localize('（图片暂不可用）')}`;
       }
     }),
   );
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** 从正文中移除一张图片的引用；返回新正文。 */
+export function removeImageReference(content: string, src: string, assetId?: string | null) {
+  const candidates = new Set<string>();
+  if (assetId) candidates.add(`asset://${assetId}`);
+  if (src) candidates.add(src);
+  let next = content;
+  for (const candidate of candidates) {
+    const pattern = new RegExp(
+      `!\\[[^\\]]*\\]\\(${escapeRegExp(candidate)}(?:\\s+"[^"]*")?\\)[ \\t]*\\n?`,
+      'g',
+    );
+    next = next.replace(pattern, '');
+  }
+  next = next.replace(/\n{3,}/g, '\n\n');
+  return content.endsWith('\n') && !next.endsWith('\n') ? `${next}\n` : next;
 }
 
 export function insertImageBlocks(
