@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '../../components/Overlays';
 import {
   DEFAULT_MINDMAP,
+  nodeShapeOf,
   renderMindmapSvg,
+  withNodeShape,
   type MindNodeShape,
 } from '../../lib/mindmap';
 import { useI18n } from '../../app/useI18n';
@@ -43,7 +45,6 @@ export function MindMapModal({
   const { t } = useI18n();
   const previewRef = useRef<HTMLDivElement>(null);
   const [outline, setOutline] = useState(DEFAULT_MINDMAP);
-  const [shape, setShape] = useState<MindNodeShape>('rounded');
   const [selected, setSelected] = useState(0);
   const [zoom, setZoom] = useState(100);
   /** 点选节点后在画布上就地弹出的快捷操作条。 */
@@ -52,7 +53,6 @@ export function MindMapModal({
   useEffect(() => {
     if (open) {
       setOutline(DEFAULT_MINDMAP);
-      setShape('rounded');
       setSelected(0);
       setZoom(100);
       setNodeMenu(null);
@@ -60,7 +60,19 @@ export function MindMapModal({
   }, [open]);
 
   const lines = useMemo(() => outline.split(/\r?\n/), [outline]);
-  const svg = renderMindmapSvg(outline, shape, selected);
+  const svg = renderMindmapSvg(outline, 'rounded', selected);
+  const selectedLine = lines[Math.min(selected, lines.length - 1)] ?? '';
+  const selectedShape = nodeShapeOf(selectedLine) ?? 'rounded';
+
+  /** 形状只改当前选中节点；选回圆角即恢复默认，不写后缀。 */
+  function changeShape(next: MindNodeShape) {
+    const index = Math.min(selected, lines.length - 1);
+    updateLines(
+      lines.map((line, lineIndex) =>
+        lineIndex === index ? withNodeShape(line, next === 'rounded' ? null : next) : line,
+      ),
+    );
+  }
 
   function updateLines(next: string[], nextSelected?: number) {
     setOutline(next.join('\n'));
@@ -156,7 +168,7 @@ export function MindMapModal({
             className="btn primary"
             disabled={!svg}
             onClick={() => {
-              onInsert(outline, shape);
+              onInsert(outline, 'rounded');
               onClose();
             }}
           >
@@ -208,13 +220,13 @@ export function MindMapModal({
             {t('适应')}
           </button>
         </div>
-        <label className="row" style={{ gap: 6 }}>
-          <span className="caption">{t('节点形状')}</span>
+        <label className="row" style={{ gap: 6 }} title={t('只作用于选中的节点')}>
+          <span className="caption">{t('选中节点形状')}</span>
           <select
             className="select"
-            value={shape}
+            value={selectedShape}
             onChange={(event) => {
-              setShape(event.target.value as MindNodeShape);
+              changeShape(event.target.value as MindNodeShape);
               setNodeMenu(null);
             }}
           >

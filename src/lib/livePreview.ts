@@ -812,7 +812,8 @@ export function livePreview(handlers: LivePreviewHandlers) {
     }
 
     update(update: ViewUpdate) {
-      if (update.docChanged || update.selectionSet || update.viewportChanged) {
+      // 装饰覆盖全文、与视口无关；滚动时重建整份装饰会让图片组件反复卸载重挂，表现为闪屏。
+      if (update.docChanged || update.selectionSet) {
         this.decorations = buildDecorations(update.view, handlers);
       }
     }
