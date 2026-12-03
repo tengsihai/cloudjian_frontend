@@ -590,15 +590,21 @@ export function NoteEditor({
     <>
       <div className="editor-scroll">
         <div className="editor-inner">
-          {canEdit && mode === 'preview' && (
+          {canEdit && (
             <div className="editor-corner">
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => setMode(initialMode(profile.editor_mode))}
-              >
-                <EditOutlined /> {t('编辑')}
-              </button>
+              {mode === 'preview' ? (
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => setMode(initialMode(profile.editor_mode))}
+                >
+                  <EditOutlined /> {t('编辑')}
+                </button>
+              ) : (
+                <button type="button" className="btn sm" onClick={() => setMode('preview')}>
+                  <EyeOutlined /> {t('预览')}
+                </button>
+              )}
             </div>
           )}
           {draft && (
@@ -730,9 +736,6 @@ export function NoteEditor({
                   </button>
                   <button type="button" className={mode === 'code' ? 'on' : ''} onClick={() => setMode('code')}>
                     {t('代码')}
-                  </button>
-                  <button type="button" onClick={() => setMode('preview')}>
-                    <EyeOutlined /> {t('预览')}
                   </button>
                 </div>
               )
