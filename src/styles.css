@@ -2751,6 +2751,7 @@ input[type="checkbox"] {
 .mindmap-preview {
   position: relative;
   display: block;
+  user-select: none;
   height: clamp(360px, 62vh, 680px);
   overflow: auto;
   padding: 12px;
@@ -3149,12 +3150,54 @@ input[type="checkbox"] {
 }
 
 .mindmap-preview .mind-node {
+  cursor: grab;
+}
+
+.mindmap-preview .mind-root {
   cursor: pointer;
 }
 
 /* 悬停时给文字节点补一层浅底，方便识别可点区域。 */
 .mindmap-preview .mind-node:hover rect {
   fill: var(--hover);
+}
+
+.mindmap-preview.dragging,
+.mindmap-preview.dragging .mind-node {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.mindmap-preview .mind-node.drop rect {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+/* 节点外侧的「＋」：悬停或选中时出现，点一下加子节点并就地改名。 */
+.mindmap-preview .mind-add {
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+
+.mindmap-preview .mind-node:hover .mind-add,
+.mindmap-preview .mind-node.on .mind-add {
+  opacity: 1;
+}
+
+.mind-node-input {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  padding: 0 8px;
+  border: 1.5px solid var(--accent);
+  border-radius: 6px;
+  outline: none;
+  background: var(--surface);
+  color: var(--ink-1);
+  font-family: var(--font);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .mindmap-preview .mind-node:focus {
