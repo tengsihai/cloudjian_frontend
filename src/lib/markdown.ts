@@ -1,7 +1,11 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
-import { mindmapShapeFromLanguage, renderMindmapSvg } from './mindmap';
+import {
+  mindmapDirectionFromLanguage,
+  mindmapShapeFromLanguage,
+  renderMindmapSvg,
+} from './mindmap';
 
 marked.setOptions({ gfm: true, breaks: false });
 
@@ -189,7 +193,12 @@ svgRenderer.code = ({ text, lang }) => {
   const normalizedLanguage = language.toLowerCase();
 
   if (normalizedLanguage === 'mindmap') {
-    const svg = renderMindmapSvg(text, mindmapShapeFromLanguage(fullLanguage));
+    const svg = renderMindmapSvg(
+      text,
+      mindmapShapeFromLanguage(fullLanguage),
+      undefined,
+      mindmapDirectionFromLanguage(fullLanguage),
+    );
     if (svg) {
       return [
         '<figure class="md-mindmap">',
@@ -226,7 +235,7 @@ svgRenderer.image = ({ href, title, text }) => {
   const label = title ? ` title="${escapeHtml(title)}"` : '';
 
   if (assetId) {
-    return `<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="${alt}" data-asset-id="${escapeHtml(assetId)}"${label} loading="lazy" />`;
+    return `<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="${alt}" data-asset-id="${escapeHtml(assetId)}"${label} />`;
   }
 
   return `<img src="${escapeHtml(href ?? '')}" alt="${alt}"${label} />`;

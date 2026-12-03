@@ -1204,13 +1204,10 @@ body.pane-resizing {
 
 /* 模式栏与格式栏一起吸顶：正文滚到下方时工具栏仍然可见。 */
 .editor-sticky {
-  position: sticky;
-  top: 56px;
-  z-index: 6;
+  flex: none;
   margin-top: 14px;
   border-radius: var(--r-md) var(--r-md) 0 0;
   background: var(--surface);
-  box-shadow: 0 8px 16px -14px rgba(16, 24, 40, 0.4);
 }
 
 .editor-toolbar {
@@ -1346,6 +1343,8 @@ body.pane-resizing {
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   overflow-wrap: anywhere;
   padding: 18px 24px 40px;
   color: var(--ink-1);
@@ -2561,6 +2560,8 @@ input[type="checkbox"] {
 
 .md-cm .cm-scroller {
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 /* ── Index rebuild banner ─────────────────────────────────── */
@@ -2896,10 +2897,8 @@ input[type="checkbox"] {
 
 /* 标题与右上角「编辑 / 预览」一起吸顶，和下方工具栏组成常驻头部。 */
 .editor-title-bar {
-  position: sticky;
-  top: 0;
-  z-index: 8;
   display: flex;
+  flex: none;
   align-items: center;
   gap: 12px;
   height: 56px;

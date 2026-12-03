@@ -35,7 +35,7 @@ import {
   removeImageReference,
   uploadImage,
 } from '../../lib/assets';
-import { mindmapBlock, type MindNodeShape } from '../../lib/mindmap';
+import { mindmapBlock, type MindDirection } from '../../lib/mindmap';
 import { formatDateTime, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { livePreview } from '../../lib/livePreview';
@@ -460,8 +460,8 @@ export function NoteEditor({
     });
   }
 
-  function insertMindmap(outline: string, shape: MindNodeShape) {
-    const block = mindmapBlock(outline, shape);
+  function insertMindmap(outline: string, direction: MindDirection) {
+    const block = mindmapBlock(outline, 'rounded', direction);
     const view = viewRef.current;
     if (view) {
       insertBlock(view, block);
