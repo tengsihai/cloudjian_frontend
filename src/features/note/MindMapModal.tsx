@@ -44,12 +44,14 @@ export function MindMapModal({
   const [outline, setOutline] = useState(DEFAULT_MINDMAP);
   const [shape, setShape] = useState<MindNodeShape>('rounded');
   const [selected, setSelected] = useState(0);
+  const [zoom, setZoom] = useState(100);
 
   useEffect(() => {
     if (open) {
       setOutline(DEFAULT_MINDMAP);
       setShape('rounded');
       setSelected(0);
+      setZoom(100);
     }
   }, [open]);
 
@@ -101,7 +103,8 @@ export function MindMapModal({
     <Modal
       open={open}
       title={t('插入思维导图')}
-      width={860}
+      className="mindmap-modal"
+      width="min(1360px, 96vw)"
       onClose={onClose}
       footer={
         <>
@@ -126,6 +129,30 @@ export function MindMapModal({
         <button type="button" className="btn sm" onClick={addRoot}>＋ {t('结构')}</button>
         <button type="button" className="btn sm" onClick={removeNode}>{t('删除节点')}</button>
         <span className="sp" />
+        <div className="mindmap-zoom" role="group" aria-label={t('缩放')}>
+          <button
+            type="button"
+            className="btn sm"
+            aria-label={t('缩小')}
+            title={t('缩小')}
+            onClick={() => setZoom((value) => Math.max(50, value - 25))}
+          >
+            −
+          </button>
+          <span className="caption">{zoom}%</span>
+          <button
+            type="button"
+            className="btn sm"
+            aria-label={t('放大')}
+            title={t('放大')}
+            onClick={() => setZoom((value) => Math.min(400, value + 25))}
+          >
+            ＋
+          </button>
+          <button type="button" className="btn sm" onClick={() => setZoom(100)}>
+            {t('适应')}
+          </button>
+        </div>
         <label className="row" style={{ gap: 6 }}>
           <span className="caption">{t('节点形状')}</span>
           <select
@@ -160,7 +187,11 @@ export function MindMapModal({
           }}
         >
           {svg ? (
-            <div dangerouslySetInnerHTML={{ __html: svg }} />
+            <div
+              className="mindmap-canvas"
+              style={{ width: `${zoom}%` }}
+              dangerouslySetInnerHTML={{ __html: svg }}
+            />
           ) : (
             <span className="caption">{t('输入大纲后可预览导图')}</span>
           )}

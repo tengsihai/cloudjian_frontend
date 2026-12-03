@@ -2642,16 +2642,20 @@ input[type="checkbox"] {
   background: var(--surface);
 }
 
+.modal.mindmap-modal {
+  max-width: 96vw;
+  max-height: 94vh;
+}
+
 .mindmap-editor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(240px, 0.6fr) minmax(0, 1.9fr);
   gap: 14px;
   align-items: stretch;
 }
 
 .mindmap-source {
-  min-height: 320px;
-  height: 100%;
+  height: clamp(360px, 62vh, 680px);
   padding: 10px 12px;
   font-family: var(--mono);
   font-size: 13px;
@@ -2660,11 +2664,8 @@ input[type="checkbox"] {
 }
 
 .mindmap-preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 320px;
-  max-height: 460px;
+  display: block;
+  height: clamp(360px, 62vh, 680px);
   overflow: auto;
   padding: 12px;
   border: 1px solid var(--subtle);
@@ -2672,9 +2673,26 @@ input[type="checkbox"] {
   background: var(--base);
 }
 
+.mindmap-canvas {
+  margin: 0 auto;
+}
+
 .mindmap-preview svg {
-  max-width: 100%;
+  display: block;
+  width: 100%;
+  max-width: none;
   height: auto;
+}
+
+.mindmap-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mindmap-zoom .btn {
+  min-width: 30px;
+  padding: 0 8px;
 }
 
 /* ── 访问记录 ─────────────────────────────────────────────── */
@@ -2981,11 +2999,28 @@ input[type="checkbox"] {
   opacity: 0.5;
 }
 
+/* 全屏看图：铺满视口可用区域，图片按比例尽量放大。 */
+.modal.lightbox-modal {
+  max-width: 96vw;
+  max-height: 94vh;
+  overflow: hidden;
+}
+
+.lightbox-modal .modal-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
 .image-lightbox {
   display: block;
+  width: auto;
+  height: auto;
   max-width: 100%;
-  max-height: 72vh;
+  max-height: calc(94vh - 92px);
   margin: 0 auto;
+  object-fit: contain;
   border-radius: var(--r-sm);
 }
 

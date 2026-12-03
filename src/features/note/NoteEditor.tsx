@@ -918,7 +918,8 @@ export function NoteEditor({
       <Modal
         open={lightbox !== null}
         title={lightbox?.alt || t('图片')}
-        width={960}
+        className="lightbox-modal"
+        width="min(1600px, 96vw)"
         onClose={() => setLightbox(null)}
       >
         {lightbox && <img className="image-lightbox" src={lightbox.src} alt={lightbox.alt} />}

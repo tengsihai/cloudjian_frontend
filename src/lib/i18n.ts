@@ -803,6 +803,11 @@ const enExtra: Dict = {
     'One node per line; indent with two spaces per level. You can keep editing the source afterwards.',
   '思维导图大纲': 'Mind map outline',
   '输入大纲后可预览导图': 'Enter an outline to preview the mind map',
+  '缩放': 'Zoom',
+  '缩小': 'Zoom out',
+  '放大': 'Zoom in',
+  '适应': 'Fit',
+  '导出': 'Export',
 
   // ── 昵称与安全设置 ──
   '安全设置': 'Security',
@@ -1204,6 +1209,11 @@ const jaExtra: Dict = {
     '1 行に 1 ノード、半角スペース 2 つで階層を表します。挿入後もソースで編集できます。',
   '思维导图大纲': 'マインドマップのアウトライン',
   '输入大纲后可预览导图': 'アウトラインを入力するとプレビューできます',
+  '缩放': 'ズーム',
+  '缩小': '縮小',
+  '放大': '拡大',
+  '适应': 'フィット',
+  '导出': 'エクスポート',
   '安全设置': 'セキュリティ',
   '昵称': 'ニックネーム',
   '例如：小王': '例：アレックス',
