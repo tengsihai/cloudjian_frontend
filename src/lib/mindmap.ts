@@ -173,11 +173,20 @@ function collectNodes(node: MindNode, out: MindNode[]) {
   node.children.forEach((child) => collectNodes(child, out));
 }
 
-function edgePath(parent: MindNode, child: MindNode) {
+function edgePath(parent: MindNode, child: MindNode, parentWidth: number) {
   const y1 = parent.y + NODE_H / 2;
   const y2 = child.y + NODE_H / 2;
-  const x1 = child.side > 0 ? parent.x + NODE_W : parent.x;
-  const x2 = child.side > 0 ? child.x : child.x + NODE_W;
+  const right = child.side > 0;
+  const parentIsRoot = parent.depth === 0;
+  // 文字节点没有可见边框：线从父节点文字末端出发，落到子节点文字开头，确保「连着」。
+  const x1 = right
+    ? parentIsRoot
+      ? parent.x + NODE_W
+      : parent.x + 10 + parentWidth + 2
+    : parentIsRoot
+      ? parent.x
+      : parent.x + NODE_W - 10 - parentWidth - 2;
+  const x2 = right ? child.x + 9 : child.x + NODE_W - 9;
   const mid = (x1 + x2) / 2;
   return `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`;
 }
@@ -260,12 +269,15 @@ export function renderMindmapSvg(
   const maxBottom = ordered.reduce((bottom, node) => Math.max(bottom, node.y + NODE_H), 0);
   const height = maxBottom + PAD;
 
+  const labelWidths = new Map<MindNode, number>();
+  for (const node of ordered) labelWidths.set(node, estimateWidth(fitLabel(node.text)));
+
   const edges: string[] = [];
   const boxes: string[] = [];
   for (const node of ordered) {
     for (const child of node.children) {
       edges.push(
-        `<path d="${edgePath(node, child)}" fill="none" stroke="${branchColor(child.branch)}" stroke-width="2" stroke-linecap="round" />`,
+        `<path d="${edgePath(node, child, labelWidths.get(node) ?? 0)}" fill="none" stroke="${branchColor(child.branch)}" stroke-width="2" stroke-linecap="round" />`,
       );
     }
     const selected = selectedLine === node.line;
