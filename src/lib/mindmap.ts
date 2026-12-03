@@ -140,28 +140,53 @@ function fitLabel(text: string) {
   return result;
 }
 
-export type MindDirection = 'right' | 'left' | 'both';
+export type MindDirection =
+  | 'right'
+  | 'left'
+  | 'both'
+  | 'up'
+  | 'down'
+  | 'right-up'
+  | 'right-down'
+  | 'left-up'
+  | 'left-down';
 
 /** 子树占用的纵向空间：叶子按一行，父节点等于所有子节点高度之和。 */
-function nodeHeight(node: MindNode): number {
+function nodeHeight(node: MindNode, rowGap = ROW_GAP): number {
   return node.children.length
-    ? node.children.reduce((sum, child) => sum + nodeHeight(child), 0)
-    : ROW_GAP;
+    ? node.children.reduce((sum, child) => sum + nodeHeight(child, rowGap), 0)
+    : rowGap;
 }
 
 /** 在给定顶端位置递归分配 y，父节点垂直居中于首尾子节点之间。 */
-function assignY(node: MindNode, top: number) {
+function assignY(node: MindNode, top: number, rowGap = ROW_GAP) {
   if (!node.children.length) {
-    node.y = top + (ROW_GAP - NODE_H) / 2;
+    node.y = top + (rowGap - NODE_H) / 2;
     return;
   }
   let cursor = top;
   for (const child of node.children) {
-    assignY(child, cursor);
-    cursor += nodeHeight(child);
+    assignY(child, cursor, rowGap);
+    cursor += nodeHeight(child, rowGap);
   }
   node.y = (node.children[0].y + node.children[node.children.length - 1].y) / 2;
 }
+
+const DIAGONAL = Math.SQRT1_2;
+/** 每种布局的方向向量、层间距与兄弟节点间距（横向/纵向/斜向各一套）。 */
+const DIRECTION_SPECS: Record<
+  Exclude<MindDirection, 'both'>,
+  { cos: number; sin: number; rowGap: number; depthStep: number }
+> = {
+  right: { cos: 1, sin: 0, rowGap: ROW_GAP, depthStep: COL_GAP },
+  left: { cos: -1, sin: 0, rowGap: ROW_GAP, depthStep: COL_GAP },
+  down: { cos: 0, sin: 1, rowGap: 200, depthStep: 96 },
+  up: { cos: 0, sin: -1, rowGap: 200, depthStep: 96 },
+  'right-down': { cos: DIAGONAL, sin: DIAGONAL, rowGap: 240, depthStep: 200 },
+  'left-down': { cos: -DIAGONAL, sin: DIAGONAL, rowGap: 240, depthStep: 200 },
+  'left-up': { cos: -DIAGONAL, sin: -DIAGONAL, rowGap: 240, depthStep: 200 },
+  'right-up': { cos: DIAGONAL, sin: -DIAGONAL, rowGap: 240, depthStep: 200 },
+};
 
 function markSide(node: MindNode, side: 1 | -1) {
   node.side = side;
@@ -191,6 +216,39 @@ function edgePath(parent: MindNode, child: MindNode, parentWidth: number) {
   return `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`;
 }
 
+/** 从文字中心沿连线的相反方向退到文字边缘，保证线贴着文字而不压字。 */
+function textAnchor(cx: number, cy: number, dx: number, dy: number, halfWidth: number) {
+  const scale = Math.min(
+    Math.max(halfWidth, 8) / (Math.abs(dx) || 1e-6),
+    (NODE_H / 2) / (Math.abs(dy) || 1e-6),
+  );
+  return [cx + dx * scale, cy + dy * scale] as const;
+}
+
+function edgePathGeneric(
+  parent: MindNode,
+  child: MindNode,
+  parentWidth: number,
+  childWidth: number,
+) {
+  const pcx = parent.x + NODE_W / 2;
+  const pcy = parent.y + NODE_H / 2;
+  const ccx = child.x + NODE_W / 2;
+  const ccy = child.y + NODE_H / 2;
+  const dx = ccx - pcx;
+  const dy = ccy - pcy;
+  const [x1, y1] = textAnchor(
+    pcx,
+    pcy,
+    dx,
+    dy,
+    parent.depth === 0 ? NODE_W / 2 : parentWidth / 2,
+  );
+  const [x2, y2] = textAnchor(ccx, ccy, -dx, -dy, childWidth / 2);
+  const mid = (x1 + x2) / 2;
+  return `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`;
+}
+
 /** 返回可直接内嵌的 SVG 字符串；输入为空时返回 null。 */
 export function renderMindmapSvg(
   source: string,
@@ -203,7 +261,6 @@ export function renderMindmapSvg(
   if (!roots.length) return null;
 
   const ordered: MindNode[] = [];
-  let width = 0;
 
   const both = direction === 'both' && roots.length === 1;
   if (both) {
@@ -244,31 +301,51 @@ export function renderMindmapSvg(
       if (node === root) continue;
       node.x = node.side > 0 ? rootX + node.depth * COL_GAP : rootX - node.depth * COL_GAP;
     }
-    width = rootX + rightDepth * COL_GAP + NODE_W + PAD;
   } else {
-    const side: 1 | -1 = direction === 'left' ? -1 : 1;
+    const spec = (DIRECTION_SPECS as Record<string, (typeof DIRECTION_SPECS)['right']>)[direction]
+      ?? DIRECTION_SPECS.right;
+    const side: 1 | -1 = spec.cos < 0 ? -1 : 1;
     let cursor = PAD;
-    let maxDepth = 0;
     for (const root of roots) {
       markSide(root, side);
-      assignY(root, cursor);
-      cursor += nodeHeight(root);
+      assignY(root, cursor, spec.rowGap);
+      cursor += nodeHeight(root, spec.rowGap);
     }
     for (const root of roots) collectNodes(root, ordered);
-    for (const node of ordered) maxDepth = Math.max(maxDepth, node.depth);
-    width = PAD * 2 + maxDepth * COL_GAP + NODE_W;
+
+    // 先在未旋转坐标系里排好（depth 沿主轴、兄弟节点沿副轴），再按方向旋转。
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
     for (const node of ordered) {
-      node.x =
-        side > 0
-          ? PAD + node.depth * COL_GAP
-          : width - PAD - NODE_W - node.depth * COL_GAP;
+      const depthPos = node.depth * spec.depthStep;
+      const siblingPos = node.y;
+      if (direction === 'left') {
+        // 纯左向只镜像横轴，保持分支从上到下的顺序。
+        node.x = -depthPos;
+        node.y = siblingPos;
+      } else {
+        node.x = depthPos * spec.cos - siblingPos * spec.sin;
+        node.y = depthPos * spec.sin + siblingPos * spec.cos;
+      }
+      minX = Math.min(minX, node.x);
+      minY = Math.min(minY, node.y);
+    }
+    for (const node of ordered) {
+      node.x += PAD - minX;
+      node.y += PAD - minY;
     }
   }
 
-  if (interactive) width += 24;
-  const maxBottom = ordered.reduce((bottom, node) => Math.max(bottom, node.y + NODE_H), 0);
-  const height = maxBottom + PAD;
+  let width = 0;
+  let height = 0;
+  for (const node of ordered) {
+    width = Math.max(width, node.x + NODE_W);
+    height = Math.max(height, node.y + NODE_H);
+  }
+  width += PAD + (interactive ? 24 : 0);
+  height += PAD;
 
+  const horizontal = direction === 'right' || direction === 'left' || direction === 'both';
   const labelWidths = new Map<MindNode, number>();
   for (const node of ordered) labelWidths.set(node, estimateWidth(fitLabel(node.text)));
 
@@ -276,8 +353,16 @@ export function renderMindmapSvg(
   const boxes: string[] = [];
   for (const node of ordered) {
     for (const child of node.children) {
+      const path = horizontal
+        ? edgePath(node, child, labelWidths.get(node) ?? 0)
+        : edgePathGeneric(
+            node,
+            child,
+            labelWidths.get(node) ?? 0,
+            labelWidths.get(child) ?? 0,
+          );
       edges.push(
-        `<path d="${edgePath(node, child, labelWidths.get(node) ?? 0)}" fill="none" stroke="${branchColor(child.branch)}" stroke-width="2" stroke-linecap="round" />`,
+        `<path d="${path}" fill="none" stroke="${branchColor(child.branch)}" stroke-width="2" stroke-linecap="round" />`,
       );
     }
     const selected = selectedLine === node.line;
@@ -287,13 +372,16 @@ export function renderMindmapSvg(
     const addButton = (() => {
       if (!interactive) return '';
       const color = branchColor(node.branch);
+      const labelWidth = estimateWidth(label);
       let cx: number;
-      if (isRoot) {
+      if (!horizontal) {
+        cx = node.x + NODE_W / 2 + labelWidth / 2 + 14;
+      } else if (isRoot) {
         cx = node.side > 0 ? node.x + NODE_W + 14 : node.x - 14;
       } else if (node.side > 0) {
-        cx = node.x + 10 + estimateWidth(label) + 14;
+        cx = node.x + 10 + labelWidth + 14;
       } else {
-        cx = node.x + NODE_W - 10 - estimateWidth(label) - 14;
+        cx = node.x + NODE_W - 10 - labelWidth - 14;
       }
       const cy = node.y + NODE_H / 2;
       return (
@@ -307,11 +395,18 @@ export function renderMindmapSvg(
     const rect = isRoot
       ? `<rect x="${node.x}" y="${node.y}" width="${NODE_W}" height="${NODE_H}" rx="${rx}" fill="${selected ? 'var(--accent-soft)' : 'var(--hover)'}" stroke="${selected ? 'var(--accent)' : 'var(--subtle)'}" stroke-width="${selected ? 2 : 1}" />`
       : `<rect x="${node.x}" y="${node.y}" width="${NODE_W}" height="${NODE_H}" rx="${rx}" fill="${selected ? 'var(--accent-soft)' : 'transparent'}" stroke="none" />`;
-    const textX = isRoot ? node.x + NODE_W / 2 : node.side > 0 ? node.x + 10 : node.x + NODE_W - 10;
-    const anchor = isRoot ? 'middle' : node.side > 0 ? 'start' : 'end';
+    const textX =
+      isRoot || !horizontal
+        ? node.x + NODE_W / 2
+        : node.side > 0
+          ? node.x + 10
+          : node.x + NODE_W - 10;
+    const anchor = isRoot || !horizontal ? 'middle' : node.side > 0 ? 'start' : 'end';
+    // 横向布局像语雀一样把文字放在连线之上；纵向/斜向保持文字居中。
+    const textY = node.y + NODE_H / 2 - (horizontal && !isRoot ? 8 : 0);
     boxes.push(
       `<g class="mind-node${isRoot ? ' mind-root' : ''}${selected ? ' on' : ''}" data-node="${node.line}" role="button" tabindex="0">${rect}` +
-        `<text x="${textX}" y="${node.y + NODE_H / 2}" text-anchor="${anchor}" dominant-baseline="central" font-size="${NODE_FONT}" font-family="var(--font)" font-weight="${isRoot ? 600 : 400}" fill="var(--ink-1)">${escapeXml(label)}</text>` +
+        `<text x="${textX}" y="${textY}" text-anchor="${anchor}" dominant-baseline="central" font-size="${NODE_FONT}" font-family="var(--font)" font-weight="${isRoot ? 600 : 400}" fill="var(--ink-1)">${escapeXml(label)}</text>` +
         `${addButton}</g>`,
     );
   }
@@ -344,6 +439,16 @@ export function mindmapShapeFromLanguage(language: string): MindNodeShape {
 
 /** 从围栏语言里解析思维导图布局方向。 */
 export function mindmapDirectionFromLanguage(language: string): MindDirection {
-  const dir = language.match(/dir=(\w+)/)?.[1];
-  return dir === 'left' || dir === 'both' ? dir : 'right';
+  const dir = language.match(/dir=([\w-]+)/)?.[1];
+  const allowed: MindDirection[] = [
+    'left',
+    'both',
+    'up',
+    'down',
+    'right-up',
+    'right-down',
+    'left-up',
+    'left-down',
+  ];
+  return allowed.includes(dir as MindDirection) ? (dir as MindDirection) : 'right';
 }
