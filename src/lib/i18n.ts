@@ -810,6 +810,8 @@ const enExtra: Dict = {
   '导出': 'Export',
   '点击右侧节点可直接添加子节点、分支或结构':
     'Click a node on the right to add a child, branch, or new structure',
+  '选中节点形状': 'Selected node shape',
+  '只作用于选中的节点': 'Applies to the selected node only',
 
   // ── 昵称与安全设置 ──
   '安全设置': 'Security',
@@ -1227,6 +1229,8 @@ const jaExtra: Dict = {
   '导出': 'エクスポート',
   '点击右侧节点可直接添加子节点、分支或结构':
     '右側のノードをクリックすると、子ノード・ブランチ・新しい構造を追加できます',
+  '选中节点形状': '選択ノードの形状',
+  '只作用于选中的节点': '選択中のノードにのみ適用されます',
   '安全设置': 'セキュリティ',
   '昵称': 'ニックネーム',
   '例如：小王': '例：アレックス',

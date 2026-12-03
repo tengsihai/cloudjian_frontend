@@ -8,6 +8,7 @@ export type MindNodeShape = 'rounded' | 'rect' | 'pill';
 
 interface MindNode {
   text: string;
+  shape: MindNodeShape | null;
   depth: number;
   line: number;
   children: MindNode[];
@@ -21,6 +22,24 @@ const SHAPE_RADIUS: Record<MindNodeShape, number> = {
   rect: 0,
   pill: 15,
 };
+
+/** 行尾 `{shape:rect}` 表示该节点单独使用的形状；不写则跟随代码块默认形状。 */
+const SHAPE_SUFFIX = /\s*\{shape:(rounded|rect|pill)\}\s*$/;
+
+export function nodeShapeOf(line: string): MindNodeShape | null {
+  const found = line.match(SHAPE_SUFFIX)?.[1];
+  return found === 'rounded' || found === 'rect' || found === 'pill' ? found : null;
+}
+
+function stripShape(line: string) {
+  return line.replace(SHAPE_SUFFIX, '');
+}
+
+/** 设置某一行的节点形状；shape 为 null 时恢复跟随默认形状。 */
+export function withNodeShape(line: string, shape: MindNodeShape | null): string {
+  const base = stripShape(line).replace(/\s+$/, '');
+  return shape ? `${base} {shape:${shape}}` : base;
+}
 
 export const DEFAULT_MINDMAP = `中心主题
   分支一
@@ -45,7 +64,8 @@ function parseOutline(source: string): MindNode[] {
     const expanded = rawLine.replace(/\t/g, '  ');
     const indent = expanded.length - expanded.trimStart().length;
     const node: MindNode = {
-      text: expanded.trim(),
+      text: stripShape(expanded.trim()),
+      shape: nodeShapeOf(expanded),
       depth: Math.floor(indent / 2),
       line,
       children: [],
@@ -121,7 +141,7 @@ export function renderMindmapSvg(
     const stroke = node.depth === 0 || selected ? 'var(--accent)' : 'var(--subtle)';
     const label = node.text.length > 18 ? `${node.text.slice(0, 17)}…` : node.text;
     boxes.push(
-      `<g class="mind-node${selected ? ' on' : ''}" data-node="${node.line}" role="button" tabindex="0"><rect x="${node.x}" y="${y}" width="${NODE_W}" height="${NODE_H}" rx="${SHAPE_RADIUS[shape]}" fill="${fill}" stroke="${stroke}"${selected ? ' stroke-width="2"' : ''} />` +
+      `<g class="mind-node${selected ? ' on' : ''}" data-node="${node.line}" role="button" tabindex="0"><rect x="${node.x}" y="${y}" width="${NODE_W}" height="${NODE_H}" rx="${SHAPE_RADIUS[node.shape ?? shape]}" fill="${fill}" stroke="${stroke}"${selected ? ' stroke-width="2"' : ''} />` +
         `<text x="${node.x + NODE_W / 2}" y="${y + NODE_H / 2}" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="var(--sans)" fill="var(--ink-1)">${escapeXml(label)}</text></g>`,
     );
   }

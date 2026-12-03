@@ -590,23 +590,6 @@ export function NoteEditor({
     <>
       <div className="editor-scroll">
         <div className="editor-inner">
-          {canEdit && (
-            <div className="editor-corner">
-              {mode === 'preview' ? (
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => setMode(initialMode(profile.editor_mode))}
-                >
-                  <EditOutlined /> {t('编辑')}
-                </button>
-              ) : (
-                <button type="button" className="btn sm" onClick={() => setMode('preview')}>
-                  <EyeOutlined /> {t('预览')}
-                </button>
-              )}
-            </div>
-          )}
           {draft && (
             <div className="draft-bar" style={{ marginBottom: 12 }}>
               <span>
@@ -640,13 +623,32 @@ export function NoteEditor({
             </div>
           )}
 
-          <input
-            className="editor-title"
-            value={displayTitle}
-            readOnly
-            title={displayTitle}
-            placeholder={t('无标题文档')}
-          />
+          <div className="editor-title-bar">
+            <input
+              className="editor-title"
+              value={displayTitle}
+              readOnly
+              title={displayTitle}
+              placeholder={t('无标题文档')}
+            />
+            {canEdit && (
+              <div className="editor-corner">
+                {mode === 'preview' ? (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => setMode(initialMode(profile.editor_mode))}
+                  >
+                    <EditOutlined /> {t('编辑')}
+                  </button>
+                ) : (
+                  <button type="button" className="btn sm" onClick={() => setMode('preview')}>
+                    <EyeOutlined /> {t('预览')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="editor-meta">
             <span className="chip">

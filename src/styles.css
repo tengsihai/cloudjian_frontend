@@ -1173,7 +1173,7 @@ body.pane-resizing {
 /* 模式栏与格式栏一起吸顶：正文滚到下方时工具栏仍然可见。 */
 .editor-sticky {
   position: sticky;
-  top: 0;
+  top: 56px;
   z-index: 6;
   margin-top: 14px;
   border-radius: var(--r-md) var(--r-md) 0 0;
@@ -2856,11 +2856,28 @@ input[type="checkbox"] {
   position: relative;
 }
 
+/* 标题与右上角「编辑 / 预览」一起吸顶，和下方工具栏组成常驻头部。 */
+.editor-title-bar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  background: var(--surface);
+}
+
+.editor-title-bar .editor-title {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
 .editor-corner {
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  z-index: 4;
+  display: flex;
+  flex: none;
+  align-items: center;
 }
 
 /* ── 所见即所得：隐藏 Markdown 标记后的正文样式 ── */
