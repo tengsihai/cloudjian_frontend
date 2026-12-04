@@ -851,8 +851,8 @@ const enExtra: Dict = {
   '无标题文档': 'Untitled document',
   '选择一个笔记本': 'Choose a notebook',
   '未分类（根层）': 'Unfiled (root)',
-  '新笔记先叫「无标题文档」，保存时取正文第一行作为标题。':
-    'A new note starts as “Untitled document”; the first line becomes the title when saved.',
+  '新笔记先叫「无标题文档」；打开后光标在标题上，正文会自动生成「# 标题」。':
+    'A new note starts as “Untitled document”; the cursor lands on the title and the body gains “# Title”.',
   '文档大小': 'File size',
   '新分组': 'New group',
   '新建分组': 'New group',
@@ -1280,8 +1280,8 @@ const jaExtra: Dict = {
   '无标题文档': '無題のドキュメント',
   '选择一个笔记本': 'ノートブックを選択',
   '未分类（根层）': '未分類（ルート）',
-  '新笔记先叫「无标题文档」，保存时取正文第一行作为标题。':
-    '新しいノートは「無題のドキュメント」で始まり、保存時に本文の 1 行目がタイトルになります。',
+  '新笔记先叫「无标题文档」；打开后光标在标题上，正文会自动生成「# 标题」。':
+    '新しいノートは「無題のドキュメント」で始まり、カーソルはタイトルに移動し、本文に「# タイトル」が自動生成されます。',
   '文档大小': 'ファイルサイズ',
   '新分组': '新しいグループ',
   '新建分组': '新しいグループ',
