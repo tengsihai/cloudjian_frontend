@@ -1206,6 +1206,10 @@ body.pane-resizing {
 
 /* 模式栏与格式栏一起吸顶：正文滚到下方时工具栏仍然可见。 */
 .editor-sticky {
+  /* 标题栏吸顶高度 48px；工具栏紧贴其下，滚动时一起保持可见。 */
+  position: sticky;
+  top: 48px;
+  z-index: 5;
   flex: none;
   margin-top: 10px;
   border-radius: var(--r-md) var(--r-md) 0 0;
@@ -3021,6 +3025,9 @@ input[type="checkbox"] {
 
 /* 标题与右上角「编辑 / 预览」一起吸顶，和下方工具栏组成常驻头部。 */
 .editor-title-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
   display: flex;
   flex: none;
   align-items: center;
