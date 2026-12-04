@@ -94,6 +94,25 @@ const codeHighlight = HighlightStyle.define([
 ]);
 type LoadedNote = NoteDetail & { etag: string };
 
+/**
+ * 标题即笔记名：把正文开头的标题行换成 `# 标题`，正文保持原样。
+ * 新建笔记时正文为空，输入标题后正文自动生成「# 标题」。
+ */
+function contentWithTitle(source: string, rawTitle: string): string {
+  const title = rawTitle.trim();
+  const lines = source.replace(/\r\n/g, '\n').split('\n');
+  let start = 0;
+  while (start < lines.length && !lines[start].trim()) start += 1;
+  // 只吃掉开头那一行 H1（标题行），`##` 等下级标题属于正文。
+  if (start < lines.length && /^#(?:\s|$)/.test(lines[start])) {
+    start += 1;
+    while (start < lines.length && !lines[start].trim()) start += 1;
+  }
+  const body = lines.slice(start).join('\n').replace(/\n+$/, '');
+  if (!title) return body;
+  return body ? `# ${title}\n\n${body}` : `# ${title}\n`;
+}
+
 interface DraftPayload {
   etag: string | null;
   title: string;
@@ -119,6 +138,7 @@ export function NoteEditor({
   const draftKey = `cloudjian.draft.${noteId}`;
   const previewRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   // 新建笔记跳转时带 state：直接进编辑态和所见即所得，省掉再点一次「编辑」。
   const openInEditorRef = useRef(
@@ -127,6 +147,8 @@ export function NoteEditor({
 
   const [loaded, setLoaded] = useState(false);
   const [title, setTitle] = useState('');
+  // 标题输入中的实时值；为空时标题仍由正文第一行推导。
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [content, setContent] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [etag, setEtag] = useState<string | null>(null);
@@ -229,6 +251,16 @@ export function NoteEditor({
   const note = noteQuery.data;
   const canEdit = note?.level !== 'read';
   const isOwner = note?.level === 'owner';
+
+  // 新建笔记进入编辑器后光标落在标题上，直接输入笔记名。
+  useEffect(() => {
+    if (!loaded || !canEdit || !openInEditorRef.current) return undefined;
+    const id = window.setTimeout(() => {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [loaded, canEdit]);
 
   useEffect(() => {
     if (mode !== 'split') {
@@ -384,9 +416,28 @@ export function NoteEditor({
     }
   }
 
-  /** 标题取正文第一行，去掉 Markdown 标记；正文为空时沿用当前标题。 */
+  /** 标题取正文第一行，去掉 Markdown 标记；正文为空时沿用标题输入值或当前标题。 */
   function documentTitle(nextContent = content) {
-    return titleFromMarkdown(nextContent, title.trim() || t('无标题文档'));
+    const fallback = titleDraft !== null
+      ? titleDraft.trim() || t('无标题文档')
+      : title.trim() || t('无标题文档');
+    return titleFromMarkdown(nextContent, fallback);
+  }
+
+  /** 标题输入实时同步到正文：正文首行始终是「# 标题」。 */
+  function changeTitle(value: string) {
+    setTitleDraft(value);
+    setContent((prev) => contentWithTitle(prev, value));
+    setDirty(true);
+  }
+
+  /** 结束标题输入：去掉首尾空格，空标题回退到「无标题文档」。 */
+  function finishTitleEditing() {
+    if (titleDraft === null) return;
+    const next = titleDraft.trim();
+    setContent((prev) => contentWithTitle(prev, next));
+    setTitle(next || t('无标题文档'));
+    setTitleDraft(null);
   }
 
   async function saveNow() {
@@ -604,7 +655,10 @@ export function NoteEditor({
     : sharedLocation(note.relative_path, note.share_root_name, t('共享笔记'));
   const showEdit = mode !== 'preview' && canEdit;
   const showPreview = mode === 'preview' || mode === 'split' || !canEdit;
-  const displayTitle = titleFromMarkdown(content, title.trim() || t('无标题文档'));
+  const derivedTitle = titleFromMarkdown(content, title.trim() || t('无标题文档'));
+  // 正在输入标题时以输入值为准，避免每次按键都被正文推导结果覆盖光标。
+  const displayTitle = titleDraft ?? derivedTitle;
+  const titleEditable = canEdit && mode !== 'preview';
   const saveState = saving ? t('保存中…') : saveError ? t('保存失败') : dirty ? t('有未保存修改') : t('已保存');
   const saveClass = saving ? '' : saveError ? 'dirty' : dirty ? 'dirty' : 'saved';
 
@@ -647,11 +701,29 @@ export function NoteEditor({
 
           <div className="editor-title-bar">
             <input
+              ref={titleInputRef}
               className="editor-title"
               value={displayTitle}
-              readOnly
+              readOnly={!titleEditable}
               title={displayTitle}
               placeholder={t('无标题文档')}
+              onChange={(event) => {
+                if (!titleEditable) return;
+                changeTitle(event.target.value);
+              }}
+              onBlur={finishTitleEditing}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                finishTitleEditing();
+                // 标题输完后光标落到正文末尾，接着写内容。
+                window.requestAnimationFrame(() => {
+                  const view = viewRef.current;
+                  if (!view) return;
+                  view.focus();
+                  view.dispatch({ selection: { anchor: view.state.doc.length } });
+                });
+              }}
             />
             {canEdit && (
               <div className="editor-corner">

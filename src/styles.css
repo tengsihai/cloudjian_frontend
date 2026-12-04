@@ -1163,17 +1163,19 @@ body.pane-resizing {
 
 .editor-scroll {
   height: 100%;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .editor-inner {
   display: flex;
   flex-direction: column;
   max-width: none;
-  height: 100%;
-  min-height: 0;
+  /* 高度不足时整页滚动，正文区靠 min-height 保底，避免笔记本屏幕上被工具栏挤成一条。 */
+  height: auto;
+  min-height: 100%;
   margin: 0 auto;
-  padding: 34px 48px 24px;
+  padding: 28px 48px 24px;
 }
 
 .editor-title {
@@ -1197,7 +1199,7 @@ body.pane-resizing {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 14px 0 18px;
+  margin: 10px 0 12px;
   color: var(--ink-3);
   font-size: 12.5px;
 }
@@ -1205,7 +1207,7 @@ body.pane-resizing {
 /* 模式栏与格式栏一起吸顶：正文滚到下方时工具栏仍然可见。 */
 .editor-sticky {
   flex: none;
-  margin-top: 14px;
+  margin-top: 10px;
   border-radius: var(--r-md) var(--r-md) 0 0;
   background: var(--surface);
 }
@@ -1215,10 +1217,17 @@ body.pane-resizing {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
+  /* 窄屏时按钮不换行，整行横向滚动，避免工具栏变高继续挤占正文高度。 */
+  overflow-x: auto;
+  white-space: nowrap;
   border: 1px solid var(--subtle);
   border-bottom: 0;
   border-radius: var(--r-md) var(--r-md) 0 0;
   background: var(--surface);
+}
+
+.editor-toolbar > :not(.sp) {
+  flex: none;
 }
 
 .seg {
@@ -1319,7 +1328,8 @@ body.pane-resizing {
   display: grid;
   flex: 1 1 auto;
   grid-template-columns: 1fr;
-  min-height: 0;
+  /* 正文区保底高度：短屏时宁可整页滚动，也不把编辑区压到只剩一两百像素。 */
+  min-height: 440px;
   overflow: hidden;
   border: 1px solid var(--subtle);
   border-radius: 0 0 var(--r-md) var(--r-md);
@@ -2484,7 +2494,7 @@ input[type="checkbox"] {
   }
 
   .editor-inner {
-    padding: 28px 32px 88px;
+    padding: 20px 32px 24px;
   }
 
   .search-entry {
@@ -3013,7 +3023,7 @@ input[type="checkbox"] {
   flex: none;
   align-items: center;
   gap: 12px;
-  height: 56px;
+  height: 48px;
   background: var(--surface);
 }
 

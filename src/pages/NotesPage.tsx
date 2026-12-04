@@ -41,24 +41,6 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
     return setNavGuard(() => window.confirm(t('当前笔记有未保存的修改，确定离开吗？')));
   }, [dirty]);
 
-  useEffect(
-    () =>
-      onNewNote((detail) => {
-        setNewNote({ dir: detail.dir ?? dir, shareId: detail.shareId ?? (scope === 'shared' ? shareId : '') });
-      }),
-    [dir, scope, shareId],
-  );
-
-  useEffect(() => onNewNotebook(() => setNewNotebookOpen(true)), []);
-
-  function showCollection(categoryPath: string) {
-    const query = new URLSearchParams();
-    if (scope === 'shared' && shareId) query.set('share', shareId);
-    if (categoryPath) query.set('dir', categoryPath);
-    const suffix = query.toString();
-    navigate(`/${scope === 'mine' ? 'notes' : 'shared'}${suffix ? `?${suffix}` : ''}`);
-  }
-
   const create = useMutation({
     mutationFn: (input: { title: string; category_path: string; shareId: string }) =>
       api.createNote({
@@ -87,6 +69,31 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
     },
     onError: (err) => toast(t('新建失败：{msg}', { msg: errorText(err) }), 'error'),
   });
+
+  useEffect(
+    () =>
+      onNewNote((detail) => {
+        const targetDir = detail.dir ?? dir;
+        const targetShare = detail.shareId ?? (scope === 'shared' ? shareId : '');
+        // 中栏 / 笔记本行「+」已经指明了当前笔记本：直接创建，不再弹笔记本选择框。
+        if (targetDir) {
+          create.mutate({ title: t('无标题文档'), category_path: targetDir, shareId: targetShare });
+          return;
+        }
+        setNewNote({ dir: '', shareId: targetShare });
+      }),
+    [create.mutate, dir, scope, shareId, t],
+  );
+
+  useEffect(() => onNewNotebook(() => setNewNotebookOpen(true)), []);
+
+  function showCollection(categoryPath: string) {
+    const query = new URLSearchParams();
+    if (scope === 'shared' && shareId) query.set('share', shareId);
+    if (categoryPath) query.set('dir', categoryPath);
+    const suffix = query.toString();
+    navigate(`/${scope === 'mine' ? 'notes' : 'shared'}${suffix ? `?${suffix}` : ''}`);
+  }
 
   const createNotebook = useMutation({
     mutationFn: (input: { name: string; path: string }) => api.createDir(input),
@@ -262,7 +269,7 @@ function NewNoteModal({
             </button>
           </div>
         )}
-        <p className="caption">{t('新笔记先叫「无标题文档」，保存时取正文第一行作为标题。')}</p>
+        <p className="caption">{t('新笔记先叫「无标题文档」；打开后光标在标题上，正文会自动生成「# 标题」。')}</p>
       </div>
     </Modal>
   );
