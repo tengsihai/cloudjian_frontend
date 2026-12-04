@@ -1353,7 +1353,8 @@ body.pane-resizing {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  overscroll-behavior: contain;
+  /* 短屏时正文区高于视口，滚到底后滚轮要能继续带动整页滚动。 */
+  overscroll-behavior: auto;
   scrollbar-gutter: stable;
   contain: paint;
   overflow-wrap: anywhere;
@@ -2571,7 +2572,8 @@ input[type="checkbox"] {
 
 .md-cm .cm-scroller {
   overflow: auto;
-  overscroll-behavior: contain;
+  /* 光标在正文里时，滚到正文底部后继续滚动整页，短屏才能看到编辑区下沿。 */
+  overscroll-behavior: auto;
   scrollbar-gutter: stable;
 }
 
