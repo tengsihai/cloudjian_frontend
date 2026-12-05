@@ -1504,7 +1504,7 @@ body.pane-resizing {
 .editor-inner {
   display: flex;
   flex-direction: column;
-  max-width: 820px;
+  max-width: none;
   /* 高度不足时整页滚动，正文区靠 min-height 保底，避免笔记本屏幕上被工具栏挤成一条。 */
   height: auto;
   min-height: 100%;
