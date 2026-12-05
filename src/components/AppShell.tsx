@@ -4,23 +4,22 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
-  BookOutlined,
-  BulbOutlined,
-  DatabaseOutlined,
-  DeleteOutlined,
-  FileAddOutlined,
-  FileTextOutlined,
-  LogoutOutlined,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-  PlusOutlined,
-  SafetyCertificateOutlined,
-  SearchOutlined,
-  SettingOutlined,
-  ShareAltOutlined,
-  TeamOutlined,
-  TranslationOutlined,
-} from '@ant-design/icons';
+  CircleHalf,
+  Database,
+  FileText,
+  MagnifyingGlass,
+  Notebook,
+  NotePencil,
+  Plus,
+  GearSix as SettingsGlyph,
+  ShareNetwork,
+  ShieldCheck,
+  SidebarSimple,
+  SignOut,
+  Translate,
+  Trash,
+  UsersThree,
+} from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
@@ -163,8 +162,8 @@ export function AppShell() {
         disabled: true,
       },
       { type: 'divider' },
-      { key: 'settings', icon: <SettingOutlined />, label: t('个人设置') },
-      { key: 'logout', icon: <LogoutOutlined />, label: t('退出登录') },
+      { key: 'settings', icon: <SettingsGlyph size={15} />, label: t('个人设置') },
+      { key: 'logout', icon: <SignOut size={15} />, label: t('退出登录') },
     ],
     onClick: ({ key }) => {
       if (key === 'settings') navigate('/settings');
@@ -204,15 +203,15 @@ export function AppShell() {
       title={rail ? t('展开侧边栏') : t('收起侧边栏')}
       onClick={toggleSidebar}
     >
-      {rail ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+      {rail ? <SidebarSimple size={18} /> : <SidebarSimple size={18} style={{ transform: 'scaleX(-1)' }} />}
     </button>
   );
 
   const createMenu: MenuProps = {
     items: [
-      { key: 'note', icon: <FileAddOutlined />, label: t('新建笔记') },
+      { key: 'note', icon: <NotePencil size={15} />, label: t('新建笔记') },
       ...(section === 'notes'
-        ? [{ key: 'notebook', icon: <BookOutlined />, label: t('新建笔记本') }]
+        ? [{ key: 'notebook', icon: <Notebook size={15} />, label: t('新建笔记本') }]
         : []),
     ],
     onClick: ({ key }) => {
@@ -243,11 +242,11 @@ export function AppShell() {
         <div className="side-tools">
           {rail ? (
             <button type="button" className="icon-btn" aria-label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
-              <SearchOutlined />
+              <MagnifyingGlass size={15} />
             </button>
           ) : (
             <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
-              <SearchOutlined />
+              <MagnifyingGlass size={15} />
               <span>{t('搜索笔记')}</span>
               <span className="kbd">Ctrl K</span>
             </button>
@@ -255,7 +254,7 @@ export function AppShell() {
           {(section === 'notes' || section === 'shared') && (
             <Dropdown menu={createMenu} trigger={['click']} placement="bottomRight">
               <button type="button" className="icon-btn side-plus" aria-label={t('新建')}>
-                <PlusOutlined />
+                <Plus size={15} weight="bold" />
               </button>
             </Dropdown>
           )}
@@ -269,7 +268,7 @@ export function AppShell() {
               if (!canNavigate()) event.preventDefault();
             }}
           >
-            <FileTextOutlined />
+            <FileText size={15} />
             <span className="nav-label">{t('笔记')}</span>
           </Link>
           <Link
@@ -279,7 +278,7 @@ export function AppShell() {
               if (!canNavigate()) event.preventDefault();
             }}
           >
-            <ShareAltOutlined />
+            <ShareNetwork size={15} />
             <span className="nav-label">{t('共享给我')}</span>
           </Link>
           <Link
@@ -289,7 +288,7 @@ export function AppShell() {
               if (!canNavigate()) event.preventDefault();
             }}
           >
-            <DeleteOutlined />
+            <Trash size={15} />
             <span className="nav-label">{t('回收站')}</span>
             {!rail && <span className="count">{trashCount}</span>}
           </Link>
@@ -301,7 +300,7 @@ export function AppShell() {
                 if (!canNavigate()) event.preventDefault();
               }}
             >
-              <SafetyCertificateOutlined />
+              <ShieldCheck size={15} />
               <span className="nav-label">{t('管理后台')}</span>
             </Link>
           )}
@@ -317,17 +316,17 @@ export function AppShell() {
           <div className="tree">
             <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">
               <span className="tree-caret" />
-              <TeamOutlined />
+              <UsersThree size={15} />
               <span className="tree-label">{t('用户管理')}</span>
             </Link>
             <Link className={`tree-node${location.pathname === '/admin/team' ? ' on' : ''}`} to="/admin/team">
               <span className="tree-caret" />
-              <SafetyCertificateOutlined />
+              <ShieldCheck size={15} />
               <span className="tree-label">{t('团队设置')}</span>
             </Link>
             <Link className={`tree-node${location.pathname === '/admin/index' ? ' on' : ''}`} to="/admin/index">
               <span className="tree-caret" />
-              <DatabaseOutlined />
+              <Database size={15} />
               <span className="tree-label">{t('索引重建')}</span>
             </Link>
           </div>
@@ -348,13 +347,8 @@ export function AppShell() {
         <SessionBar />
         <header className="topbar">
           <div className="crumb">
-            {crumb.root}
-            {crumb.leaf && (
-              <>
-                {' / '}
-                <b>{crumb.leaf}</b>
-              </>
-            )}
+            <b>{crumb.leaf || crumb.root}</b>
+            {crumb.leaf && <span>{crumb.root}</span>}
           </div>
           <span className="sp" />
           <div className="top-actions">
@@ -370,7 +364,7 @@ export function AppShell() {
                 open={langMenuOpen ? false : undefined}
               >
                 <button type="button" className="icon-btn" aria-label={t('界面语言')}>
-                  <TranslationOutlined />
+                  <Translate size={16} />
                 </button>
               </Tooltip>
             </Dropdown>
@@ -383,7 +377,7 @@ export function AppShell() {
             >
               <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
                 <button type="button" className="icon-btn" aria-label={t('切换主题')}>
-                  <BulbOutlined />
+                  <CircleHalf size={17} />
                 </button>
               </Tooltip>
             </Dropdown>

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Popover, Tooltip } from 'antd';
 import {
-  ApartmentOutlined,
-  BranchesOutlined,
-  CompressOutlined,
-  DeleteOutlined,
-  PlusOutlined,
-} from '@ant-design/icons';
+  ArrowsIn,
+  GitBranch,
+  Plus,
+  Trash,
+  TreeStructure,
+} from '@phosphor-icons/react';
 import { Modal } from '../../components/Overlays';
 import {
   DEFAULT_MINDMAP,
@@ -409,18 +409,18 @@ export function MindMapModal({
               }
             >
               <button type="button" className="mindmap-tool" title={t('布局方向')} aria-label={t('布局方向')}>
-                <ApartmentOutlined />
+                <TreeStructure size={15} />
               </button>
             </Popover>
             <span className="mindmap-tool-sep" />
             <Tooltip title={t('子节点')}>
               <button type="button" className="mindmap-tool" aria-label={t('子节点')} onClick={addChild}>
-                <PlusOutlined />
+                <Plus size={15} weight="bold" />
               </button>
             </Tooltip>
             <Tooltip title={t('分支')}>
               <button type="button" className="mindmap-tool" aria-label={t('分支')} onClick={addBranch}>
-                <BranchesOutlined />
+                <GitBranch size={15} />
               </button>
             </Tooltip>
             <span className="mindmap-tool-sep" />
@@ -439,7 +439,7 @@ export function MindMapModal({
             <span className="mindmap-tool-sep" />
             <Tooltip title={t('删除节点')}>
               <button type="button" className="mindmap-tool" aria-label={t('删除节点')} onClick={removeNode}>
-                <DeleteOutlined />
+                <Trash size={15} />
               </button>
             </Tooltip>
           </div>
@@ -482,7 +482,7 @@ export function MindMapModal({
                 setEditing(null);
               }}
             >
-              <CompressOutlined />
+              <ArrowsIn size={15} />
             </button>
           </div>
           <div

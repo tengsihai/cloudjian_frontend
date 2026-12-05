@@ -4,14 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
-  BookOutlined,
-  CheckSquareOutlined,
-  CloseOutlined,
-  CloudDownloadOutlined,
-  FileAddOutlined,
-  MoreOutlined,
-  SortAscendingOutlined,
-} from '@ant-design/icons';
+  ArrowsDownUp,
+  CheckSquare,
+  CloudArrowDown,
+  DotsThree,
+  Notebook,
+  NotePencil,
+  X,
+} from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { requestNewNote } from '../../lib/events';
 import { downloadUrl, formatDateTime } from '../../lib/format';
@@ -304,14 +304,14 @@ export function NoteListPane({
     <div className="note-list-pane">
       <div className="note-list-head">
         <div className="note-list-title" title={dir}>
-          <BookOutlined />
+          <Notebook size={14} />
           <b>{baseName(dir) || t('共享笔记本')}</b>
         </div>
         <span className="sp" />
         <Tooltip title={t('笔记排序')}>
           <Dropdown menu={sortMenu} trigger={['click']} placement="bottomRight">
             <button type="button" className="icon-btn" aria-label={t('笔记排序')}>
-              <SortAscendingOutlined />
+              <ArrowsDownUp size={15} />
             </button>
           </Dropdown>
         </Tooltip>
@@ -323,7 +323,7 @@ export function NoteListPane({
               aria-label={selecting ? t('取消选择') : t('导出笔记')}
               onClick={() => (selecting ? exitSelecting() : enterSelecting())}
             >
-              <CheckSquareOutlined />
+              <CheckSquare size={15} />
             </button>
           </Tooltip>
         )}
@@ -336,7 +336,7 @@ export function NoteListPane({
               disabled={exporting || selecting}
               onClick={() => void exportNotebook()}
             >
-              <CloudDownloadOutlined />
+              <CloudArrowDown size={15} />
             </button>
           </Tooltip>
         )}
@@ -347,7 +347,7 @@ export function NoteListPane({
           aria-label={t('在当前笔记本新建笔记')}
           onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
         >
-          <FileAddOutlined />
+          <NotePencil size={15} />
         </button>
       </div>
 
@@ -359,7 +359,7 @@ export function NoteListPane({
             disabled={!selectedIds.length || exportingSelected}
             onClick={() => void exportSelected()}
           >
-            <CloudDownloadOutlined />{' '}
+            <CloudArrowDown size={15} />{' '}
             {exportingSelected ? t('导出中…') : `${t('导出所选')} (${selectedIds.length})`}
           </button>
           <span className="sp" />
@@ -373,7 +373,7 @@ export function NoteListPane({
             title={t('取消选择')}
             onClick={exitSelecting}
           >
-            <CloseOutlined />
+            <X size={15} />
           </button>
         </div>
       )}
@@ -450,7 +450,7 @@ export function NoteListPane({
                       aria-label={t('更多操作')}
                       onClick={(event) => event.stopPropagation()}
                     >
-                      <MoreOutlined />
+                      <DotsThree size={15} weight="bold" />
                     </button>
                   </Dropdown>
                 )}

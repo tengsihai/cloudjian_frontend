@@ -10,21 +10,21 @@ import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from 'antd';
 import {
-  CloudDownloadOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  FileTextOutlined,
-  InfoCircleOutlined,
-  HistoryOutlined,
-  LockOutlined,
-  MoreOutlined,
-  PictureOutlined,
-  SaveOutlined,
-  ShareAltOutlined,
-  SwapOutlined,
-} from '@ant-design/icons';
+  ArrowsLeftRight,
+  ClockCounterClockwise,
+  CloudArrowDown,
+  Copy,
+  DotsThree,
+  Eye,
+  FileText,
+  FloppyDisk,
+  Image,
+  Info,
+  Lock,
+  PencilSimple,
+  ShareNetwork,
+  Trash,
+} from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -611,14 +611,14 @@ export function NoteEditor({
     items: [
       ...(isOwner
         ? [
-            { key: 'export', icon: <CloudDownloadOutlined />, label: t('导出 Markdown') },
-            { key: 'move', icon: <SwapOutlined />, label: t('移动到其他笔记本') },
-            { key: 'copy', icon: <CopyOutlined />, label: t('复制到其他笔记本') },
+            { key: 'export', icon: <CloudArrowDown size={15} />, label: t('导出 Markdown') },
+            { key: 'move', icon: <ArrowsLeftRight size={15} />, label: t('移动到其他笔记本') },
+            { key: 'copy', icon: <Copy size={15} />, label: t('复制到其他笔记本') },
           ]
         : []),
-      { key: 'image', icon: <PictureOutlined />, label: t('图片') },
+      { key: 'image', icon: <Image size={15} />, label: t('图片') },
       { type: 'divider' as const },
-      { key: 'stats', icon: <InfoCircleOutlined />, label: t('文档信息') },
+      { key: 'stats', icon: <Info size={15} />, label: t('文档信息') },
     ],
     onClick: ({ key }) => {
       if (key === 'export') exportMarkdown();
@@ -733,11 +733,11 @@ export function NoteEditor({
                     className="btn primary"
                     onClick={() => setMode(initialMode(profile.editor_mode))}
                   >
-                    <EditOutlined /> {t('编辑')}
+                    <PencilSimple size={14} /> {t('编辑')}
                   </button>
                 ) : (
                   <button type="button" className="btn sm" onClick={() => setMode('preview')}>
-                    <EyeOutlined /> {t('预览')}
+                    <Eye size={14} /> {t('预览')}
                   </button>
                 )}
               </div>
@@ -746,7 +746,7 @@ export function NoteEditor({
 
           <div className="editor-meta">
             <span className="chip">
-              <FileTextOutlined /> {locationText}
+              <FileText size={15} /> {locationText}
             </span>
             {note.level === 'owner' && (
               <span className={`badge ${note.visibility === 'public' ? 'info' : 'neutral'}`}>
@@ -843,7 +843,7 @@ export function NoteEditor({
               <span className={`save-state ${saveClass}`}>{saveState}</span>
               {canEdit && (
                 <button type="button" className="btn sm primary" onClick={() => void saveNow()} disabled={saving || !dirty}>
-                  <SaveOutlined /> {t('保存')}
+                  <FloppyDisk size={14} /> {t('保存')}
                   <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: 'inherit' }}>
                     Ctrl S
                   </span>
@@ -851,13 +851,13 @@ export function NoteEditor({
               )}
               <Tooltip title={t('版本历史')}>
                 <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
-                  <HistoryOutlined />
+                  <ClockCounterClockwise size={16} />
                 </button>
               </Tooltip>
               {isOwner && (
                 <Tooltip title={t('分享')}>
                   <button type="button" className="icon-btn" aria-label={t('分享')} onClick={() => setShareOpen(true)}>
-                    <ShareAltOutlined />
+                    <ShareNetwork size={16} />
                   </button>
                 </Tooltip>
               )}
@@ -865,7 +865,7 @@ export function NoteEditor({
                 <span>
                   <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
                     <button type="button" className="icon-btn" aria-label={t('更多操作')}>
-                      <MoreOutlined />
+                      <DotsThree size={17} weight="bold" />
                     </button>
                   </Dropdown>
                 </span>
@@ -879,7 +879,7 @@ export function NoteEditor({
                       aria-label={note.visibility === 'public' ? t('设为私有') : t('设为公开')}
                       onClick={() => void toggleVisibility()}
                     >
-                      {note.visibility === 'public' ? <PublicIcon label={t('公开')} /> : <LockOutlined />}
+                      {note.visibility === 'public' ? <PublicIcon label={t('公开')} /> : <Lock size={15} />}
                     </button>
                   </Tooltip>
                   <Tooltip title={t('删除（移入回收站）')}>
@@ -889,7 +889,7 @@ export function NoteEditor({
                       aria-label={t('删除笔记')}
                       onClick={() => setConfirmDelete(true)}
                     >
-                      <DeleteOutlined />
+                      <Trash size={15} />
                     </button>
                   </Tooltip>
                 </>
