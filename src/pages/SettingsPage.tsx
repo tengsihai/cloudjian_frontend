@@ -224,20 +224,20 @@ export function SettingsPage() {
                   </div>
                   <div>
                     <span className="label">{t('主题')}</span>
-                    <div className="row" style={{ gap: 20 }}>
-                      {(['light', 'dark'] as Theme[]).map((value) => (
-                        <label key={value} className="row" style={{ gap: 6, cursor: 'pointer' }}>
-                          <input
-                            type="radio"
-                            name="theme"
-                            checked={draft.theme === value}
-                            onChange={() => {
-                              setDraft({ ...draft, theme: value });
-                              applyTheme(value);
-                            }}
-                          />
-                          {value === 'light' ? t('浅色（默认）') : t('暗色')}
-                        </label>
+                    <div className="seg theme-seg" role="group" aria-label={t('主题')}>
+                      {(['system', 'light', 'dark'] as Theme[]).map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className={draft.theme === value ? 'on' : ''}
+                          aria-pressed={draft.theme === value}
+                          onClick={() => {
+                            setDraft({ ...draft, theme: value });
+                            applyTheme(value);
+                          }}
+                        >
+                          {value === 'system' ? t('跟随系统') : value === 'light' ? t('浅色') : t('暗色')}
+                        </button>
                       ))}
                     </div>
                   </div>

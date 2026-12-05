@@ -27,7 +27,7 @@ import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
 import { LANG_LABEL } from '../lib/i18n';
 import { baseName } from '../lib/paths';
-import type { UiLang } from '../lib/types';
+import type { Theme, UiLang } from '../lib/types';
 import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
@@ -45,6 +45,8 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const sideWidth = usePaneWidth(
     'cloudjian.layout.side',
     localStorage.getItem('cloudjian.sidebar.collapsed') === '1' ? 76 : 216,
@@ -123,6 +125,26 @@ export function AppShell() {
       } catch {
         applyLanguage(uiLang);
         toast(t('语言切换失败，请稍后重试'), 'error');
+      }
+    },
+  };
+
+  const themeMenu: MenuProps = {
+    items: (['system', 'light', 'dark'] as Theme[]).map((key) => ({
+      key,
+      label: (
+        <MenuLabel active={theme === key}>
+          {key === 'system' ? t('跟随系统') : key === 'light' ? t('浅色') : t('暗色')}
+        </MenuLabel>
+      ),
+    })),
+    onClick: async ({ key }) => {
+      const next = key as Theme;
+      applyTheme(next);
+      try {
+        await saveProfile({ theme: next });
+      } catch {
+        toast(t('主题偏好保存失败，本次仅在本机生效'), 'error');
       }
     },
   };
@@ -260,6 +282,17 @@ export function AppShell() {
             <ShareAltOutlined />
             <span className="nav-label">{t('共享给我')}</span>
           </Link>
+          <Link
+            to="/trash"
+            className={section === 'trash' ? 'on' : ''}
+            onClick={(event) => {
+              if (!canNavigate()) event.preventDefault();
+            }}
+          >
+            <DeleteOutlined />
+            <span className="nav-label">{t('回收站')}</span>
+            {!rail && <span className="count">{trashCount}</span>}
+          </Link>
           {isAdmin && (
             <Link
               to="/admin/users"
@@ -300,18 +333,6 @@ export function AppShell() {
           </div>
         )}
 
-        <Link
-          to="/trash"
-          className={`side-trash${section === 'trash' ? ' on' : ''}`}
-          onClick={(event) => {
-            if (!canNavigate()) event.preventDefault();
-          }}
-        >
-          <DeleteOutlined />
-          <span className="nav-label">{t('回收站')}</span>
-          {!rail && <span className="count">{trashCount}</span>}
-        </Link>
-
         {rail && <div className="side-user-rail">{userAvatar}</div>}
       </aside>
 
@@ -337,31 +358,35 @@ export function AppShell() {
           </div>
           <span className="sp" />
           <div className="top-actions">
-            <Dropdown menu={langMenu} trigger={['click']} placement="bottomRight">
-              <Tooltip title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}>
+            <Dropdown
+              menu={langMenu}
+              trigger={['click']}
+              placement="bottomRight"
+              open={langMenuOpen}
+              onOpenChange={setLangMenuOpen}
+            >
+              <Tooltip
+                title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
+                open={langMenuOpen ? false : undefined}
+              >
                 <button type="button" className="icon-btn" aria-label={t('界面语言')}>
                   <TranslationOutlined />
                 </button>
               </Tooltip>
             </Dropdown>
-            <Tooltip title={theme === 'light' ? t('切换到暗色') : t('切换到浅色')}>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={t('切换主题')}
-                onClick={async () => {
-                  const next = theme === 'light' ? 'dark' : 'light';
-                  applyTheme(next);
-                  try {
-                    await saveProfile({ theme: next });
-                  } catch {
-                    toast(t('主题偏好保存失败，本次仅在本机生效'), 'error');
-                  }
-                }}
-              >
-                <BulbOutlined />
-              </button>
-            </Tooltip>
+            <Dropdown
+              menu={themeMenu}
+              trigger={['click']}
+              placement="bottomRight"
+              open={themeMenuOpen}
+              onOpenChange={setThemeMenuOpen}
+            >
+              <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
+                <button type="button" className="icon-btn" aria-label={t('切换主题')}>
+                  <BulbOutlined />
+                </button>
+              </Tooltip>
+            </Dropdown>
             <span className="caption" style={{ marginLeft: 6 }}>
               {formatTime(Date.now(), uiLang)}
             </span>
