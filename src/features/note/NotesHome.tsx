@@ -92,17 +92,6 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
     };
   }
 
-  const newNote = (
-    <button
-      type="button"
-      className="btn primary"
-      onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
-    >
-      <Plus size={14} weight="bold" />
-      {t('新建笔记')}
-    </button>
-  );
-
   return (
     <div className="library">
       <header className="library-head">
@@ -110,16 +99,34 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
           <h1>{scope === 'shared' ? t('共享给我') : t('笔记')}</h1>
           <p>{scope === 'shared' ? t('同事共享给你的笔记') : t('全部笔记，按更新时间排列')}</p>
         </div>
-        <div className="library-actions">
-          {scope === 'mine' && (
-            <button type="button" className="btn ghost" onClick={() => requestNewNotebook()}>
-              <Notebook size={16} />
-              {t('新建笔记本')}
-            </button>
-          )}
-          {newNote}
-        </div>
       </header>
+
+      <div className="quick-actions">
+        <button
+          type="button"
+          className="quick-action"
+          onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
+        >
+          <span className="quick-action-icon">
+            <Plus size={18} weight="bold" />
+          </span>
+          <span className="quick-action-text">
+            <b>{t('新建笔记')}</b>
+            <small>{t('随时记录灵感')}</small>
+          </span>
+        </button>
+        {scope === 'mine' && (
+          <button type="button" className="quick-action" onClick={() => requestNewNotebook()}>
+            <span className="quick-action-icon">
+              <Notebook size={18} />
+            </span>
+            <span className="quick-action-text">
+              <b>{t('新建笔记本')}</b>
+              <small>{t('使用笔记本整理知识')}</small>
+            </span>
+          </button>
+        )}
+      </div>
 
       <div className="library-bar">
         <div className="home-tabs" role="tablist">
