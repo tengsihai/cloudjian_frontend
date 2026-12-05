@@ -1,6 +1,7 @@
 export type Role = 'admin' | 'user';
 export type Level = 'owner' | 'read' | 'edit';
-export type Theme = 'light' | 'dark';
+/** system = 跟随操作系统外观，由前端解析成 light / dark；三值均会落库。 */
+export type Theme = 'system' | 'light' | 'dark';
 export type UiLang = 'zh-CN' | 'en' | 'ja';
 /** 后端 /profile 只接受 ir / wysiwyg / sv（见存储 Schema），不要传 split。 */
 export type EditorMode = 'ir' | 'wysiwyg' | 'sv';

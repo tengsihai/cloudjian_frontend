@@ -7,6 +7,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   base: '/web/',
+  // amazon-cognito-identity-js 仍引用 Node 的 global；浏览器里映射到 globalThis。
+  define: { global: 'globalThis' },
   build: {
     outDir: 'dist',
     sourcemap: false,

@@ -6,6 +6,7 @@ import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/event
 import { errorText, useToast } from '../app/ToastContext';
 import { useI18n } from '../app/useI18n';
 import { Modal } from '../components/Overlays';
+import { EmptyState } from '../components/EmptyState';
 import { NoteEditor } from '../features/note/NoteEditor';
 import { NoteListPane } from '../features/note/NoteListPane';
 import { NotesHome } from '../features/note/NotesHome';
@@ -131,9 +132,11 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
         {noteId ? (
           <NoteEditor key={noteId} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
         ) : showList ? (
-          <div className="empty-state" style={{ height: '100%' }}>
-            <strong>{t('从中间的列表选择一篇笔记')}</strong>
-            <span className="caption">{t('或点列表右上角的 + 新建笔记。Ctrl+K 全局搜索。')}</span>
+          <div style={{ display: 'grid', height: '100%', placeItems: 'center' }}>
+            <EmptyState
+              title={t('从中间的列表选择一篇笔记')}
+              hint={t('或点列表右上角的 + 新建笔记。Ctrl+K 全局搜索。')}
+            />
           </div>
         ) : (
           <NotesHome scope={scope} dir={dir} shareId={shareId} />

@@ -46,18 +46,13 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <div className="standalone">
-      <section className="login-left">
-        <div className="lg-brand">
-          <div className="brand-mark">云</div>
-          <b>云笺</b>
-        </div>
-        <h1>{t('先设置一个新密码。')}</h1>
-        <p>{t('首次登录或管理员重置密码后，需要改密才能进入工作台。')}</p>
-      </section>
-      <section className="login-right">
-        <form className="login-card" onSubmit={(event) => void submit(event)}>
-          <h2>{t('设置新密码')}</h2>
+    <div className="login-page">
+      <form className="login-card" onSubmit={(event) => void submit(event)}>
+          <div className="login-brand">
+            <div className="brand-mark">云</div>
+            <b>{t('云笺')}</b>
+          </div>
+          <h1>{t('设置新密码')}</h1>
           <p className="sub">{t('账号：{name}', { name: session.user.username })}</p>
 
           {error && (
@@ -95,8 +90,7 @@ export function ChangePasswordPage() {
               />
               <button
                 type="button"
-                className="btn text sm"
-                style={{ position: 'absolute', right: 5, top: 3 }}
+                className="btn text sm login-reveal"
                 onClick={() => setVisible((prev) => !prev)}
               >
                 {visible ? t('隐藏') : t('显示')}
@@ -126,13 +120,12 @@ export function ChangePasswordPage() {
             )}
           </div>
 
-          <button className="btn primary" type="submit" disabled={!canSubmit} style={{ width: '100%' }}>
+          <button className="btn primary login-submit" type="submit" disabled={!canSubmit}>
             {busy ? t('提交中…') : t('设置新密码并重新登录')}
           </button>
 
           <div className="login-hint">{t('改密前不能进入任何业务页面，也不能跳过。')}</div>
         </form>
-      </section>
     </div>
   );
 }

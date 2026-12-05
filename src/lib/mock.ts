@@ -371,7 +371,7 @@ function seed(): MockDb {
       ui_lang: 'zh-CN',
       nickname: '张伟',
       tz: 'Asia/Shanghai',
-      theme: 'light',
+      theme: 'system',
       editor_mode: 'ir',
       list_sort: 'updated',
       page_size: 20,
