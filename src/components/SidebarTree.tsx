@@ -4,18 +4,18 @@ import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import {
-  DeleteOutlined,
-  EditOutlined,
-  FileTextOutlined,
-  BookOutlined,
-  CloudDownloadOutlined,
-  FolderAddOutlined,
-  InboxOutlined,
-  MoreOutlined,
-  PlusOutlined,
-  ShareAltOutlined,
-  SortAscendingOutlined,
-} from '@ant-design/icons';
+  ArrowsDownUp,
+  CloudArrowDown,
+  DotsThree,
+  FileText,
+  FolderPlus,
+  Notebook,
+  PencilSimple,
+  Plus,
+  ShareNetwork,
+  Trash,
+  Tray,
+} from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { ApiError } from '../lib/errors';
 import { downloadUrl } from '../lib/format';
@@ -69,7 +69,7 @@ function TreeAddButton({ label, onClick }: { label: string; onClick: () => void 
         onClick();
       }}
     >
-      <PlusOutlined />
+      <Plus size={13} weight="bold" />
     </button>
   );
 }
@@ -173,7 +173,7 @@ export function MineTree() {
             aria-label={t('笔记本排序')}
             onClick={(event) => event.stopPropagation()}
           >
-            <SortAscendingOutlined />
+            <ArrowsDownUp size={14} />
           </button>
         </Dropdown>
       </div>
@@ -370,12 +370,12 @@ function MineDirNode({
   /** 笔记本行的次要操作收进「更多」菜单，避免侧栏每行挂一排按钮。 */
   const moreMenu: MenuProps = {
     items: [
-      { key: 'rename', icon: <EditOutlined />, label: t('重命名') },
-      { key: 'share', icon: <ShareAltOutlined />, label: t('分享') },
-      { key: 'export', icon: <CloudDownloadOutlined />, label: t('导出'), disabled: exporting },
-      { key: 'group', icon: <FolderAddOutlined />, label: t('新建分组'), disabled: groupBusy },
+      { key: 'rename', icon: <PencilSimple size={14} />, label: t('重命名') },
+      { key: 'share', icon: <ShareNetwork size={14} />, label: t('分享') },
+      { key: 'export', icon: <CloudArrowDown size={14} />, label: t('导出'), disabled: exporting },
+      { key: 'group', icon: <FolderPlus size={14} />, label: t('新建分组'), disabled: groupBusy },
       { type: 'divider' },
-      { key: 'delete', icon: <DeleteOutlined />, label: t('删除'), danger: true },
+      { key: 'delete', icon: <Trash size={14} />, label: t('删除'), danger: true },
     ],
     onClick: ({ key, domEvent }) => {
       domEvent.stopPropagation();
@@ -419,7 +419,7 @@ function MineDirNode({
           }
         }}
       >
-        <BookOutlined />
+        <Notebook size={14} />
         {renaming ? (
           <input
             className="tree-rename"
@@ -453,7 +453,7 @@ function MineDirNode({
                 aria-label={t('更多操作')}
                 onClick={(event) => event.stopPropagation()}
               >
-                <MoreOutlined />
+                <DotsThree size={15} weight="bold" />
               </button>
             </Dropdown>
           </>
@@ -512,7 +512,7 @@ function MineNoteNode({ item, depth, activeNote }: { item: DirItem; depth: numbe
       }}
     >
       <span className="tree-caret" />
-      <FileTextOutlined />
+      <FileText size={14} />
       <span className="tree-label">{item.title?.trim() || item.name.replace(/\.md$/, '')}</span>
     </button>
   );
@@ -552,7 +552,7 @@ export function SharedTree() {
         onClick={() => go('/shared')}
       >
         <span className="tree-caret" />
-        <InboxOutlined />
+        <Tray size={14} />
         <span className="tree-label">{t('共享收件箱')}</span>
       </button>
       {items.filter((share) => share.target_type === 'dir').map((share) =>
@@ -577,7 +577,7 @@ export function SharedTree() {
             }}
           >
             <span className="tree-caret" />
-            <FileTextOutlined />
+            <FileText size={14} />
             <span className="tree-label">{share.owner_name} · {t('共享笔记')}</span>
           </button>
         ),
@@ -629,7 +629,7 @@ function SharedDirNode({
           }
         }}
       >
-        <BookOutlined />
+        <Notebook size={14} />
         <span className="tree-label">{baseName(root)}</span>
         <span className={`badge ${share.level === 'edit' ? 'ok' : 'warn'}`}>
           {share.level === 'edit' ? t('可编辑') : t('只读')}
@@ -665,7 +665,7 @@ function SharedDirNode({
             }}
           >
             <span className="tree-caret" />
-            <FileTextOutlined />
+            <FileText size={14} />
             <span className="tree-label">{child.title?.trim() || child.name.replace(/\.md$/, '')}</span>
           </button>
         ),
@@ -716,7 +716,7 @@ function SharedChildDir({
           }
         }}
       >
-        <BookOutlined />
+        <Notebook size={14} />
         <span className="tree-label">{item.name}</span>
         {item.level === 'edit' && (
           <TreeAddButton
@@ -749,7 +749,7 @@ function SharedChildDir({
             }}
           >
             <span className="tree-caret" />
-            <FileTextOutlined />
+            <FileText size={14} />
             <span className="tree-label">{child.title?.trim() || child.name.replace(/\.md$/, '')}</span>
           </button>
         ),
@@ -780,7 +780,7 @@ export function TrashTree() {
         onClick={() => navigate('/trash')}
       >
         <span className="tree-caret" />
-        <DeleteOutlined />
+        <Trash size={14} />
         <span className="tree-label">{t('全部内容')}</span>
         <span className="count">{trash.data?.total ?? 0}</span>
       </button>
@@ -793,7 +793,7 @@ export function TrashTree() {
           onClick={() => navigate(`/trash?path=${encodeURIComponent(dir.path)}`)}
         >
           <span className="tree-caret" />
-          <BookOutlined />
+          <Notebook size={14} />
           <span className="tree-label">{dir.name}</span>
         </button>
       ))}
@@ -806,7 +806,7 @@ export function TrashTree() {
           onClick={() => navigate(`/trash?path=${encodeURIComponent(note.path)}`)}
         >
           <span className="tree-caret" />
-          <FileTextOutlined />
+          <FileText size={14} />
           <span className="tree-label">{note.name.replace(/\.md$/, '')}</span>
         </button>
       ))}

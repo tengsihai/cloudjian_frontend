@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { FileTextOutlined, FolderOutlined } from '@ant-design/icons';
+import { FileText, Folder } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { TrashItem } from '../lib/types';
@@ -192,7 +192,7 @@ export function TrashPage() {
                   }
                 />
               )}
-              {item.type === 'dir' ? <FolderOutlined /> : <FileTextOutlined />}
+              {item.type === 'dir' ? <Folder size={15} /> : <FileText size={15} />}
               <div className="t">
                 <b>{item.name.replace(/\.md$/, '')}</b>
                 <span>{item.path}</span>
