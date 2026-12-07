@@ -30,7 +30,6 @@ const en: Dict = {
 
   // ── 全局导航 ──
   '笔记': 'Notes',
-  '全部笔记，按更新时间排列': 'All notes, newest first',
   '同事共享给你的笔记': 'Notes your teammates shared with you',
   '{count} 篇': '{count} notes',
   '画廊显示': 'Gallery view',
@@ -236,8 +235,6 @@ const en: Dict = {
   '账户': 'Account',
   '外观与语言': 'Appearance & language',
   '自动裁剪为 128×128，保存后生效。': 'Cropped to 128×128; applies after saving.',
-  '留空时显示用户名。': 'Shows your username when empty.',
-  '跟随系统时，随操作系统外观自动切换。': 'Follows your system appearance when set to System.',
   '浅色（默认）': 'Light (default)',
   '浅色': 'Light',
   '跟随系统': 'System',
@@ -299,7 +296,6 @@ const ja: Dict = {
 
   // ── ナビゲーション ──
   '笔记': 'ノート',
-  '全部笔记，按更新时间排列': 'すべてのノート（更新順）',
   '同事共享给你的笔记': '同僚が共有したノート',
   '{count} 篇': '{count} 件',
   '画廊显示': 'ギャラリー表示',
@@ -505,8 +501,6 @@ const ja: Dict = {
   '账户': 'アカウント',
   '外观与语言': '外観と言語',
   '自动裁剪为 128×128，保存后生效。': '128×128 に自動で切り抜き、保存後に反映されます。',
-  '留空时显示用户名。': '空欄の場合はユーザー名を表示します。',
-  '跟随系统时，随操作系统外观自动切换。': 'システムを選ぶと OS の外観に合わせて切り替わります。',
   '浅色（默认）': 'ライト（既定）',
   '浅色': 'ライト',
   '跟随系统': 'システム',

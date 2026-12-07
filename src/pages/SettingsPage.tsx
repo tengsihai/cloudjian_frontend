@@ -171,7 +171,7 @@ export function SettingsPage() {
                       </button>
                     )}
                   </SettingRow>
-                  <SettingRow label={t('昵称')} hint={t('留空时显示用户名。')}>
+                  <SettingRow label={t('昵称')}>
                     <input
                       className="field setting-input"
                       value={draft.nickname ?? ''}
@@ -219,7 +219,7 @@ export function SettingsPage() {
                       ))}
                     </select>
                   </SettingRow>
-                  <SettingRow label={t('主题')} hint={t('跟随系统时，随操作系统外观自动切换。')}>
+                  <SettingRow label={t('主题')}>
                     <div className="seg theme-seg" role="group" aria-label={t('主题')}>
                       {(['system', 'light', 'dark'] as Theme[]).map((value) => (
                         <button
