@@ -154,8 +154,6 @@ const en: Dict = {
   '共享给内部成员': 'Share with members',
   '已分享': 'Shared',
   '分享链接 · {title}': 'Share link · {title}',
-  '拿到链接的人只能预览，不能编辑或下载。链接到期后自动失效。':
-    'Anyone with the link can preview only; editing and downloading are disabled. The link expires automatically.',
   '复制链接': 'Copy link',
   '链接已复制': 'Link copied',
   '复制失败，请手动选择链接': 'Copy failed; select the link manually',
@@ -429,8 +427,6 @@ const ja: Dict = {
   '共享给内部成员': 'メンバーに共有',
   '已分享': '共有中',
   '分享链接 · {title}': '共有リンク · {title}',
-  '拿到链接的人只能预览，不能编辑或下载。链接到期后自动失效。':
-    'リンクを知っている人は閲覧のみ可能で、編集とダウンロードはできません。リンクは期限切れで自動的に無効になります。',
   '复制链接': 'リンクをコピー',
   '链接已复制': 'リンクをコピーしました',
   '复制失败，请手动选择链接': 'コピーに失敗しました。リンクを手動で選択してください',

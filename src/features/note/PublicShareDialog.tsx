@@ -14,10 +14,13 @@ const DURATIONS: Array<{ value: ShareDuration; label: string }> = [
   { value: 'never', label: '永不过期' },
 ];
 
-function defaultDuration(shareLink: ShareLink | null): ShareDuration {
+function durationOf(shareLink: ShareLink | null): ShareDuration {
   if (!shareLink) return '7d';
   if (shareLink.expires_at == null) return 'never';
-  return '7d';
+  const remaining = shareLink.expires_at - Date.now();
+  if (remaining > 15 * 24 * 60 * 60 * 1000) return '30d';
+  if (remaining > 3 * 24 * 60 * 60 * 1000) return '7d';
+  return '24h';
 }
 
 export function PublicShareDialog({
@@ -46,12 +49,14 @@ export function PublicShareDialog({
 
   useEffect(() => {
     if (!open) return;
-    setDuration(defaultDuration(shareLink));
+    // 只在打开弹窗时初始化；保存后父级刷新 shareLink 不能把用户刚选的时长改回默认值。
+    setDuration(durationOf(shareLink));
     setToken(shareLink?.token ?? null);
     setExpiresAt(shareLink?.expires_at ?? null);
     setBusy(false);
     setRevoking(false);
-  }, [open, shareLink]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const link = token ? `${window.location.origin}/p/${token}` : '';
 
@@ -99,10 +104,6 @@ export function PublicShareDialog({
   return (
     <>
       <Drawer open={open} title={t('分享链接 · {title}', { title })} onClose={onClose}>
-        <p className="caption" style={{ marginBottom: 16 }}>
-          {t('拿到链接的人只能预览，不能编辑或下载。链接到期后自动失效。')}
-        </p>
-
         {link ? (
           <div className="card" style={{ padding: 12, marginBottom: 16 }}>
             <div className="row" style={{ gap: 8 }}>
