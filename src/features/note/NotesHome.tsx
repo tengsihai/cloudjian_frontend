@@ -97,7 +97,7 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
       <header className="library-head">
         <div className="library-title">
           <h1>{scope === 'shared' ? t('共享给我') : t('笔记')}</h1>
-          <p>{scope === 'shared' ? t('同事共享给你的笔记') : t('全部笔记，按更新时间排列')}</p>
+          {scope === 'shared' && <p>{t('同事共享给你的笔记')}</p>}
         </div>
       </header>
 
