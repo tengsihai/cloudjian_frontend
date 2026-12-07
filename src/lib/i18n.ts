@@ -252,12 +252,8 @@ const en: Dict = {
   '列表默认排序': 'Default list order',
   '更新时间': 'Last updated',
   '创建时间': 'Created',
-  '标题排序由服务端使用 Intl.Collator 定序，前端不二次排序。':
-    'Title order is determined server-side with Intl.Collator; the client does not re-sort.',
   '每页条数': 'Items per page',
   '修改密码': 'Change password',
-  '修改成功后所有设备会退出登录，旧凭证最长 60 秒内失效。':
-    'All devices will be signed out; old credentials expire within 60 seconds.',
   '当前密码': 'Current password',
   '新密码': 'New password',
   '确认新密码': 'Confirm new password',
@@ -525,12 +521,8 @@ const ja: Dict = {
   '列表默认排序': '既定の並び順',
   '更新时间': '更新日時',
   '创建时间': '作成日時',
-  '标题排序由服务端使用 Intl.Collator 定序，前端不二次排序。':
-    'タイトルの並び順はサーバー側で Intl.Collator により決定され、クライアントでは再ソートしません。',
   '每页条数': '1 ページの件数',
   '修改密码': 'パスワードを変更',
-  '修改成功后所有设备会退出登录，旧凭证最长 60 秒内失效。':
-    '変更後はすべての端末でログアウトされ、古い認証情報は最大 60 秒で無効になります。',
   '当前密码': '現在のパスワード',
   '新密码': '新しいパスワード',
   '确认新密码': '新しいパスワード（確認）',

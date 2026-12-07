@@ -257,10 +257,7 @@ export function SettingsPage() {
                     <option value="ir">{t('代码编辑')}</option>
                   </select>
                 </SettingRow>
-                <SettingRow
-                  label={t('列表默认排序')}
-                  hint={t('标题排序由服务端使用 Intl.Collator 定序，前端不二次排序。')}
-                >
+                <SettingRow label={t('列表默认排序')}>
                   <select
                     className="field setting-select"
                     value={draft.list_sort}
@@ -456,9 +453,6 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
   return (
     <form className="card" onSubmit={submit}>
       <div className="card-title">{t('修改密码')}</div>
-      <p className="caption" style={{ marginBottom: 16 }}>
-        {t('修改成功后所有设备会退出登录，旧凭证最长 60 秒内失效。')}
-      </p>
       <div style={{ display: 'grid', gap: 14 }}>
         <div>
           <label className="label" htmlFor="prev-password">{t('当前密码')}</label>
