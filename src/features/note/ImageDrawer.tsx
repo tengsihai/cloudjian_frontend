@@ -81,7 +81,7 @@ export function ImageDrawer({
     const failures: string[] = [];
     for (const file of files) {
       try {
-        const result = await uploadImage(file, { note_id: noteId, visibility: 'public' });
+        const result = await uploadImage(file, { note_id: noteId });
         uploaded.push(result.markdown);
         setUrls((current) => ({ ...current, [result.asset_id]: result.preview_url }));
       } catch (err) {
@@ -191,7 +191,7 @@ export function ImageDrawer({
               <div className="asset-info">
                 <strong title={item.filename}>{item.filename}</strong>
                 <span className="caption">
-                  {formatBytes(item.size)} · {formatDateTime(item.created_at)} · {item.visibility === 'public' ? t('公开') : t('私有')} · {t('被 {refs} 篇引用，其中 {pub} 篇公开', { refs: item.ref_count, pub: item.public_ref_count })}
+                  {formatBytes(item.size)} · {formatDateTime(item.created_at)} · {t('被 {refs} 篇引用', { refs: item.ref_count })}
                 </span>
               </div>
               <span className="sp" />

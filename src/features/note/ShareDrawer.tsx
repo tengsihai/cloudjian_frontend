@@ -94,8 +94,8 @@ export function ShareDrawer({
         open={open}
         title={
           target.type === 'dir'
-            ? t('分享笔记本 · {title}', { title: target.title })
-            : t('分享笔记 · {title}', { title: target.title })
+            ? t('共享笔记本 · {title}', { title: target.title })
+            : t('共享笔记 · {title}', { title: target.title })
         }
         onClose={onClose}
       >

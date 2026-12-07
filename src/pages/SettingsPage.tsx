@@ -419,9 +419,6 @@ function AccessLogPanel() {
           locale={{ emptyText: t('暂无访问记录') }}
         />
       )}
-      <p className="caption" style={{ marginTop: 12 }}>
-        {t('访问地点由 IP 反查得到，仅供安全参考。')}
-      </p>
     </div>
   );
 }

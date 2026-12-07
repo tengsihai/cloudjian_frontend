@@ -14,8 +14,9 @@ import type {
   PublicNote,
   SearchHit,
   ShareCandidate,
+  ShareDuration,
   ShareItem,
-  TeamConfig,
+  ShareLink,
   TrashItem,
   TrashPage,
   VersionDetail,
@@ -35,8 +36,11 @@ interface MockNote {
   category_path: string;
   tags: string[];
   lang: string;
+  /** 历史字段，笔记不再有公开/私有状态；保留以兼容旧 mock 数据。 */
   visibility: Visibility;
   public_token: string | null;
+  /** null 表示链接永不过期；无链接时忽略。 */
+  public_expires_at: number | null;
   created_at: number;
   updated_at: number;
   version: number;
@@ -64,7 +68,6 @@ interface MockDb {
   dirs: string[];
   shares: ShareItem[];
   versions: Record<string, VersionDetail[]>;
-  team: TeamConfig;
   jobs: Job[];
   /** 笔记访问记录（安全设置页展示）。 */
   accessLogs: AccessLogItem[];
@@ -103,9 +106,16 @@ function defaultAccessLogs(): AccessLogItem[] {
 }
 
 function note(
-  input: Omit<MockNote, 'etag'> & { etag?: string },
+  input: Omit<MockNote, 'etag' | 'public_expires_at'> & {
+    etag?: string;
+    public_expires_at?: number | null;
+  },
 ): MockNote {
-  return { ...input, etag: input.etag ?? etagOf(input.version) };
+  return {
+    public_expires_at: null,
+    ...input,
+    etag: input.etag ?? etagOf(input.version),
+  };
 }
 
 function seed(): MockDb {
@@ -453,12 +463,6 @@ function seed(): MockDb {
     dirs: [],
     shares,
     versions,
-    team: {
-      default_note_visibility: 'private',
-      force_private: false,
-      version: 3,
-      updated_at: T - 8 * DAY,
-    },
     jobs: [],
     accessLogs: defaultAccessLogs(),
     assets: {},
@@ -469,9 +473,14 @@ function loadDb(): MockDb {
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) {
-      const db = JSON.parse(raw) as MockDb;
+      const db = JSON.parse(raw) as MockDb & { team?: unknown };
+      // 旧版 mock 的团队可见性配置已移除；存量笔记的分享链接默认不过期。
+      delete db.team;
       db.assets ??= {};
       db.dirs ??= [];
+      for (const note of db.notes ?? []) {
+        note.public_expires_at ??= null;
+      }
       if (!db.accessLogs?.length) db.accessLogs = defaultAccessLogs();
       db.profile.nickname ??= null;
       for (const asset of Object.values(db.assets ?? {})) {
@@ -524,7 +533,8 @@ function updateAssetRefs(db: MockDb) {
       const assetId = match[1];
       const entry = usage.get(assetId) ?? { note_ids: new Set<string>(), public_note_ids: new Set<string>() };
       entry.note_ids.add(item.note_id);
-      if (item.visibility === 'public') entry.public_note_ids.add(item.note_id);
+      // 图片一律存公开区，所有引用都算公开引用。
+      entry.public_note_ids.add(item.note_id);
       usage.set(assetId, entry);
     }
   }
@@ -573,6 +583,12 @@ function slugify(title: string) {
   );
 }
 
+function activeShareLink(item: MockNote): ShareLink | null {
+  if (!item.public_token) return null;
+  if (item.public_expires_at != null && item.public_expires_at <= Date.now()) return null;
+  return { token: item.public_token, expires_at: item.public_expires_at };
+}
+
 function toSummary(db: MockDb, item: MockNote, share?: ShareItem | null): NoteSummary {
   const level: Level = item.owner_uuid === db.me.user_uuid ? 'owner' : share?.level ?? 'read';
   const relativePath =
@@ -597,7 +613,7 @@ function toSummary(db: MockDb, item: MockNote, share?: ShareItem | null): NoteSu
     created_at: item.created_at,
     updated_at: item.updated_at,
     version: item.version,
-    visibility: item.visibility,
+    share_link: level === 'owner' ? activeShareLink(item) : null,
     own_share: db.shares.some((entry) => entry.owner_uuid === db.me.user_uuid && entry.target_note_id === item.note_id),
   };
 }
@@ -1104,8 +1120,9 @@ export const mockApi = {
       category_path: input.category_path,
       tags: input.tags ?? [],
       lang: 'unknown',
-      visibility: db.team.force_private ? 'private' : db.team.default_note_visibility,
+      visibility: 'private',
       public_token: null,
+      public_expires_at: null,
       created_at: Date.now(),
       updated_at: Date.now(),
       version,
@@ -1224,8 +1241,9 @@ export const mockApi = {
       note_id: uid('n'),
       slug,
       category_path: target,
-      visibility: db.team.force_private ? 'private' : db.team.default_note_visibility,
+      visibility: 'private',
       public_token: null,
+      public_expires_at: null,
       created_at: Date.now(),
       updated_at: Date.now(),
       version: 1,
@@ -1343,39 +1361,45 @@ export const mockApi = {
     };
   },
 
-  async setVisibility(noteId: string, visibility: Visibility): Promise<{ job_id: string }> {
-    await delay(260);
+  async setShareLink(
+    noteId: string,
+    duration: ShareDuration,
+  ): Promise<{ token: string; expires_at: number | null }> {
+    await delay(160);
     const db = loadDb();
     const { item } = accessFor(db, noteId);
     if (item.owner_uuid !== db.me.user_uuid) {
-      throw new ApiError(403, '只有笔记所有者可切换可见性', 'NOTE_FORBIDDEN');
+      throw new ApiError(403, '只有笔记所有者可创建分享链接', 'NOTE_FORBIDDEN');
     }
-    if (visibility === 'public' && db.team.force_private) {
-      throw new ApiError(400, '团队已禁止公开笔记', 'NOTE_VISIBILITY_FORBIDDEN');
-    }
-    item.visibility = visibility;
-    item.public_token = visibility === 'public' ? `pub_${item.note_id}_${Date.now().toString(36)}` : null;
-    item.updated_at = Date.now();
-    updateAssetRefs(db);
-    const job: Job = {
-      job_id: uid('job'),
-      type: 'visibility_migrate',
-      status: 'running',
-      progress: 0,
-      total: 1,
+    const ttl: Record<ShareDuration, number | null> = {
+      '24h': 24 * HOUR,
+      '7d': 7 * DAY,
+      '30d': 30 * DAY,
+      never: null,
     };
-    db.jobs.push(job);
+    const expired = item.public_expires_at != null && item.public_expires_at <= Date.now();
+    if (!item.public_token || expired) {
+      item.public_token = `pub_${item.note_id}_${Date.now().toString(36)}`;
+    }
+    item.public_expires_at = ttl[duration] == null ? null : Date.now() + (ttl[duration] as number);
+    item.visibility = 'private';
+    item.updated_at = Date.now();
     saveDb(db);
-    window.setTimeout(() => {
-      const next = loadDb();
-      const target = next.jobs.find((entry) => entry.job_id === job.job_id);
-      if (target) {
-        target.status = 'done';
-        target.progress = 1;
-        saveDb(next);
-      }
-    }, 900);
-    return { job_id: job.job_id };
+    return { token: item.public_token, expires_at: item.public_expires_at };
+  },
+
+  async revokeShareLink(noteId: string): Promise<void> {
+    await delay(140);
+    const db = loadDb();
+    const { item } = accessFor(db, noteId);
+    if (item.owner_uuid !== db.me.user_uuid) {
+      throw new ApiError(403, '只有笔记所有者可停止分享', 'NOTE_FORBIDDEN');
+    }
+    item.public_token = null;
+    item.public_expires_at = null;
+    item.visibility = 'private';
+    item.updated_at = Date.now();
+    saveDb(db);
   },
 
   async getShares(params: {
@@ -1533,7 +1557,7 @@ export const mockApi = {
         });
         continue;
       }
-      if (item.visibility === 'public' && item.public_token) {
+      if (activeShareLink(item)) {
         hits.push({
           note_id: item.note_id,
           title: item.title,
@@ -1851,19 +1875,6 @@ export const mockApi = {
     }
   },
 
-  async getTeamConfig(): Promise<TeamConfig> {
-    await delay(120);
-    return loadDb().team;
-  },
-
-  async updateTeamConfig(patch: Partial<TeamConfig>): Promise<TeamConfig> {
-    await delay();
-    const db = loadDb();
-    db.team = { ...db.team, ...patch, version: db.team.version + 1, updated_at: Date.now() };
-    saveDb(db);
-    return db.team;
-  },
-
   async presignAsset(input: {
     note_id: string;
     filename: string;
@@ -1880,7 +1891,7 @@ export const mockApi = {
   }> {
     await delay(100);
     const db = loadDb();
-    const { item } = requireEdit(db, input.note_id);
+    requireEdit(db, input.note_id);
     const assetId = uid('asset');
     const safeName = input.filename.replace(/[\\/:*?"<>|]/g, '-').slice(0, 120) || 'image';
     return {
@@ -1890,7 +1901,8 @@ export const mockApi = {
       key: `${db.me.user_uuid}/${input.note_id}/${assetId}/${safeName}`,
       asset_id: assetId,
       expires_in: 300,
-      asset_visibility: item.visibility,
+      // 图片一律存公开区。
+      asset_visibility: 'public',
     };
   },
 
@@ -2062,14 +2074,15 @@ export const mockApi = {
   async getPublicNote(token: string): Promise<PublicNote> {
     await delay(140);
     const db = loadDb();
-    const item = db.notes.find((entry) => entry.public_token === token && entry.visibility === 'public');
-    if (!item) {
-      throw new ApiError(404, '公开笔记不存在或已失效', 'PUBLIC_NOT_FOUND');
+    const item = db.notes.find((entry) => entry.public_token === token);
+    if (!item || !activeShareLink(item)) {
+      throw new ApiError(404, '分享链接不存在或已失效', 'PUBLIC_NOT_FOUND');
     }
     return {
       token,
       title: item.title,
       updated_at: item.updated_at,
+      expires_at: item.public_expires_at,
       content: resolveAssetPlaceholders(db, item.content),
     };
   },

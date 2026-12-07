@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAdmin, RequireAuth } from './app/AuthContext';
 import { AppShell } from './components/AppShell';
 import { AdminIndexPage } from './pages/AdminIndexPage';
-import { AdminTeamPage } from './pages/AdminTeamPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ForbiddenPage, NotFoundPage } from './pages/ErrorPages';
@@ -34,7 +33,6 @@ export default function App() {
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />
-            <Route path="/admin/team" element={<AdminTeamPage />} />
             <Route path="/admin/index" element={<AdminIndexPage />} />
           </Route>
         </Route>
