@@ -98,11 +98,9 @@ export function AppShell() {
       shared: t('共享给我'),
       trash: t('回收站'),
       settings: t('个人设置'),
-      admin: location.pathname.endsWith('/team')
-        ? t('管理后台 · 团队设置')
-        : location.pathname.endsWith('/index')
-          ? t('管理后台 · 索引重建')
-          : t('管理后台 · 用户管理'),
+      admin: location.pathname.endsWith('/index')
+        ? t('管理后台 · 索引重建')
+        : t('管理后台 · 用户管理'),
     };
     const root = map[section];
     if (dir && section !== 'trash') return { root, leaf: baseName(dir) };
@@ -318,11 +316,6 @@ export function AppShell() {
               <span className="tree-caret" />
               <UsersThree size={15} />
               <span className="tree-label">{t('用户管理')}</span>
-            </Link>
-            <Link className={`tree-node${location.pathname === '/admin/team' ? ' on' : ''}`} to="/admin/team">
-              <span className="tree-caret" />
-              <ShieldCheck size={15} />
-              <span className="tree-label">{t('团队设置')}</span>
             </Link>
             <Link className={`tree-node${location.pathname === '/admin/index' ? ' on' : ''}`} to="/admin/index">
               <span className="tree-caret" />

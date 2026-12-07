@@ -1,7 +1,6 @@
 import { api } from './api';
 import { localize, localizeVars } from './i18n';
 import { sanitizeSvg } from './markdown';
-import type { Visibility } from './types';
 
 export const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 export const MAX_IMAGE_BATCH = 50;
@@ -108,10 +107,7 @@ export async function resolveAssetPreview(
 
 export async function uploadImage(
   file: File,
-  input: {
-    note_id: string;
-    visibility: Visibility;
-  },
+  input: { note_id: string },
 ): Promise<{ filename: string; markdown: string; asset_id: string; preview_url: string }> {
   const prepared = await prepareImageFile(file);
   const presign = await api.presignAsset({

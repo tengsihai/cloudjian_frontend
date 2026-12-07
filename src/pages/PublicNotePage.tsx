@@ -57,6 +57,10 @@ export function PublicNotePage() {
         <h1 className="h1" style={{ marginTop: 36, marginBottom: 8 }}>{query.data.title}</h1>
         <p className="caption" style={{ marginBottom: 30 }}>
           {t('更新于 {time}', { time: formatDateTime(query.data.updated_at, uiLang) })}
+          {' · '}
+          {query.data.expires_at == null
+            ? t('仅供预览')
+            : t('仅供预览 · 链接有效至 {time}', { time: formatDateTime(query.data.expires_at, uiLang) })}
         </p>
         <div
           className="md-preview"

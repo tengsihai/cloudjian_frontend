@@ -20,10 +20,10 @@ import {
   FloppyDisk,
   Image,
   Info,
-  Lock,
+  LinkSimple,
   PencilSimple,
-  ShareNetwork,
   Trash,
+  UsersThree,
 } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
@@ -43,14 +43,13 @@ import { sharedLocation } from '../../lib/paths';
 import type { EditorMode, NoteDetail } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
-import { useTaskCenter } from '../../app/TaskCenter';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog, Modal } from '../../components/Overlays';
-import { PublicIcon } from '../../components/icons';
 import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
 import { insertBlock } from './editorCommands';
+import { PublicShareDialog } from './PublicShareDialog';
 import { ShareDrawer } from './ShareDrawer';
 import { VersionDrawer } from './VersionDrawer';
 import { ImageDrawer } from './ImageDrawer';
@@ -132,7 +131,6 @@ export function NoteEditor({
 }) {
   const queryClient = useQueryClient();
   const { profile, uiLang } = usePreferences();
-  const { track } = useTaskCenter();
   const { toast } = useToast();
   const { t } = useI18n();
   const draftKey = `cloudjian.draft.${noteId}`;
@@ -174,6 +172,7 @@ export function NoteEditor({
   // 分屏时预览等输入停顿再更新，避免每敲一个字整块 HTML（含图片）重建造成闪屏。
   const [previewSource, setPreviewSource] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
   const [mindMapOpen, setMindMapOpen] = useState(false);
@@ -548,8 +547,8 @@ export function NoteEditor({
     const failures: string[] = [];
     for (const file of files) {
       try {
-        // 图片不分类型，一律公开，正文写 CDN 地址。
-        const result = await uploadImage(file, { note_id: noteId, visibility: 'public' });
+        // 图片一律存公开区，正文写 CDN 地址。
+        const result = await uploadImage(file, { note_id: noteId });
         blocks.push(result.markdown);
       } catch (err) {
         failures.push(errorText(err));
@@ -560,21 +559,6 @@ export function NoteEditor({
       toast(t('已插入 {count} 张图片', { count: blocks.length }));
     }
     if (failures.length) toast(failures[0], 'error');
-  }
-
-  async function toggleVisibility() {
-    if (!note || !isOwner) return;
-    const next = note.visibility === 'public' ? 'private' : 'public';
-    try {
-      const { job_id } = await api.setVisibility(noteId, next);
-      track(job_id, next === 'public' ? t('正在迁移图片可见性…') : t('正在撤回公开链接…'), () => {
-        void queryClient.invalidateQueries({ queryKey: ['note', noteId] });
-        void queryClient.invalidateQueries({ queryKey: ['notes'] });
-      });
-      toast(next === 'public' ? t('已开始设为公开') : t('已开始设为私有'));
-    } catch (err) {
-      toast(t('操作失败：{msg}', { msg: errorText(err) }), 'error');
-    }
   }
 
   async function deleteNote() {
@@ -748,10 +732,8 @@ export function NoteEditor({
             <span className="chip">
               <FileText size={15} /> {locationText}
             </span>
-            {note.level === 'owner' && (
-              <span className={`badge ${note.visibility === 'public' ? 'info' : 'neutral'}`}>
-                {note.visibility === 'public' ? t('公开') : t('私有')}
-              </span>
+            {note.level === 'owner' && note.share_link && (
+              <span className="badge info">{t('已分享')}</span>
             )}
             {note.level === 'read' && <span className="badge warn">{t('只读')}</span>}
             {note.level === 'edit' && <span className="badge ok">{t('可编辑')}</span>}
@@ -855,11 +837,18 @@ export function NoteEditor({
                 </button>
               </Tooltip>
               {isOwner && (
-                <Tooltip title={t('分享')}>
-                  <button type="button" className="icon-btn" aria-label={t('分享')} onClick={() => setShareOpen(true)}>
-                    <ShareNetwork size={16} />
-                  </button>
-                </Tooltip>
+                <>
+                  <Tooltip title={t('分享链接')}>
+                    <button type="button" className="icon-btn" aria-label={t('分享链接')} onClick={() => setLinkOpen(true)}>
+                      <LinkSimple size={16} />
+                    </button>
+                  </Tooltip>
+                  <Tooltip title={t('共享给内部成员')}>
+                    <button type="button" className="icon-btn" aria-label={t('共享给内部成员')} onClick={() => setShareOpen(true)}>
+                      <UsersThree size={16} />
+                    </button>
+                  </Tooltip>
+                </>
               )}
               <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
                 <span>
@@ -871,28 +860,16 @@ export function NoteEditor({
                 </span>
               </Tooltip>
               {isOwner && (
-                <>
-                  <Tooltip title={note.visibility === 'public' ? t('设为私有') : t('设为公开')}>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={note.visibility === 'public' ? t('设为私有') : t('设为公开')}
-                      onClick={() => void toggleVisibility()}
-                    >
-                      {note.visibility === 'public' ? <PublicIcon label={t('公开')} /> : <Lock size={15} />}
-                    </button>
-                  </Tooltip>
-                  <Tooltip title={t('删除（移入回收站）')}>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={t('删除笔记')}
-                      onClick={() => setConfirmDelete(true)}
-                    >
-                      <Trash size={15} />
-                    </button>
-                  </Tooltip>
-                </>
+                <Tooltip title={t('删除（移入回收站）')}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={t('删除笔记')}
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash size={15} />
+                  </button>
+                </Tooltip>
               )}
             </div>
 
@@ -1028,6 +1005,18 @@ export function NoteEditor({
         onApply={(merged) => void applyMerged(merged)}
         onOverwrite={() => void overwriteServer()}
         onDiscard={discardMine}
+      />
+
+      <PublicShareDialog
+        open={linkOpen}
+        noteId={noteId}
+        title={displayTitle}
+        shareLink={note.share_link ?? null}
+        onClose={() => setLinkOpen(false)}
+        onChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: ['note', noteId] });
+          void queryClient.invalidateQueries({ queryKey: ['notes'] });
+        }}
       />
 
       <ShareDrawer
