@@ -8,7 +8,6 @@ import {
   CloudArrowDown,
   DotsThree,
   FileText,
-  FolderPlus,
   Notebook,
   PencilSimple,
   Plus,
@@ -17,7 +16,6 @@ import {
   Tray,
 } from '@phosphor-icons/react';
 import { api } from '../lib/api';
-import { ApiError } from '../lib/errors';
 import { downloadUrl } from '../lib/format';
 import { MenuLabel } from './MenuLabel';
 import { useAuth } from '../app/AuthContext';
@@ -207,7 +205,6 @@ function MineDirNode({
   activeNote,
   sort,
   sortDir,
-  autoRenamePath = '',
 }: {
   item: DirItem;
   depth: number;
@@ -215,7 +212,6 @@ function MineDirNode({
   activeNote: string | null;
   sort: SortKey;
   sortDir: SortDir;
-  autoRenamePath?: string;
 }) {
   const go = useTreeNavigate();
   const { session } = useAuth();
@@ -230,9 +226,8 @@ function MineDirNode({
   const [deleting, setDeleting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [groupBusy, setGroupBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [pendingRename, setPendingRename] = useState('');
+  const [exportConfirm, setExportConfirm] = useState(false);
   const children = useQuery({
     queryKey: ['dirs', 'mine', userUuid, item.path, sort, sortDir],
     queryFn: () => api.getDirs({ scope: 'mine', path: item.path, sort, sort_dir: sortDir }),
@@ -254,15 +249,6 @@ function MineDirNode({
     }
   }, [currentDir, item.path]);
 
-  // 新建分组后，节点挂载时自动进入行内重命名。
-  useEffect(() => {
-    if (autoRenamePath && autoRenamePath === item.path) {
-      setOpen(true);
-      setDraft(item.name);
-      setRenaming(true);
-    }
-  }, [autoRenamePath, item.path, item.name]);
-
   function selectDir() {
     setOpen(true);
     if (currentDir !== item.path || !!activeNote) go(`/notes?dir=${encodeURIComponent(item.path)}`);
@@ -280,35 +266,6 @@ function MineDirNode({
   function startRename() {
     setDraft(item.name);
     setRenaming(true);
-  }
-
-  /** 在笔记本下新建分组：默认「新分组」，重名时依次追加序号。 */
-  async function createGroup() {
-    if (groupBusy) return;
-    setGroupBusy(true);
-    try {
-      let created: { path: string } | null = null;
-      for (let attempt = 1; attempt <= 20 && !created; attempt += 1) {
-        const name = attempt === 1 ? t('新分组') : `${t('新分组')} ${attempt}`;
-        try {
-          created = await api.createDir({ path: item.path, name });
-        } catch (err) {
-          if (err instanceof ApiError && err.status === 409) continue;
-          throw err;
-        }
-      }
-      if (!created) throw new Error(t('同名分组过多，请先整理现有分组'));
-      setOpen(true);
-      setPendingRename(created.path);
-      clearDirCache(userUuid);
-      await queryClient.invalidateQueries({ queryKey: ['dirs'] });
-      // 子节点可能在下一轮渲染才挂载，挂载时按 pendingRename 自动进入行内重命名。
-      setPendingRename(created.path);
-    } catch (err) {
-      toast(t('新建分组失败：{msg}', { msg: errorText(err) }), 'error');
-    } finally {
-      setGroupBusy(false);
-    }
   }
 
   async function exportDir() {
@@ -373,7 +330,6 @@ function MineDirNode({
       { key: 'rename', icon: <PencilSimple size={14} />, label: t('重命名') },
       { key: 'share', icon: <ShareNetwork size={14} />, label: t('分享') },
       { key: 'export', icon: <CloudArrowDown size={14} />, label: t('导出'), disabled: exporting },
-      { key: 'group', icon: <FolderPlus size={14} />, label: t('新建分组'), disabled: groupBusy },
       { type: 'divider' },
       { key: 'delete', icon: <Trash size={14} />, label: t('删除'), danger: true },
     ],
@@ -381,8 +337,7 @@ function MineDirNode({
       domEvent.stopPropagation();
       if (key === 'rename') startRename();
       if (key === 'share') setShareOpen(true);
-      if (key === 'export') void exportDir();
-      if (key === 'group') void createGroup();
+      if (key === 'export') setExportConfirm(true);
       if (key === 'delete') setConfirming(true);
     },
   };
@@ -474,12 +429,24 @@ function MineDirNode({
             activeNote={activeNote}
             sort={sort}
             sortDir={sortDir}
-            autoRenamePath={pendingRename}
           />
         ) : (
           <MineNoteNode key={child.path} item={child} depth={depth + 1} activeNote={activeNote} />
         ),
       )}
+      <ConfirmDialog
+        open={exportConfirm}
+        title={t('导出')}
+        body={t('确定要导出吗？')}
+        confirmText={t('导出')}
+        danger={false}
+        onConfirm={() => {
+          setExportConfirm(false);
+          void exportDir();
+        }}
+        onClose={() => setExportConfirm(false)}
+      />
+
       <ConfirmDialog
         open={confirming}
         title={t('删除笔记本')}

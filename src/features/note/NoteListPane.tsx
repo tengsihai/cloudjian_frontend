@@ -14,7 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { requestNewNote } from '../../lib/events';
-import { downloadUrl, formatDateTime } from '../../lib/format';
+import { downloadUrl, formatDateTime, stripLeadingTitleHeading } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -74,6 +74,9 @@ export function NoteListPane({
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [exportingSelected, setExportingSelected] = useState(false);
+  const [exportRequest, setExportRequest] = useState<
+    { kind: 'note'; note: NoteSummary } | { kind: 'selected' } | { kind: 'notebook' } | null
+  >(null);
 
   useEffect(() => {
     setSelecting(false);
@@ -166,7 +169,7 @@ export function NoteListPane({
       const detail = await api.getNote(renameTarget.note_id);
       await api.saveNote(renameTarget.note_id, {
         title,
-        content: detail.content,
+        content: stripLeadingTitleHeading(detail.content, renameTarget.title || ''),
         tags: detail.tags,
         etag: detail.etag,
       });
@@ -300,6 +303,15 @@ export function NoteListPane({
     }
   }
 
+  function confirmExport() {
+    const request = exportRequest;
+    setExportRequest(null);
+    if (!request) return;
+    if (request.kind === 'note') exportNote(request.note);
+    else if (request.kind === 'selected') void exportSelected();
+    else void exportNotebook();
+  }
+
   return (
     <div className="note-list-pane">
       <div className="note-list-head">
@@ -334,7 +346,7 @@ export function NoteListPane({
               className="icon-btn"
               aria-label={t('导出笔记本')}
               disabled={exporting || selecting}
-              onClick={() => void exportNotebook()}
+              onClick={() => setExportRequest({ kind: 'notebook' })}
             >
               <CloudArrowDown size={15} />
             </button>
@@ -357,7 +369,7 @@ export function NoteListPane({
             type="button"
             className="btn sm primary"
             disabled={!selectedIds.length || exportingSelected}
-            onClick={() => void exportSelected()}
+            onClick={() => setExportRequest({ kind: 'selected' })}
           >
             <CloudArrowDown size={15} />{' '}
             {exportingSelected ? t('导出中…') : `${t('导出所选')} (${selectedIds.length})`}
@@ -438,7 +450,7 @@ export function NoteListPane({
                       onClick: ({ key, domEvent }) => {
                         domEvent.stopPropagation();
                         if (key === 'rename') startRename(item);
-                        else if (key === 'export') exportNote(item);
+                        else if (key === 'export') setExportRequest({ kind: 'note', note: item });
                         else if (key === 'delete') setDeleteTarget(item);
                         else setTransfer({ mode: key === 'move' ? 'move' : 'copy', note: item });
                       },
@@ -501,6 +513,16 @@ export function NoteListPane({
           }}
         />
       </Modal>
+
+      <ConfirmDialog
+        open={exportRequest !== null}
+        title={t('导出')}
+        body={t('确定要导出吗？')}
+        confirmText={t('导出')}
+        danger={false}
+        onConfirm={confirmExport}
+        onClose={() => setExportRequest(null)}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

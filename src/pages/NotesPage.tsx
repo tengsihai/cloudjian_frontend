@@ -139,7 +139,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
             />
           </div>
         ) : (
-          <NotesHome scope={scope} dir={dir} shareId={shareId} />
+          <NotesHome scope={scope} dir={dir} />
         )}
       </section>
 
@@ -196,7 +196,7 @@ function NewNoteModal({
         scope,
         share_id: shareId || undefined,
         path: '',
-        depth: 3,
+        depth: 1,
         sort: 'name',
         sort_dir: 'asc',
       }),

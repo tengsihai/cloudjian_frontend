@@ -382,7 +382,7 @@ function seed(): MockDb {
       nickname: '张伟',
       tz: 'Asia/Shanghai',
       theme: 'system',
-      editor_mode: 'ir',
+      editor_mode: 'wysiwyg',
       list_sort: 'updated',
       page_size: 20,
       avatar: null,

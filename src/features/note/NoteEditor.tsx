@@ -36,7 +36,7 @@ import {
   uploadImage,
 } from '../../lib/assets';
 import { mindmapBlock, type MindDirection } from '../../lib/mindmap';
-import { formatDateTime, titleFromMarkdown } from '../../lib/format';
+import { formatDateTime, stripLeadingTitleHeading, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { livePreview } from '../../lib/livePreview';
 import { sharedLocation } from '../../lib/paths';
@@ -92,25 +92,6 @@ const codeHighlight = HighlightStyle.define([
   { tag: t.link, color: 'var(--info)', textDecoration: 'underline' },
 ]);
 type LoadedNote = NoteDetail & { etag: string };
-
-/**
- * 标题即笔记名：把正文开头的标题行换成 `# 标题`，正文保持原样。
- * 新建笔记时正文为空，输入标题后正文自动生成「# 标题」。
- */
-function contentWithTitle(source: string, rawTitle: string): string {
-  const title = rawTitle.trim();
-  const lines = source.replace(/\r\n/g, '\n').split('\n');
-  let start = 0;
-  while (start < lines.length && !lines[start].trim()) start += 1;
-  // 只吃掉开头那一行 H1（标题行），`##` 等下级标题属于正文。
-  if (start < lines.length && /^#(?:\s|$)/.test(lines[start])) {
-    start += 1;
-    while (start < lines.length && !lines[start].trim()) start += 1;
-  }
-  const body = lines.slice(start).join('\n').replace(/\n+$/, '');
-  if (!title) return body;
-  return body ? `# ${title}\n\n${body}` : `# ${title}\n`;
-}
 
 interface DraftPayload {
   etag: string | null;
@@ -179,6 +160,7 @@ export function NoteEditor({
   const [transferMode, setTransferMode] = useState<'move' | 'copy' | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [exportConfirm, setExportConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const noteQuery = useQuery({
@@ -195,15 +177,20 @@ export function NoteEditor({
       // 避免一直沿用旧 ETag 导致下次保存误报 412
       if (dirty || !data.etag || data.etag === etag) return;
       setTitle(data.title);
-      setContent(data.content);
+      setContent(stripLeadingTitleHeading(data.content, data.title));
       setTags(data.tags);
       setEtag(data.etag);
       setUpdatedAt(data.updated_at);
       setVersion(data.version);
       return;
     }
-    setTitle(data.title);
-    setContent(data.content);
+    const storedTitle = (data.title || '').trim();
+    const loadedTitle =
+      storedTitle && storedTitle !== t('无标题文档')
+        ? storedTitle
+        : titleFromMarkdown(data.content, storedTitle || t('无标题文档'));
+    setTitle(loadedTitle);
+    setContent(stripLeadingTitleHeading(data.content, loadedTitle));
     setTags(data.tags);
     setEtag(data.etag);
     setUpdatedAt(data.updated_at);
@@ -415,18 +402,16 @@ export function NoteEditor({
     }
   }
 
-  /** 标题取正文第一行，去掉 Markdown 标记；正文为空时沿用标题输入值或当前标题。 */
-  function documentTitle(nextContent = content) {
-    const fallback = titleDraft !== null
-      ? titleDraft.trim() || t('无标题文档')
-      : title.trim() || t('无标题文档');
-    return titleFromMarkdown(nextContent, fallback);
+  /** 标题优先取标题输入值；旧笔记标题为空时回退正文首行。 */
+  function documentTitle(nextContent?: string) {
+    const typed = (titleDraft ?? title).trim();
+    if (typed) return typed;
+    return nextContent ? titleFromMarkdown(nextContent, t('无标题文档')) : t('无标题文档');
   }
 
-  /** 标题输入实时同步到正文：正文首行始终是「# 标题」。 */
+  /** 标题只改标题字段，不再把 `# 标题` 写进正文。 */
   function changeTitle(value: string) {
     setTitleDraft(value);
-    setContent((prev) => contentWithTitle(prev, value));
     setDirty(true);
   }
 
@@ -434,7 +419,6 @@ export function NoteEditor({
   function finishTitleEditing() {
     if (titleDraft === null) return;
     const next = titleDraft.trim();
-    setContent((prev) => contentWithTitle(prev, next));
     setTitle(next || t('无标题文档'));
     setTitleDraft(null);
   }
@@ -468,7 +452,13 @@ export function NoteEditor({
 
   async function applyMerged(merged: string) {
     if (!conflict) return;
-    const ok = await commit({ title: documentTitle(merged), content: merged, tags, etag: conflict.etag });
+    const mergedTitle = documentTitle(merged);
+    const ok = await commit({
+      title: mergedTitle,
+      content: stripLeadingTitleHeading(merged, mergedTitle),
+      tags,
+      etag: conflict.etag,
+    });
     if (ok) setConflict(null);
   }
 
@@ -481,7 +471,7 @@ export function NoteEditor({
   function discardMine() {
     if (!conflict) return;
     setTitle(conflict.title);
-    setContent(conflict.content);
+    setContent(stripLeadingTitleHeading(conflict.content, conflict.title));
     setTags(conflict.tags);
     setEtag(conflict.etag);
     setDirty(false);
@@ -605,7 +595,7 @@ export function NoteEditor({
       { key: 'stats', icon: <Info size={15} />, label: t('文档信息') },
     ],
     onClick: ({ key }) => {
-      if (key === 'export') exportMarkdown();
+      if (key === 'export') setExportConfirm(true);
       if (key === 'move') setTransferMode('move');
       if (key === 'copy') setTransferMode('copy');
       if (key === 'image') setImageOpen(true);
@@ -639,7 +629,7 @@ export function NoteEditor({
     : sharedLocation(note.relative_path, note.share_root_name, t('共享笔记'));
   const showEdit = mode !== 'preview' && canEdit;
   const showPreview = mode === 'preview' || mode === 'split' || !canEdit;
-  const derivedTitle = titleFromMarkdown(content, title.trim() || t('无标题文档'));
+  const derivedTitle = titleDraft ?? (title.trim() || titleFromMarkdown(content, t('无标题文档')));
   // 正在输入标题时以输入值为准，避免每次按键都被正文推导结果覆盖光标。
   const displayTitle = titleDraft ?? derivedTitle;
   const titleEditable = canEdit && mode !== 'preview';
@@ -662,7 +652,7 @@ export function NoteEditor({
                 className="btn sm"
                 onClick={() => {
                   setTitle(draft.title);
-                  setContent(draft.content);
+                  setContent(stripLeadingTitleHeading(draft.content, draft.title));
                   setTags(draft.tags);
                   setDirty(true);
                   setDraft(null);
@@ -1060,6 +1050,19 @@ export function NoteEditor({
         onClose={() => {
           setTransferMode(null);
           void queryClient.invalidateQueries({ queryKey: ['note', noteId] });
+        }}
+      />
+
+      <ConfirmDialog
+        open={exportConfirm}
+        title={t('导出 Markdown')}
+        body={t('将把「{title}」导出为 Markdown 文件，是否继续？', { title: displayTitle })}
+        confirmText={t('导出')}
+        danger={false}
+        onClose={() => setExportConfirm(false)}
+        onConfirm={() => {
+          setExportConfirm(false);
+          exportMarkdown();
         }}
       />
 

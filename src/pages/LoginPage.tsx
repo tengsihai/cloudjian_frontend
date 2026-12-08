@@ -42,7 +42,6 @@ export function LoginPage() {
           <b>{t('云笺')}</b>
         </div>
         <h1>{t('登录云笺')}</h1>
-        <p className="sub">{t('使用团队管理员发放的账号登录。')}</p>
 
         {changed && !error && (
           <div className="banner" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 14 }}>

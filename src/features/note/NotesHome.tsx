@@ -32,7 +32,7 @@ function readView(): HomeView {
 }
 
 /** 初始页：最近 / 共享给我的，列表与画廊两种视图。 */
-export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; dir: string; shareId: string }) {
+export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: string }) {
   const navigate = useNavigate();
   const { uiLang } = usePreferences();
   const { t } = useI18n();
@@ -97,25 +97,24 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
       <header className="library-head">
         <div className="library-title">
           <h1>{scope === 'shared' ? t('共享给我') : t('笔记')}</h1>
-          {scope === 'shared' && <p>{t('同事共享给你的笔记')}</p>}
         </div>
       </header>
 
-      <div className="quick-actions">
-        <button
-          type="button"
-          className="quick-action"
-          onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
-        >
-          <span className="quick-action-icon">
-            <Plus size={18} weight="bold" />
-          </span>
-          <span className="quick-action-text">
-            <b>{t('新建笔记')}</b>
-            <small>{t('随时记录灵感')}</small>
-          </span>
-        </button>
-        {scope === 'mine' && (
+      {scope === 'mine' && (
+        <div className="quick-actions">
+          <button
+            type="button"
+            className="quick-action"
+            onClick={() => requestNewNote({ dir })}
+          >
+            <span className="quick-action-icon">
+              <Plus size={18} weight="bold" />
+            </span>
+            <span className="quick-action-text">
+              <b>{t('新建笔记')}</b>
+              <small>{t('随时记录灵感')}</small>
+            </span>
+          </button>
           <button type="button" className="quick-action" onClick={() => requestNewNotebook()}>
             <span className="quick-action-icon">
               <Notebook size={18} />
@@ -125,8 +124,8 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
               <small>{t('使用笔记本整理知识')}</small>
             </span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="library-bar">
         <div className="home-tabs" role="tablist">
@@ -194,7 +193,7 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
       ) : items.length === 0 ? (
         <EmptyState
           title={tab === 'recent' ? t('还没有笔记') : t('还没有共享给你的笔记')}
-          hint={tab === 'recent' ? t('点右上角「新建笔记」开始。') : t('同事共享后会出现在这里。')}
+          hint={tab === 'recent' ? t('点右上角「新建笔记」开始。') : undefined}
         />
       ) : view === 'card' ? (
         <div className="note-gallery">
