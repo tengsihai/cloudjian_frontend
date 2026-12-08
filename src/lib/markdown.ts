@@ -1,11 +1,6 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
-import {
-  mindmapDirectionFromLanguage,
-  mindmapShapeFromLanguage,
-  renderMindmapSvg,
-} from './mindmap';
 
 marked.setOptions({ gfm: true, breaks: false });
 
@@ -142,6 +137,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'input',
     'span',
     'figure',
+    'div',
     ...SVG_TAGS,
   ],
   ALLOWED_ATTR: [
@@ -155,6 +151,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'checked',
     'disabled',
     'data-asset-id',
+    'data-mindmap',
     ...SVG_ATTRS,
   ],
   ADD_ATTR: ['target', 'rel'],
@@ -193,20 +190,12 @@ svgRenderer.code = ({ text, lang }) => {
   const normalizedLanguage = language.toLowerCase();
 
   if (normalizedLanguage === 'mindmap') {
-    const svg = renderMindmapSvg(
-      text,
-      mindmapShapeFromLanguage(fullLanguage),
-      undefined,
-      mindmapDirectionFromLanguage(fullLanguage),
-    );
-    if (svg) {
-      return [
-        '<figure class="md-mindmap">',
-        `<pre><code class="language-mindmap">${escapeHtml(text)}</code></pre>`,
-        `<div class="md-mindmap-preview" role="img" aria-label="思维导图">${svg}</div>`,
-        '</figure>',
-      ].join('');
-    }
+    return [
+      '<figure class="md-mindmap">',
+      `<pre><code class="language-mindmap">${escapeHtml(text)}</code></pre>`,
+      `<div class="md-mindmap-preview" role="img" aria-label="思维导图" data-mindmap="${escapeHtml(encodeURIComponent(text))}"></div>`,
+      '</figure>',
+    ].join('');
   }
 
   if (normalizedLanguage === 'svg' || normalizedLanguage === 'image/svg+xml') {

@@ -1,7 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
+import { mountMindmaps } from '../lib/markmap';
 import { renderMarkdown } from '../lib/markdown';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
@@ -12,11 +14,20 @@ export function PublicNotePage() {
   const { token = '' } = useParams();
   const { uiLang } = usePreferences();
   const { t } = useI18n();
+  const previewRef = useRef<HTMLDivElement>(null);
   const query = useQuery({
     queryKey: ['public-note', token],
     queryFn: () => api.getPublicNote(token),
     retry: false,
   });
+
+  useEffect(() => {
+    if (!query.data?.content || !previewRef.current) return undefined;
+    const id = window.setTimeout(() => {
+      if (previewRef.current) mountMindmaps(previewRef.current);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [query.data?.content]);
 
   if (query.isLoading) {
     return (
@@ -63,6 +74,7 @@ export function PublicNotePage() {
             : t('仅供预览 · 链接有效至 {time}', { time: formatDateTime(query.data.expires_at, uiLang) })}
         </p>
         <div
+          ref={previewRef}
           className="md-preview"
           style={{ padding: 0, fontSize: 16, lineHeight: 1.85 }}
           dangerouslySetInnerHTML={{ __html: renderMarkdown(query.data.content) }}

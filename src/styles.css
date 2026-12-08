@@ -3246,12 +3246,13 @@ input[type="checkbox"] {
 .md-mindmap-preview svg {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
 }
 
 .md-mindmap-preview {
-  overflow-x: auto;
-  padding: 12px;
+  height: 380px;
+  overflow: hidden;
+  padding: 8px;
   border: 1px solid var(--subtle);
   border-radius: var(--r-md);
   background: var(--surface);
@@ -3284,17 +3285,33 @@ input[type="checkbox"] {
   min-width: 0;
 }
 
+.mindmap-source-wrap {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.mindmap-hint {
+  margin: 8px 2px 0;
+}
+
 .mindmap-preview {
   position: relative;
   display: block;
   user-select: none;
   height: 100%;
-  overflow: auto;
+  overflow: hidden;
   /* 顶部留出浮动工具栏的位置。 */
   padding: 56px 12px 12px;
   border: 1px solid var(--subtle);
   border-radius: var(--r-md);
   background: var(--base);
+}
+
+.mindmap-canvas-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* 语雀式浮动工具栏：不随画布滚动。 */
@@ -3422,7 +3439,7 @@ input[type="checkbox"] {
   display: block;
   width: 100%;
   max-width: none;
-  height: auto;
+  height: 100%;
 }
 
 .mindmap-zoom {
