@@ -20,7 +20,7 @@ export const DEFAULT_PROFILE: Profile = {
   avatar: null,
   tz: 'Asia/Shanghai',
   theme: 'system',
-  editor_mode: 'ir',
+  editor_mode: 'wysiwyg',
   list_sort: 'updated',
   page_size: 20,
 };

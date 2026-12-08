@@ -15,7 +15,11 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 30_000,
       refetchOnWindowFocus: false,
-      retry: 1,
+      retry: (failureCount, error) => {
+        const status = (error as { status?: number } | null)?.status;
+        // 4xx 是请求或权限问题，重试只会刷屏；网络错误与 5xx 重试一次。
+        return (typeof status !== 'number' || status >= 500) && failureCount < 1;
+      },
     },
   },
 });

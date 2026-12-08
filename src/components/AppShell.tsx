@@ -32,7 +32,7 @@ import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
 import { TaskCenterProvider } from '../app/TaskCenter';
 import { useToast } from '../app/ToastContext';
-import { MineTree, SharedTree, TrashTree } from './SidebarTree';
+import { MineTree, SharedTree } from './SidebarTree';
 import { SearchPalette } from './SearchPalette';
 import { MenuLabel } from './MenuLabel';
 
@@ -304,12 +304,10 @@ export function AppShell() {
           )}
         </nav>
 
-        {section === 'trash' && <div className="nav-grp">{t('回收站笔记本')}</div>}
         {section === 'admin' && <div className="nav-grp">{t('管理')}</div>}
 
         {section === 'notes' && <MineTree />}
         {section === 'shared' && <SharedTree />}
-        {section === 'trash' && <TrashTree />}
         {section === 'admin' && (
           <div className="tree">
             <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">

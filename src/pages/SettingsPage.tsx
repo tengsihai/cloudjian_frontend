@@ -150,7 +150,7 @@ export function SettingsPage() {
               <section className="settings-group">
                 <h2>{t('账户')}</h2>
                 <div className="settings-card">
-                  <SettingRow label={t('头像')} hint={t('自动裁剪为 128×128，保存后生效。')}>
+                  <SettingRow label={t('头像')}>
                     <span className="avatar avatar-lg">
                       {draft.avatar ? (
                         <img src={draft.avatar} alt={t('头像')} />

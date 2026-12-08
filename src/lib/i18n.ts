@@ -961,6 +961,8 @@ const enExtra: Dict = {
   '取消全选': 'Clear selection',
   '导出所选': 'Export selected',
   '导出中…': 'Exporting…',
+  '确定要导出吗？': 'Export this file?',
+  '将把「{title}」导出为 Markdown 文件，是否继续？': 'Export "{title}" as Markdown?',
   '正在导出 {count} 篇笔记…': 'Exporting {count} notes…',
   '已开始导出 {count} 篇笔记': 'Export of {count} notes started',
 };
@@ -1388,6 +1390,8 @@ const jaExtra: Dict = {
   '取消全选': '選択をクリア',
   '导出所选': '選択したノートをエクスポート',
   '导出中…': 'エクスポート中…',
+  '确定要导出吗？': 'エクスポートしますか？',
+  '将把「{title}」导出为 Markdown 文件，是否继续？': '「{title}」を Markdown としてエクスポートしますか？',
   '正在导出 {count} 篇笔记…': '{count} 件のノートをエクスポート中…',
   '已开始导出 {count} 篇笔记': '{count} 件のノートのエクスポートを開始しました',
 };

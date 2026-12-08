@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../app/useI18n';
 
 interface ModalProps {
@@ -35,7 +36,7 @@ export function Modal({
   }, [open, dismissible, onClose]);
 
   if (!open) return null;
-  return (
+  return createPortal(
     <>
       <div className="scrim" style={{ zIndex: layer - 1 }} onClick={dismissible ? onClose : undefined} />
       <div
@@ -56,7 +57,8 @@ export function Modal({
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 
@@ -82,7 +84,7 @@ export function Drawer({ open, title, children, footer, size = 'normal', onClose
 
   if (!open) return null;
   const cls = size === 'narrow' ? 'drawer narrow' : size === 'wide' ? 'drawer wide' : 'drawer';
-  return (
+  return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
       <aside className={cls} role="dialog" aria-modal="true">
@@ -96,7 +98,8 @@ export function Drawer({ open, title, children, footer, size = 'normal', onClose
         <div className="drawer-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }
 
