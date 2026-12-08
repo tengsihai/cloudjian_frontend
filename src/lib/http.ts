@@ -1,5 +1,5 @@
 import { API_BASE } from './config';
-import { getAccessToken, onPasswordChangeRequired, onUnauthorized } from './auth';
+import { getAccessTokenAsync, onPasswordChangeRequired, onUnauthorized } from './auth';
 import { localizeVars } from './i18n';
 
 export class HttpError extends Error {
@@ -48,7 +48,7 @@ export async function request<T>(
   const headers = new Headers(options.headers);
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
   if (!options.anonymous) {
-    const token = getAccessToken();
+    const token = await getAccessTokenAsync();
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
 

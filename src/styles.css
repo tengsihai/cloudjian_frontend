@@ -856,7 +856,25 @@ body.pane-resizing {
 }
 
 .main {
+  position: relative;
   min-width: 0;
+}
+
+.main.has-list .topbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(max(var(--list), 340px) + 6px);
+  z-index: 25;
+}
+
+.main.has-list .workbench {
+  height: 100vh;
+}
+
+.main.has-list .editor-pane {
+  box-sizing: border-box;
+  padding-top: var(--topbar);
 }
 
 .topbar {

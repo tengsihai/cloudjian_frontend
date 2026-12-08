@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Popover, Tooltip } from 'antd';
+import { Tooltip } from 'antd';
 import {
   ArrowsIn,
   ArrowLeft,
@@ -7,11 +7,10 @@ import {
   GitBranch,
   Plus,
   Trash,
-  TreeStructure,
 } from '@phosphor-icons/react';
 import type { Markmap } from 'markmap-view';
 import { Modal } from '../../components/Overlays';
-import { DEFAULT_MINDMAP, renderMindmapSvg, type MindDirection } from '../../lib/mindmap';
+import { DEFAULT_MINDMAP } from '../../lib/mindmap';
 import { createMarkmap, markmapData } from '../../lib/markmap';
 import { useI18n } from '../../app/useI18n';
 
@@ -57,13 +56,11 @@ export function MindMapModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onInsert: (outline: string, direction: MindDirection) => void;
+  onInsert: (outline: string) => void;
 }) {
   const { t } = useI18n();
   const [outline, setOutline] = useState(DEFAULT_MINDMAP);
   const [activeLine, setActiveLine] = useState(0);
-  const [direction, setDirection] = useState<MindDirection>('right');
-  const [layoutOpen, setLayoutOpen] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const mapRef = useRef<Markmap | null>(null);
@@ -74,7 +71,7 @@ export function MindMapModal({
   useEffect(() => {
     mapRef.current?.destroy();
     mapRef.current = null;
-    if (!open || direction !== 'right') return undefined;
+    if (!open) return undefined;
     const svg = svgRef.current;
     if (!svg) return undefined;
     mapRef.current = createMarkmap(svg, outline);
@@ -84,13 +81,13 @@ export function MindMapModal({
     };
     // 只在打开/切换布局时创建实例，内容变化走下面的 setData。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, direction]);
+  }, [open]);
 
   useEffect(() => {
-    if (!open || direction !== 'right' || !mapRef.current) return;
+    if (!open || !mapRef.current) return;
     void mapRef.current.setData(markmapData(outline));
     void mapRef.current.fit();
-  }, [outline, open, direction]);
+  }, [outline, open]);
 
   function focusLine(next: string[], index: number) {
     setOutline(next.join('\n'));
@@ -160,18 +157,6 @@ export function MindMapModal({
     apply(next, Math.max(0, safeLine - 1));
   }
 
-  const layoutOptions: Array<{ value: MindDirection; glyph: string; label: string }> = [
-    { value: 'right', glyph: '→', label: t('向右') },
-    { value: 'left', glyph: '←', label: t('向左') },
-    { value: 'both', glyph: '↔', label: t('双向') },
-    { value: 'up', glyph: '↑', label: t('向上') },
-    { value: 'down', glyph: '↓', label: t('向下') },
-    { value: 'right-up', glyph: '↗', label: t('右上') },
-    { value: 'right-down', glyph: '↘', label: t('右下') },
-    { value: 'left-up', glyph: '↖', label: t('左上') },
-    { value: 'left-down', glyph: '↙', label: t('左下') },
-  ];
-
   return (
     <Modal
       open={open}
@@ -187,7 +172,7 @@ export function MindMapModal({
             className="btn primary"
             disabled={!outline.trim()}
             onClick={() => {
-              onInsert(outline, direction);
+              onInsert(outline);
               onClose();
             }}
           >
@@ -216,35 +201,6 @@ export function MindMapModal({
         </div>
         <div className="mindmap-stage">
           <div className="mindmap-float-toolbar" role="toolbar" aria-label={t('编辑导图')}>
-            <Popover
-              trigger="click"
-              placement="bottomLeft"
-              open={layoutOpen}
-              onOpenChange={setLayoutOpen}
-              content={
-                <div className="mindmap-layout-panel">
-                  {layoutOptions.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={direction === option.value ? 'on' : ''}
-                      title={option.label}
-                      onClick={() => {
-                        setDirection(option.value);
-                        setLayoutOpen(false);
-                      }}
-                    >
-                      {option.glyph}
-                    </button>
-                  ))}
-                </div>
-              }
-            >
-              <button type="button" className="mindmap-tool" title={t('布局方向')} aria-label={t('布局方向')}>
-                <TreeStructure size={15} />
-              </button>
-            </Popover>
-            <span className="mindmap-tool-sep" />
             <Tooltip title={t('新增子节点')}>
               <button type="button" className="mindmap-tool" aria-label={t('新增子节点')} onClick={addChild}>
                 <Plus size={15} weight="bold" />
@@ -284,16 +240,9 @@ export function MindMapModal({
               <ArrowsIn size={15} />
             </button>
           </div>
-          {direction === 'right' ? (
-            <div className="mindmap-preview" onClick={selectCanvasNode}>
-              <svg ref={svgRef} className="mindmap-canvas-svg" role="img" aria-label={t('思维导图预览')} />
-            </div>
-          ) : (
-            <div
-              className="mindmap-preview mindmap-preview-static"
-              dangerouslySetInnerHTML={{ __html: renderMindmapSvg(outline, 'rounded', undefined, direction) ?? '' }}
-            />
-          )}
+          <div className="mindmap-preview" onClick={selectCanvasNode}>
+            <svg ref={svgRef} className="mindmap-canvas-svg" role="img" aria-label={t('思维导图预览')} />
+          </div>
         </div>
       </div>
     </Modal>
