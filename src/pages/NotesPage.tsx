@@ -252,7 +252,7 @@ function NewNoteModal({
             </button>
           </div>
         )}
-        <p className="caption">{t('新笔记先叫「无标题文档」；打开后光标在标题上，正文会自动生成「# 标题」。')}</p>
+        <p className="caption">{t('新笔记先保存在本地；输入标题或手动保存后才创建后端笔记。')}</p>
       </div>
     </Modal>
   );
