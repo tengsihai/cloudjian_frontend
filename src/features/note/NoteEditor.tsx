@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
@@ -40,6 +40,7 @@ import { formatDateTime, stripLeadingTitleHeading, titleFromMarkdown } from '../
 import { renderMarkdown } from '../../lib/markdown';
 import { livePreview } from '../../lib/livePreview';
 import { sharedLocation } from '../../lib/paths';
+import { isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
 import type { EditorMode, NoteDetail } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
@@ -111,9 +112,11 @@ export function NoteEditor({
   onDeleted?: (categoryPath: string) => void;
 }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { profile, uiLang } = usePreferences();
   const { toast } = useToast();
   const { t } = useI18n();
+  const isLocalNew = isLocalNoteId(noteId);
   const draftKey = `cloudjian.draft.${noteId}`;
   const previewRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -125,6 +128,7 @@ export function NoteEditor({
   );
 
   const [loaded, setLoaded] = useState(false);
+  const [localMeta, setLocalMeta] = useState<LocalNewNote | null>(() => (isLocalNoteId(noteId) ? readLocalNote(noteId) : null));
   const [title, setTitle] = useState('');
   // 标题输入中的实时值；为空时标题仍由正文第一行推导。
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
@@ -167,9 +171,29 @@ export function NoteEditor({
     queryKey: ['note', noteId],
     queryFn: () => api.getNote(noteId),
     retry: false,
+    enabled: !isLocalNew,
   });
 
   useEffect(() => {
+    if (isLocalNew) {
+      const stored = readLocalNote(noteId);
+      if (!stored) {
+        setLocalMeta(null);
+        setLoaded(true);
+        setMode('wysiwyg');
+        return;
+      }
+      setLocalMeta(stored);
+      setTitle(stored.title);
+      setContent(stored.content);
+      setTags(stored.tags);
+      setEtag('');
+      setUpdatedAt(stored.updated_at);
+      setVersion(1);
+      setMode('wysiwyg');
+      setLoaded(true);
+      return;
+    }
     const data = noteQuery.data;
     if (!data) return;
     if (loaded) {
@@ -207,7 +231,7 @@ export function NoteEditor({
     } catch {
       localStorage.removeItem(draftKey);
     }
-  }, [noteQuery.data, loaded, dirty, etag, draftKey, profile.editor_mode]);
+  }, [isLocalNew, noteId, noteQuery.data, loaded, dirty, etag, draftKey, profile.editor_mode]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -216,6 +240,8 @@ export function NoteEditor({
   useEffect(() => {
     if (!dirty) return undefined;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      persistLocalRef.current();
+      void saveRef.current();
       event.preventDefault();
       event.returnValue = '';
     };
@@ -224,7 +250,7 @@ export function NoteEditor({
   }, [dirty]);
 
   useEffect(() => {
-    if (!dirty || !loaded) return undefined;
+    if (!dirty || !loaded || isLocalNew) return undefined;
     const id = window.setTimeout(() => {
       const payload: DraftPayload = { etag, title, content, tags, at: Date.now() };
       const raw = JSON.stringify(payload);
@@ -232,11 +258,43 @@ export function NoteEditor({
       else localStorage.removeItem(draftKey);
     }, 5000);
     return () => window.clearTimeout(id);
-  }, [dirty, loaded, etag, title, content, tags, draftKey]);
+  }, [dirty, loaded, isLocalNew, etag, title, content, tags, draftKey]);
 
-  const note = noteQuery.data;
-  const canEdit = note?.level !== 'read';
-  const isOwner = note?.level === 'owner';
+  useEffect(() => {
+    if (!isLocalNew || !loaded) return undefined;
+    const id = window.setTimeout(() => persistLocalRef.current(), 300);
+    return () => window.clearTimeout(id);
+  }, [isLocalNew, loaded, title, content, tags, titleDraft]);
+
+  const localNote = useMemo<LoadedNote | null>(() => {
+    if (!isLocalNew || !localMeta) return null;
+    return {
+      note_id: noteId,
+      slug: '',
+      category_path: localMeta.category_path,
+      relative_path: localMeta.category_path,
+      share_root_name: null,
+      share_id: localMeta.share_id,
+      level: 'owner',
+      title,
+      tags,
+      created_at: localMeta.created_at,
+      updated_at: updatedAt,
+      version,
+      share_link: null,
+      owner_name: null,
+      lang: 'zh-CN',
+      content,
+      etag: '',
+      updated_by: null,
+      updated_by_name: null,
+      contributors: [],
+    };
+  }, [isLocalNew, localMeta, noteId, title, tags, updatedAt, version, content]);
+
+  const note = isLocalNew ? localNote : noteQuery.data;
+  const canEdit = isLocalNew || note?.level !== 'read';
+  const isOwner = isLocalNew || note?.level === 'owner';
 
   // 新建笔记进入编辑器后光标落在标题上，直接输入笔记名。
   useEffect(() => {
@@ -395,6 +453,7 @@ export function NoteEditor({
         return false;
       }
       setSaveError(errorText(err));
+      persistDraftNow();
       toast(t('保存失败：{msg}', { msg: errorText(err) }), 'error');
       return false;
     } finally {
@@ -419,17 +478,93 @@ export function NoteEditor({
   function finishTitleEditing() {
     if (titleDraft === null) return;
     const next = titleDraft.trim();
-    setTitle(next || t('无标题文档'));
+    setTitle(next || (isLocalNew ? '' : t('无标题文档')));
     setTitleDraft(null);
+    if (dirty) window.setTimeout(() => void saveRef.current(), 0);
+  }
+
+  function persistLocalDraft() {
+    if (!isLocalNew || !localMeta) return;
+    writeLocalNote({
+      ...localMeta,
+      title: (titleDraft ?? title).trim(),
+      content,
+      tags,
+      updated_at: Date.now(),
+    });
+  }
+
+  /** 关闭/切走前同步落本地缓存；新笔记写本地草稿，已有笔记写 draftKey。 */
+  function persistDraftNow() {
+    if (!loaded) return;
+    if (isLocalNew) {
+      persistLocalDraft();
+      return;
+    }
+    if (!dirty) return;
+    const payload: DraftPayload = { etag, title, content, tags, at: Date.now() };
+    try {
+      const raw = JSON.stringify(payload);
+      if (new Blob([raw]).size <= 256 * 1024) localStorage.setItem(draftKey, raw);
+    } catch {
+      // localStorage 不可用时由后端保存兜底
+    }
+  }
+
+  async function saveLocal() {
+    if (!localMeta || saving) return;
+    const nextTitle = (titleDraft ?? title).trim();
+    persistLocalDraft();
+    // 没有标题：只留在本地，不创建后端笔记。
+    if (!nextTitle) {
+      setDirty(false);
+      setSaveError(null);
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const created = await api.createNote({
+        title: nextTitle,
+        category_path: localMeta.category_path,
+        share_id: localMeta.share_id,
+        content,
+        tags,
+      });
+      removeLocalNote(noteId);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notes'] }),
+        queryClient.invalidateQueries({ queryKey: ['dirs'] }),
+        queryClient.invalidateQueries({ queryKey: ['shares'] }),
+      ]);
+      toast(t('已保存'));
+      const base = location.pathname.split('/').slice(0, -1).join('/');
+      navigate(`${base}/${created.note_id}${location.search}`, {
+        replace: true,
+        state: { editNew: true },
+      });
+    } catch (err) {
+      setSaveError(errorText(err));
+      toast(t('保存失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function saveNow() {
-    if (!etag || !canEdit || saving || !dirty) return;
+    if (saving) return;
+    if (isLocalNew) {
+      await saveLocal();
+      return;
+    }
+    if (!etag || !canEdit || !dirty) return;
     await commit({ title: documentTitle(), content, tags, etag });
   }
 
   const saveRef = useRef(saveNow);
   saveRef.current = saveNow;
+  const persistLocalRef = useRef(persistDraftNow);
+  persistLocalRef.current = persistDraftNow;
 
   useEffect(() => {
     const handler = () => {
@@ -438,6 +573,44 @@ export function NoteEditor({
     window.addEventListener('cloudjian:save', handler);
     return () => window.removeEventListener('cloudjian:save', handler);
   }, []);
+
+  useEffect(() => {
+    if (!loaded || !canEdit) return undefined;
+    const id = window.setInterval(() => {
+      if (dirty) void saveRef.current();
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [loaded, canEdit, dirty]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== 'hidden') return;
+      persistLocalRef.current();
+      if (dirty) void saveRef.current();
+    };
+    const onPageHide = () => {
+      persistLocalRef.current();
+      if (dirty) void saveRef.current();
+    };
+    const onOnline = () => {
+      if (dirty) void saveRef.current();
+    };
+    const onBlur = () => {
+      if (!dirty) return;
+      persistLocalRef.current();
+      void saveRef.current();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [dirty]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -529,6 +702,10 @@ export function NoteEditor({
 
   async function uploadDroppedImages(files: File[]) {
     if (!canEdit || !files.length) return;
+    if (isLocalNew) {
+      toast(t('请先输入标题保存笔记，再插入图片'), 'error');
+      return;
+    }
     if (files.length > MAX_IMAGE_BATCH) {
       toast(t('一次最多上传 {count} 张图片', { count: MAX_IMAGE_BATCH }), 'error');
       return;
@@ -603,7 +780,7 @@ export function NoteEditor({
     },
   };
 
-  if (noteQuery.isLoading) {
+  if (!isLocalNew && noteQuery.isLoading) {
     return (
       <div className="editor-scroll">
         <div className="editor-inner">
@@ -615,11 +792,11 @@ export function NoteEditor({
     );
   }
 
-  if (noteQuery.isError || !note) {
+  if (!note) {
     return (
       <div className="empty-state" style={{ height: '100%' }}>
-        <strong>{t('无法打开这篇笔记')}</strong>
-        <span className="caption">{errorText(noteQuery.error)}</span>
+        <strong>{isLocalNew ? t('本地草稿不存在') : t('无法打开这篇笔记')}</strong>
+        {!isLocalNew && <span className="caption">{errorText(noteQuery.error)}</span>}
       </div>
     );
   }
@@ -629,11 +806,21 @@ export function NoteEditor({
     : sharedLocation(note.relative_path, note.share_root_name, t('共享笔记'));
   const showEdit = mode !== 'preview' && canEdit;
   const showPreview = mode === 'preview' || mode === 'split' || !canEdit;
-  const derivedTitle = titleDraft ?? (title.trim() || titleFromMarkdown(content, t('无标题文档')));
+  const derivedTitle = titleDraft ?? (
+    isLocalNew ? title : (title.trim() || titleFromMarkdown(content, t('无标题文档')))
+  );
   // 正在输入标题时以输入值为准，避免每次按键都被正文推导结果覆盖光标。
   const displayTitle = titleDraft ?? derivedTitle;
   const titleEditable = canEdit && mode !== 'preview';
-  const saveState = saving ? t('保存中…') : saveError ? t('保存失败') : dirty ? t('有未保存修改') : t('已保存');
+  const saveState = saving
+    ? t('保存中…')
+    : saveError
+      ? t('保存失败')
+      : dirty
+        ? t('有未保存修改')
+        : isLocalNew
+          ? t('已保存到本地')
+          : t('已保存');
   const saveClass = saving ? '' : saveError ? 'dirty' : dirty ? 'dirty' : 'saved';
 
   return (
@@ -821,12 +1008,14 @@ export function NoteEditor({
                   </span>
                 </button>
               )}
-              <Tooltip title={t('版本历史')}>
-                <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
-                  <ClockCounterClockwise size={16} />
-                </button>
-              </Tooltip>
-              {isOwner && (
+              {!isLocalNew && (
+                <Tooltip title={t('版本历史')}>
+                  <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
+                    <ClockCounterClockwise size={16} />
+                  </button>
+                </Tooltip>
+              )}
+              {isOwner && !isLocalNew && (
                 <>
                   <Tooltip title={t('分享链接')}>
                     <button type="button" className="icon-btn" aria-label={t('分享链接')} onClick={() => setLinkOpen(true)}>
@@ -840,16 +1029,18 @@ export function NoteEditor({
                   </Tooltip>
                 </>
               )}
-              <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
-                <span>
-                  <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-                    <button type="button" className="icon-btn" aria-label={t('更多操作')}>
-                      <DotsThree size={17} weight="bold" />
-                    </button>
-                  </Dropdown>
-                </span>
-              </Tooltip>
-              {isOwner && (
+              {!isLocalNew && (
+                <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
+                  <span>
+                    <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
+                      <button type="button" className="icon-btn" aria-label={t('更多操作')}>
+                        <DotsThree size={17} weight="bold" />
+                      </button>
+                    </Dropdown>
+                  </span>
+                </Tooltip>
+              )}
+              {isOwner && !isLocalNew && (
                 <Tooltip title={t('删除（移入回收站）')}>
                   <button
                     type="button"
@@ -866,7 +1057,13 @@ export function NoteEditor({
             {showEdit && (
               <EditorToolbar
                 getView={() => viewRef.current}
-                onImage={() => setImageOpen(true)}
+                onImage={() => {
+                  if (isLocalNew) {
+                    toast(t('请先输入标题保存笔记，再插入图片'), 'error');
+                    return;
+                  }
+                  setImageOpen(true);
+                }}
                 onMindmap={() => setMindMapOpen(true)}
               />
             )}

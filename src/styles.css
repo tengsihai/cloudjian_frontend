@@ -1234,6 +1234,48 @@ body.pane-resizing {
   margin-bottom: 24px;
 }
 
+.local-drafts {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--subtle);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.local-draft-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.local-draft-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 320px;
+  padding: 4px 8px;
+  border: 1px solid var(--subtle);
+  border-radius: 8px;
+  background: var(--fill);
+  text-align: left;
+}
+
+.local-draft-item b {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.local-draft-item span {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
 .quick-action {
   display: flex;
   align-items: center;
