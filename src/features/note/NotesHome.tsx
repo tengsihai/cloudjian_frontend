@@ -17,6 +17,7 @@ import { formatDateTime } from '../../lib/format';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
+import { listLocalNotes } from '../../lib/localNotes';
 import { errorText } from '../../app/ToastContext';
 import { EmptyState } from '../../components/EmptyState';
 import { TransferNoteModal } from './TransferNoteModal';
@@ -39,6 +40,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
   const [tab, setTab] = useState<HomeTab>(scope === 'shared' ? 'shared' : 'recent');
   const [view, setView] = useState<HomeView>(readView);
   const [transfer, setTransfer] = useState<{ mode: 'move' | 'copy'; note: NoteSummary } | null>(null);
+  const localDrafts = scope === 'mine' ? listLocalNotes() : [];
 
   const recent = useQuery({
     queryKey: ['notes', 'home', 'recent'],
@@ -124,6 +126,31 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
               <small>{t('使用笔记本整理知识')}</small>
             </span>
           </button>
+        </div>
+      )}
+
+      {localDrafts.length > 0 && (
+        <div className="local-drafts">
+          <span className="caption">{t('本地草稿')}</span>
+          <div className="local-draft-list">
+            {localDrafts.slice(0, 5).map((draft) => (
+              <button
+                key={draft.note_id}
+                type="button"
+                className="local-draft-item"
+                onClick={() => {
+                  const query = new URLSearchParams();
+                  if (draft.share_id) query.set('share', draft.share_id);
+                  if (draft.category_path) query.set('dir', draft.category_path);
+                  const suffix = query.toString();
+                  navigate(`/${draft.share_id ? 'shared' : 'notes'}/${draft.note_id}${suffix ? `?${suffix}` : ''}`);
+                }}
+              >
+                <b>{draft.title.trim() || t('无标题文档')}</b>
+                <span>{formatDateTime(draft.updated_at, uiLang)}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

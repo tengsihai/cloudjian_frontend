@@ -10,6 +10,7 @@ import { EmptyState } from '../components/EmptyState';
 import { NoteEditor } from '../features/note/NoteEditor';
 import { NoteListPane } from '../features/note/NoteListPane';
 import { NotesHome } from '../features/note/NotesHome';
+import { createLocalNote } from '../lib/localNotes';
 import { usePaneWidth } from '../lib/usePaneWidth';
 
 interface NewNoteDraft {
@@ -42,48 +43,30 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
     return setNavGuard(() => window.confirm(t('当前笔记有未保存的修改，确定离开吗？')));
   }, [dirty]);
 
-  const create = useMutation({
-    mutationFn: (input: { title: string; category_path: string; shareId: string }) =>
-      api.createNote({
-        title: input.title,
-        category_path: input.category_path,
-        share_id: input.shareId || undefined,
-        content: '',
-      }),
-    onSuccess: (note, input) => {
-      setNewNote(null);
-      void queryClient.invalidateQueries({ queryKey: ['dirs'] });
-      void queryClient.invalidateQueries({ queryKey: ['notes'] });
-      void queryClient.invalidateQueries({ queryKey: ['shares'] });
-      toast(input.shareId ? t('已在共享笔记本新建笔记') : t('笔记已创建'));
-      if (!canNavigate()) {
-        toast(t('笔记已创建；当前笔记尚未保存，已留在本页'));
-        return;
-      }
-      const query = new URLSearchParams();
-      if (input.shareId) query.set('share', input.shareId);
-      if (note.category_path) query.set('dir', note.category_path);
-      const suffix = query.toString();
-      navigate(`/${input.shareId ? 'shared' : 'notes'}/${note.note_id}${suffix ? `?${suffix}` : ''}`, {
-        state: { editNew: true },
-      });
-    },
-    onError: (err) => toast(t('新建失败：{msg}', { msg: errorText(err) }), 'error'),
-  });
+  function startLocalNote(categoryPath: string, share: string) {
+    const draft = createLocalNote(categoryPath, share || null);
+    const query = new URLSearchParams();
+    if (share) query.set('share', share);
+    if (categoryPath) query.set('dir', categoryPath);
+    const suffix = query.toString();
+    navigate(`/${share ? 'shared' : 'notes'}/${draft.note_id}${suffix ? `?${suffix}` : ''}`, {
+      state: { editNew: true },
+    });
+  }
 
   useEffect(
     () =>
       onNewNote((detail) => {
         const targetDir = detail.dir ?? dir;
         const targetShare = detail.shareId ?? (scope === 'shared' ? shareId : '');
-        // 中栏 / 笔记本行「+」已经指明了当前笔记本：直接创建，不再弹笔记本选择框。
+        // 新笔记先只在浏览器本地创建；输入标题或手动保存时才写后端。
         if (targetDir) {
-          create.mutate({ title: t('无标题文档'), category_path: targetDir, shareId: targetShare });
+          startLocalNote(targetDir, targetShare);
           return;
         }
         setNewNote({ dir: '', shareId: targetShare });
       }),
-    [create.mutate, dir, scope, shareId, t],
+    [dir, scope, shareId],
   );
 
   useEffect(() => onNewNotebook(() => setNewNotebookOpen(true)), []);
@@ -148,16 +131,13 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
         scope={scope}
         shareId={newNote?.shareId ?? ''}
         initialDir={newNote?.dir ?? dir}
-        busy={create.isPending}
+        busy={false}
         onClose={() => setNewNote(null)}
-        onSubmit={(categoryPath) =>
-          newNote &&
-          create.mutate({
-            title: t('无标题文档'),
-            category_path: categoryPath,
-            shareId: newNote.shareId,
-          })
-        }
+        onSubmit={(categoryPath) => {
+          if (!newNote) return;
+          setNewNote(null);
+          startLocalNote(categoryPath, newNote.shareId);
+        }}
       />
       <NewNotebookModal
         open={newNotebookOpen}
@@ -272,7 +252,7 @@ function NewNoteModal({
             </button>
           </div>
         )}
-        <p className="caption">{t('新笔记先叫「无标题文档」；打开后光标在标题上，正文会自动生成「# 标题」。')}</p>
+        <p className="caption">{t('新笔记先保存在本地；输入标题或手动保存后才创建后端笔记。')}</p>
       </div>
     </Modal>
   );
