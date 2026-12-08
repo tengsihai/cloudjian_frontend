@@ -864,8 +864,12 @@ body.pane-resizing {
   position: absolute;
   top: 0;
   right: 0;
-  left: calc(max(var(--list), 340px) + 6px);
+  left: max(var(--list), 340px);
   z-index: 25;
+}
+
+.main.has-list.has-splitter .topbar {
+  left: calc(max(var(--list), 340px) + 6px);
 }
 
 .main.has-list .workbench {
