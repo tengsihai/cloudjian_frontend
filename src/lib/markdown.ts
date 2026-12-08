@@ -1,4 +1,5 @@
 import { marked, Renderer } from 'marked';
+import { mindmapDirectionFromLanguage, mindmapShapeFromLanguage, renderMindmapSvg } from './mindmap';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
 
@@ -190,10 +191,17 @@ svgRenderer.code = ({ text, lang }) => {
   const normalizedLanguage = language.toLowerCase();
 
   if (normalizedLanguage === 'mindmap') {
+    const direction = mindmapDirectionFromLanguage(fullLanguage);
+    const svg = direction === 'right'
+      ? null
+      : renderMindmapSvg(text, mindmapShapeFromLanguage(fullLanguage), undefined, direction);
+    const preview = svg
+      ? `<div class="md-mindmap-preview md-mindmap-preview-static" role="img" aria-label="思维导图">${svg}</div>`
+      : `<div class="md-mindmap-preview" role="img" aria-label="思维导图" data-mindmap="${escapeHtml(encodeURIComponent(text))}"></div>`;
     return [
       '<figure class="md-mindmap">',
       `<pre><code class="language-mindmap">${escapeHtml(text)}</code></pre>`,
-      `<div class="md-mindmap-preview" role="img" aria-label="思维导图" data-mindmap="${escapeHtml(encodeURIComponent(text))}"></div>`,
+      preview,
       '</figure>',
     ].join('');
   }
