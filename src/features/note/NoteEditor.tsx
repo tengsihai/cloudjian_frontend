@@ -256,7 +256,7 @@ export function NoteEditor({
       const raw = JSON.stringify(payload);
       if (new Blob([raw]).size <= 256 * 1024) localStorage.setItem(draftKey, raw);
       else localStorage.removeItem(draftKey);
-    }, 5000);
+    }, 300);
     return () => window.clearTimeout(id);
   }, [dirty, loaded, isLocalNew, etag, title, content, tags, draftKey]);
 
