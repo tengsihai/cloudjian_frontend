@@ -35,6 +35,10 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const listWidth = usePaneWidth('cloudjian.layout.list', 340, 340, 480);
 
   useEffect(() => {
+    document.documentElement.style.setProperty('--list', `${listWidth.width}px`);
+  }, [listWidth.width]);
+
+  useEffect(() => {
     setDirty(false);
   }, [noteId]);
 

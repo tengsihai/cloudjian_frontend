@@ -25,7 +25,6 @@ import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
 import { LANG_LABEL } from '../lib/i18n';
-import { baseName } from '../lib/paths';
 import type { Theme, UiLang } from '../lib/types';
 import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
@@ -91,21 +90,9 @@ export function AppShell() {
   const currentDir = treeParams.get('dir') ?? '';
   const currentShare = treeParams.get('share') ?? '';
 
-  const crumb = useMemo(() => {
-    const dir = new URLSearchParams(location.search).get('dir') ?? '';
-    const map: Record<string, string> = {
-      notes: t('笔记'),
-      shared: t('共享给我'),
-      trash: t('回收站'),
-      settings: t('个人设置'),
-      admin: location.pathname.endsWith('/index')
-        ? t('管理后台 · 索引重建')
-        : t('管理后台 · 用户管理'),
-    };
-    const root = map[section];
-    if (dir && section !== 'trash') return { root, leaf: baseName(dir) };
-    return { root, leaf: '' };
-  }, [section, location.pathname, location.search, t]);
+  const hasList =
+    (section === 'notes' || section === 'shared') &&
+    Boolean(new URLSearchParams(location.search).get('dir'));
 
   const langMenu: MenuProps = {
     items: (Object.keys(LANG_LABEL) as UiLang[]).map((key) => ({
@@ -334,13 +321,9 @@ export function AppShell() {
         onPointerDown={sideWidth.startDrag}
       />
 
-      <div className="main">
+      <div className={`main${hasList ? ' has-list' : ''}`}>
         <SessionBar />
         <header className="topbar">
-          <div className="crumb">
-            <b>{crumb.leaf || crumb.root}</b>
-            {crumb.leaf && <span>{crumb.root}</span>}
-          </div>
           <span className="sp" />
           <div className="top-actions">
             <Dropdown
