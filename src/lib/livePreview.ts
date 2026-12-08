@@ -12,7 +12,6 @@ import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
 import { sanitizeInlineHtml } from './markdown';
 import { createMarkmap } from './markmap';
-import { mindmapDirectionFromLanguage, mindmapShapeFromLanguage, renderMindmapSvg, type MindDirection, type MindNodeShape } from './mindmap';
 
 export interface LivePreviewHandlers {
   noteId: string;
@@ -184,25 +183,17 @@ class MathWidget extends WidgetType {
 class MindmapWidget extends WidgetType {
   private map: ReturnType<typeof createMarkmap> | null = null;
 
-  constructor(
-    private readonly outline: string,
-    private readonly direction: MindDirection,
-    private readonly shape: MindNodeShape,
-  ) {
+  constructor(private readonly outline: string) {
     super();
   }
 
   eq(other: MindmapWidget) {
-    return other.outline === this.outline && other.direction === this.direction && other.shape === this.shape;
+    return other.outline === this.outline;
   }
 
   toDOM() {
     const wrap = document.createElement('div');
     wrap.className = 'cm-lp-mindmap';
-    if (this.direction !== 'right') {
-      wrap.innerHTML = renderMindmapSvg(this.outline, this.shape, undefined, this.direction) ?? '';
-      return wrap;
-    }
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'cm-lp-mindmap-svg');
     wrap.appendChild(svg);
@@ -380,7 +371,7 @@ function collectFences(doc: EditorView['state']['doc']) {
 }
 
 function collectMindmaps(doc: EditorView['state']['doc']) {
-  const blocks: Array<{ start: number; end: number; from: number; to: number; outline: string; direction: MindDirection; shape: MindNodeShape }> = [];
+  const blocks: Array<{ start: number; end: number; from: number; to: number; outline: string }> = [];
   for (let index = 1; index <= doc.lines; index += 1) {
     const open = doc.line(index);
     if (!/^\s*(```|~~~)\s*mindmap\b/i.test(open.text)) continue;
@@ -389,15 +380,7 @@ function collectMindmaps(doc: EditorView['state']['doc']) {
     if (end > doc.lines) continue;
     const parts: string[] = [];
     for (let row = index + 1; row < end; row += 1) parts.push(doc.line(row).text);
-    blocks.push({
-      start: index,
-      end,
-      from: open.from,
-      to: doc.line(end).to,
-      outline: parts.join('\n'),
-      direction: mindmapDirectionFromLanguage(open.text.replace(/^\s*(```|~~~)/, '').trim()),
-      shape: mindmapShapeFromLanguage(open.text.replace(/^\s*(```|~~~)/, '').trim()),
-    });
+    blocks.push({ start: index, end, from: open.from, to: doc.line(end).to, outline: parts.join('\n') });
     index = end;
   }
   return blocks;
@@ -543,7 +526,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
         from: mindmap.from,
         to: mindmap.from,
         decoration: Decoration.widget({
-          widget: new MindmapWidget(mindmap.outline, mindmap.direction, mindmap.shape),
+          widget: new MindmapWidget(mindmap.outline),
           side: -1,
         }),
       });
