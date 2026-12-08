@@ -90,9 +90,10 @@ export function AppShell() {
   const currentDir = treeParams.get('dir') ?? '';
   const currentShare = treeParams.get('share') ?? '';
 
-  const hasList =
+  const hasSplitter =
     (section === 'notes' || section === 'shared') &&
     Boolean(new URLSearchParams(location.search).get('dir'));
+  const hasList = hasSplitter || section === 'trash';
 
   const langMenu: MenuProps = {
     items: (Object.keys(LANG_LABEL) as UiLang[]).map((key) => ({
@@ -321,7 +322,7 @@ export function AppShell() {
         onPointerDown={sideWidth.startDrag}
       />
 
-      <div className={`main${hasList ? ' has-list' : ''}`}>
+      <div className={`main${hasList ? ' has-list' : ''}${hasSplitter ? ' has-splitter' : ''}`}>
         <SessionBar />
         <header className="topbar">
           <span className="sp" />
