@@ -11,6 +11,8 @@ import * as katex from 'katex';
 import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
 import { sanitizeInlineHtml } from './markdown';
+import { createMarkmap } from './markmap';
+import { mindmapDirectionFromLanguage, mindmapShapeFromLanguage, renderMindmapSvg, type MindDirection, type MindNodeShape } from './mindmap';
 
 export interface LivePreviewHandlers {
   noteId: string;
@@ -179,6 +181,52 @@ class MathWidget extends WidgetType {
   }
 }
 
+class MindmapWidget extends WidgetType {
+  private map: ReturnType<typeof createMarkmap> | null = null;
+
+  constructor(
+    private readonly outline: string,
+    private readonly direction: MindDirection,
+    private readonly shape: MindNodeShape,
+  ) {
+    super();
+  }
+
+  eq(other: MindmapWidget) {
+    return other.outline === this.outline && other.direction === this.direction && other.shape === this.shape;
+  }
+
+  toDOM() {
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-lp-mindmap';
+    if (this.direction !== 'right') {
+      wrap.innerHTML = renderMindmapSvg(this.outline, this.shape, undefined, this.direction) ?? '';
+      return wrap;
+    }
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'cm-lp-mindmap-svg');
+    wrap.appendChild(svg);
+    window.requestAnimationFrame(() => {
+      try {
+        this.map = createMarkmap(svg, this.outline);
+        void this.map.fit();
+      } catch {
+        wrap.textContent = this.outline;
+      }
+    });
+    return wrap;
+  }
+
+  destroy() {
+    this.map?.destroy();
+    this.map = null;
+  }
+
+  ignoreEvent() {
+    return false;
+  }
+}
+
 class HtmlWidget extends WidgetType {
   constructor(private readonly html: string) {
     super();
@@ -331,6 +379,30 @@ function collectFences(doc: EditorView['state']['doc']) {
   return ranges;
 }
 
+function collectMindmaps(doc: EditorView['state']['doc']) {
+  const blocks: Array<{ start: number; end: number; from: number; to: number; outline: string; direction: MindDirection; shape: MindNodeShape }> = [];
+  for (let index = 1; index <= doc.lines; index += 1) {
+    const open = doc.line(index);
+    if (!/^\s*(```|~~~)\s*mindmap\b/i.test(open.text)) continue;
+    let end = index + 1;
+    while (end <= doc.lines && !/^\s*(```|~~~)\s*$/.test(doc.line(end).text)) end += 1;
+    if (end > doc.lines) continue;
+    const parts: string[] = [];
+    for (let row = index + 1; row < end; row += 1) parts.push(doc.line(row).text);
+    blocks.push({
+      start: index,
+      end,
+      from: open.from,
+      to: doc.line(end).to,
+      outline: parts.join('\n'),
+      direction: mindmapDirectionFromLanguage(open.text.replace(/^\s*(```|~~~)/, '').trim()),
+      shape: mindmapShapeFromLanguage(open.text.replace(/^\s*(```|~~~)/, '').trim()),
+    });
+    index = end;
+  }
+  return blocks;
+}
+
 function collectMathBlocks(doc: EditorView['state']['doc']): MathBlock[] {
   const blocks: MathBlock[] = [];
   let inFence = false;
@@ -429,6 +501,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
   const fences = collectFences(doc);
   const mathBlocks = collectMathBlocks(doc);
+  const mindmaps = collectMindmaps(doc);
 
   // 跨行强调：只在没有空行、且续行不是新块时生效。
   const multiClaims: Array<[number, number]> = [];
@@ -462,6 +535,26 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   for (let index = 1; index <= doc.lines; index += 1) {
     const line = doc.line(index);
     const text = line.text;
+
+    // mindmap 围栏：光标不在块内时整块渲染成 Markmap。
+    const mindmap = mindmaps.find((block) => block.start === index);
+    if (mindmap && !cursorIn(mindmap.from, mindmap.to)) {
+      entries.push({
+        from: mindmap.from,
+        to: mindmap.from,
+        decoration: Decoration.widget({
+          widget: new MindmapWidget(mindmap.outline, mindmap.direction, mindmap.shape),
+          side: -1,
+        }),
+      });
+      for (let row = mindmap.start; row <= mindmap.end; row += 1) {
+        const sourceLine = doc.line(row);
+        addReplace(sourceLine.from, sourceLine.to);
+        if (row > mindmap.start) addLine(sourceLine.from, 'cm-lp-mindmap-hidden');
+      }
+      index = mindmap.end;
+      continue;
+    }
 
     // 代码围栏：光标不在围栏行时才隐藏；光标在行内要保留字号和行高，否则光标会「消失」。
     if (/^\s*(```|~~~)/.test(text)) {
