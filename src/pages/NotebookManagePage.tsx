@@ -59,7 +59,13 @@ export function NotebookManagePage() {
 
   const trash = useQuery({
     queryKey: ['trash', 'manage', path],
-    queryFn: () => api.getTrash({ path, depth: 3 }),
+    queryFn: async () => {
+      try {
+        return await api.getTrash({ path, depth: 3 });
+      } catch {
+        return { items: [], total: 0 };
+      }
+    },
     enabled: tab === 'trash',
   });
   const trashItems = (trash.data?.items ?? []).filter(
