@@ -5,6 +5,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuPortal,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from 'vitrea-ui/dropdown';
@@ -43,9 +44,17 @@ export function Dropdown({
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent side={side} align={align} className="min-w-[180px]">
-        {(menu.items ?? []).map((item, index) => renderItem(item, index, menu))}
-      </DropdownMenuContent>
+      <DropdownMenuPortal>
+        <DropdownMenuContent
+          side={side}
+          align={align}
+          sideOffset={6}
+          collisionPadding={8}
+          className="z-[60] min-w-[180px]"
+        >
+          {(menu.items ?? []).map((item, index) => renderItem(item, index, menu))}
+        </DropdownMenuContent>
+      </DropdownMenuPortal>
     </DropdownMenu>
   );
 }
