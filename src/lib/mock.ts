@@ -666,7 +666,7 @@ function dirPaths(notes: MockNote[]) {
   return set;
 }
 
-/** 本人笔记本集合：笔记路径推导 + 显式创建的空笔记本。 */
+/** 自己的笔记本集合：笔记路径推导 + 显式创建的空笔记本。 */
 function ownDirPaths(db: MockDb): Set<string> {
   const own = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid);
   const set = dirPaths(own);
@@ -891,7 +891,7 @@ export const mockApi = {
   async getNotes(params: {
     category_path?: string;
     scope?: 'mine' | 'shared';
-    /** 本人全部笔记（忽略 category_path） */
+    /** 当前用户的全部笔记（忽略 category_path） */
     all?: boolean;
     include?: 'snippet';
     sort?: 'updated' | 'created' | 'title';

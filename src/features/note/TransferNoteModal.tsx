@@ -6,7 +6,7 @@ import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { Modal } from '../../components/Overlays';
 
-/** 递归拉取本人全部笔记本路径（mock/真实接口都只按层返回目录）。 */
+/** 递归拉取当前用户的全部笔记本路径（mock/真实接口都只按层返回目录）。 */
 async function collectNotebooks(path = '', depth = 0): Promise<string[]> {
   if (depth > 8) return [];
   const { items } = await api.getDirs({ scope: 'mine', path, depth: 1 });
