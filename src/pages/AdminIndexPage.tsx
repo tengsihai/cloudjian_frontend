@@ -43,7 +43,7 @@ export function AdminIndexPage() {
       </div>
 
       <div className="banner index-banner" style={{ borderRadius: 'var(--r-sm)', border: 0, marginBottom: 14 }}>
-        <p>{t('只重建辅助索引（index.msgpack、搜索段、_refs.msgpack、note_map 等），绝不修改正文。')}</p>
+        <p>{t('只重建辅助索引（笔记表项、搜索段、_refs.msgpack 等），绝不修改正文。')}</p>
         <p>{t('同一时刻全局只允许一个重建任务；已有任务时提交会返回 409。')}</p>
       </div>
 

@@ -646,8 +646,8 @@ const enExtra: Dict = {
     'Rebuild auxiliary indexes (list, search, references) from note content without changing the content.',
   '提交中…': 'Submitting…',
   '开始重建': 'Start rebuild',
-  '只重建辅助索引（index.msgpack、搜索段、_refs.msgpack、note_map 等），绝不修改正文。':
-    'Rebuilds auxiliary indexes only (index.msgpack, search segments, _refs.msgpack, note_map, etc.); never modifies note content.',
+  '只重建辅助索引（笔记表项、搜索段、_refs.msgpack 等），绝不修改正文。':
+    'Rebuilds auxiliary indexes only (note table items, search segments, _refs.msgpack, etc.); never modifies note content.',
   '同一时刻全局只允许一个重建任务；已有任务时提交会返回 409。':
     'Only one rebuild task may run at a time; submitting while one exists returns 409.',
   '重建范围': 'Rebuild scope',
@@ -1092,8 +1092,8 @@ const jaExtra: Dict = {
     '本文から一覧・検索・参照などの補助インデックスを再生成します。本文は変更しません。',
   '提交中…': '送信中…',
   '开始重建': '再構築を開始',
-  '只重建辅助索引（index.msgpack、搜索段、_refs.msgpack、note_map 等），绝不修改正文。':
-    '補助インデックスのみ再構築します（index.msgpack、検索セグメント、_refs.msgpack、note_map など）。本文は絶対に変更しません。',
+  '只重建辅助索引（笔记表项、搜索段、_refs.msgpack 等），绝不修改正文。':
+    '補助インデックスのみ再構築します（ノート表項目、検索セグメント、_refs.msgpack など）。本文は絶対に変更しません。',
   '同一时刻全局只允许一个重建任务；已有任务时提交会返回 409。':
     '同時に実行できる再構築タスクは 1 つだけです。既存タスクがある場合、送信は 409 を返します。',
   '重建范围': '再構築の範囲',
