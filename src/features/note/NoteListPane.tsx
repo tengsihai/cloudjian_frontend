@@ -400,7 +400,7 @@ export function NoteListPane({
               role="button"
               tabIndex={0}
               aria-pressed={selecting ? selectedIds.includes(item.note_id) : undefined}
-              className={`note-row${activeNoteId === item.note_id ? ' on' : ''}${
+              className={`note-row lq-interactive${activeNoteId === item.note_id ? ' on' : ''}${
                 selecting ? ' selecting' : ''
               }${selecting && selectedIds.includes(item.note_id) ? ' selected' : ''}`}
               onClick={() => (selecting ? toggleSelected(item.note_id) : open(item.note_id))}
@@ -449,14 +449,16 @@ export function NoteListPane({
                       },
                     }}
                   >
-                    <button
+                    <Button
                       type="button"
-                      className="note-row-more"
+                      variant="ghost"
+                      size="xs"
+                      className="note-row-more !h-6 !w-6 !p-0"
                       aria-label={t('更多操作')}
                       onClick={(event) => event.stopPropagation()}
                     >
                       <Ellipsis size={15} />
-                    </button>
+                    </Button>
                   </Dropdown>
                 )}
               </span>

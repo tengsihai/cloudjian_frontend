@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { Dropdown } from '../ui';
+import { Button, Dropdown } from '../ui';
 import type { MenuProps } from '../ui';
 import { ArrowUpDown, Ellipsis, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox } from 'lucide-react';
 import { api } from '../lib/api';
@@ -45,9 +45,11 @@ function useTreeNavigate() {
 
 function TreeAddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button
+    <Button
       type="button"
-      className="tree-add"
+      variant="ghost"
+      size="xs"
+      className="tree-add !h-6 !w-6 !p-0"
       title={label}
       aria-label={label}
       onClick={(event) => {
@@ -56,7 +58,7 @@ function TreeAddButton({ label, onClick }: { label: string; onClick: () => void 
       }}
     >
       <Plus size={13} />
-    </button>
+    </Button>
   );
 }
 
@@ -131,7 +133,7 @@ export function MineTree() {
   return (
     <div className="tree">
       <div
-        className="tree-node tree-root"
+        className="tree-node lq-interactive tree-root"
         role="button"
         tabIndex={0}
         onClick={() => go('/notes')}
@@ -152,15 +154,17 @@ export function MineTree() {
         </button>
         <span className="tree-label tree-root-label">{t('笔记本')}</span>
         <Dropdown menu={sortMenu} trigger={['click']} placement="bottomLeft">
-          <button
+          <Button
             type="button"
-            className="tree-add tree-sort"
+            variant="ghost"
+            size="xs"
+            className="tree-add tree-sort !h-6 !w-6 !p-0"
             title={t('笔记本排序')}
             aria-label={t('笔记本排序')}
             onClick={(event) => event.stopPropagation()}
           >
             <ArrowUpDown size={14} />
-          </button>
+          </Button>
         </Dropdown>
       </div>
       {open &&
@@ -327,7 +331,7 @@ function MineDirNode({
   return (
     <>
       <div
-        className={`tree-node${currentDir === item.path && !activeNote ? ' on' : ''}`}
+        className={`tree-node lq-interactive${currentDir === item.path && !activeNote ? ' on' : ''}`}
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
@@ -365,15 +369,17 @@ function MineDirNode({
               onClick={() => requestNewNote({ dir: item.path })}
             />
             <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-              <button
+              <Button
                 type="button"
-                className="tree-add"
+                variant="ghost"
+                size="xs"
+                className="tree-add !h-6 !w-6 !p-0"
                 title={t('更多操作')}
                 aria-label={t('更多操作')}
                 onClick={(event) => event.stopPropagation()}
               >
                 <Ellipsis size={15} />
-              </button>
+              </Button>
             </Dropdown>
           </>
         )}
@@ -427,7 +433,7 @@ function MineNoteNode({ item, depth, activeNote }: { item: DirItem; depth: numbe
   return (
     <button
       type="button"
-      className={`tree-node${activeNote === item.note_id ? ' on' : ''}`}
+      className={`tree-node lq-interactive${activeNote === item.note_id ? ' on' : ''}`}
       style={{ paddingLeft: 8 + depth * 16 }}
       title={item.path}
       onClick={() => {
@@ -472,7 +478,7 @@ export function SharedTree() {
     <div className="tree">
       <button
         type="button"
-        className={`tree-node${!currentShare && !match ? ' on' : ''}`}
+        className={`tree-node lq-interactive${!currentShare && !match ? ' on' : ''}`}
         onClick={() => go('/shared')}
       >
         <span className="tree-caret" />
@@ -493,7 +499,7 @@ export function SharedTree() {
           <button
             key={share.share_id}
             type="button"
-            className={`tree-node${match?.params.noteId === share.target_note_id ? ' on' : ''}`}
+            className={`tree-node lq-interactive${match?.params.noteId === share.target_note_id ? ' on' : ''}`}
             title={t('{owner} 共享的笔记', { owner: share.owner_name })}
             onClick={() => {
               if (match?.params.noteId === share.target_note_id) return;
@@ -541,7 +547,7 @@ function SharedDirNode({
   return (
     <>
       <div
-        className={`tree-node${currentShare === share.share_id && currentDir === root ? ' on' : ''}`}
+        className={`tree-node lq-interactive${currentShare === share.share_id && currentDir === root ? ' on' : ''}`}
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
@@ -579,7 +585,7 @@ function SharedDirNode({
           <button
             key={child.path}
             type="button"
-            className={`tree-node${activeNote === child.note_id ? ' on' : ''}`}
+            className={`tree-node lq-interactive${activeNote === child.note_id ? ' on' : ''}`}
             style={{ paddingLeft: 8 + (depth + 1) * 16 }}
             onClick={() => {
               if (activeNote === child.note_id) return;
@@ -629,7 +635,7 @@ function SharedChildDir({
   return (
     <>
       <div
-        className={`tree-node${currentShare === shareId && currentDir === item.path ? ' on' : ''}`}
+        className={`tree-node lq-interactive${currentShare === shareId && currentDir === item.path ? ' on' : ''}`}
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
@@ -663,7 +669,7 @@ function SharedChildDir({
           <button
             key={child.path}
             type="button"
-            className={`tree-node${activeNote === child.note_id ? ' on' : ''}`}
+            className={`tree-node lq-interactive${activeNote === child.note_id ? ' on' : ''}`}
             style={{ paddingLeft: 8 + (depth + 1) * 16 }}
             onClick={() => {
               if (activeNote === child.note_id) return;
@@ -700,7 +706,7 @@ export function TrashTree() {
     <div className="tree">
       <button
         type="button"
-        className={`tree-node${!current ? ' on' : ''}`}
+        className={`tree-node lq-interactive${!current ? ' on' : ''}`}
         onClick={() => navigate('/trash')}
       >
         <span className="tree-caret" />
@@ -712,7 +718,7 @@ export function TrashTree() {
         <button
           key={dir.path}
           type="button"
-          className={`tree-node${current === dir.path ? ' on' : ''}`}
+          className={`tree-node lq-interactive${current === dir.path ? ' on' : ''}`}
           title={dir.path}
           onClick={() => navigate(`/trash?path=${encodeURIComponent(dir.path)}`)}
         >
@@ -725,7 +731,7 @@ export function TrashTree() {
         <button
           key={note.note_id ?? note.path}
           type="button"
-          className={`tree-node${current === note.path ? ' on' : ''}`}
+          className={`tree-node lq-interactive${current === note.path ? ' on' : ''}`}
           title={note.path}
           onClick={() => navigate(`/trash?path=${encodeURIComponent(note.path)}`)}
         >
