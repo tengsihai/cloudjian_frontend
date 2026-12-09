@@ -518,7 +518,7 @@ function ResetPasswordModal({
             {t('关闭后无法再次查看，请立即复制并安全地交给用户。用户下次登录需改密。')}
           </p>
           <div className="row" style={{ gap: 8 }}>
-            <code className="field" style={{ fontFamily: 'var(--mono)' }}>{result}</code>
+            <code className="lq-field" style={{ fontFamily: 'var(--mono)' }}>{result}</code>
             <Button
               type="button"
               variant="secondary"
