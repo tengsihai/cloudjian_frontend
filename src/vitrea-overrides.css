@@ -82,3 +82,23 @@
     transform: translateY(0) scale(1);
   }
 }
+
+/* Native controls that carry lq-field still need the field's box metrics;
+ * lq-field itself only paints the surface. */
+.lq-field {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-text);
+  font-size: var(--text-body);
+  line-height: 1.45;
+}
+
+.lq-field::placeholder {
+  color: var(--label-3);
+}
+
+/* lq-btn uses a 1.0 line-height for Latin; CJK glyphs need a little more air. */
+.lq-btn {
+  line-height: 1.35;
+}
