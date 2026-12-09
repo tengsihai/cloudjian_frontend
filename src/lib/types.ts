@@ -6,7 +6,7 @@ export type UiLang = 'zh-CN' | 'en' | 'ja';
 /** 后端 /profile 只接受 ir / wysiwyg / sv（见存储 Schema），不要传 split。 */
 export type EditorMode = 'ir' | 'wysiwyg' | 'sv';
 export type ListSort = 'updated' | 'created' | 'title';
-/** 图片存储区；图片一律存公开区，保留该类型仅用于接口字段兼容。 */
+/** 图片存储区：新图一律 public（CDN）；private 仅出现在历史私有图中，读取时走签名地址。 */
 export type Visibility = 'private' | 'public';
 /** 公开分享链接的有效期。 */
 export type ShareDuration = '24h' | '7d' | '30d' | 'never';

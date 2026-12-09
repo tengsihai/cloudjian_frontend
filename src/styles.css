@@ -2671,18 +2671,6 @@ body.pane-resizing {
   flex: 1;
 }
 
-.session-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 18px;
-  border-bottom: 1px solid var(--subtle);
-  background: var(--warning-soft);
-  color: var(--warning-ink);
-  font-size: var(--text-callout);
-}
-
 .draft-bar {
   display: flex;
   align-items: center;

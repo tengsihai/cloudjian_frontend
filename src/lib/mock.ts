@@ -36,8 +36,6 @@ interface MockNote {
   category_path: string;
   tags: string[];
   lang: string;
-  /** 历史字段，笔记不再有公开/私有状态；保留以兼容旧 mock 数据。 */
-  visibility: Visibility;
   public_token: string | null;
   /** null 表示链接永不过期；无链接时忽略。 */
   public_expires_at: number | null;
@@ -127,7 +125,6 @@ function seed(): MockDb {
       category_path: '工作/2026/Q4/客户项目',
       tags: ['客户拜访', 'Q4', '纪要'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 9 * DAY,
       updated_at: T - 2 * HOUR,
@@ -144,7 +141,6 @@ function seed(): MockDb {
       category_path: '工作/技术调研',
       tags: ['架构', 'S3'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 12 * DAY,
       updated_at: T - DAY,
@@ -161,7 +157,6 @@ function seed(): MockDb {
       category_path: '工作',
       tags: ['周会'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 4 * DAY,
       updated_at: T - 2 * DAY,
@@ -177,7 +172,6 @@ function seed(): MockDb {
       category_path: '个人笔记',
       tags: ['阅读'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 20 * DAY,
       updated_at: T - 8 * DAY,
@@ -193,7 +187,6 @@ function seed(): MockDb {
       category_path: '工作/产品',
       tags: ['PRD', '版本'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 15 * DAY,
       updated_at: T - 6 * DAY,
@@ -210,7 +203,6 @@ function seed(): MockDb {
       category_path: '个人笔记',
       tags: ['行政'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 30 * DAY,
       updated_at: T - 10 * DAY,
@@ -226,7 +218,6 @@ function seed(): MockDb {
       category_path: '工作/2026/Q4/客户项目',
       tags: ['security'],
       lang: 'en',
-      visibility: 'private',
       public_token: null,
       created_at: T - 7 * DAY,
       updated_at: T - 3 * DAY,
@@ -242,7 +233,6 @@ function seed(): MockDb {
       category_path: '协作/评审',
       tags: ['安全', '评审'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 6 * DAY,
       updated_at: T - 5 * HOUR,
@@ -258,7 +248,6 @@ function seed(): MockDb {
       category_path: '协作/项目A',
       tags: ['项目A'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 5 * DAY,
       updated_at: T - 4 * HOUR,
@@ -274,7 +263,6 @@ function seed(): MockDb {
       category_path: '公开/方法',
       tags: ['复盘', '公开'],
       lang: 'zh-CN',
-      visibility: 'public',
       public_token: ['pub', 'demo', '2026'].join('_'),
       created_at: T - 11 * DAY,
       updated_at: T - 9 * DAY,
@@ -449,7 +437,6 @@ function seed(): MockDb {
         category_path: '工作/旧项目',
         tags: ['发布'],
         lang: 'zh-CN',
-        visibility: 'private',
         public_token: null,
         created_at: T - 40 * DAY,
         updated_at: T - 20 * DAY,
@@ -1120,7 +1107,6 @@ export const mockApi = {
       category_path: input.category_path,
       tags: input.tags ?? [],
       lang: 'unknown',
-      visibility: 'private',
       public_token: null,
       public_expires_at: null,
       created_at: Date.now(),
@@ -1241,7 +1227,6 @@ export const mockApi = {
       note_id: uid('n'),
       slug,
       category_path: target,
-      visibility: 'private',
       public_token: null,
       public_expires_at: null,
       created_at: Date.now(),
@@ -1382,7 +1367,6 @@ export const mockApi = {
       item.public_token = `pub_${item.note_id}_${Date.now().toString(36)}`;
     }
     item.public_expires_at = ttl[duration] == null ? null : Date.now() + (ttl[duration] as number);
-    item.visibility = 'private';
     item.updated_at = Date.now();
     saveDb(db);
     return { token: item.public_token, expires_at: item.public_expires_at };
@@ -1397,7 +1381,6 @@ export const mockApi = {
     }
     item.public_token = null;
     item.public_expires_at = null;
-    item.visibility = 'private';
     item.updated_at = Date.now();
     saveDb(db);
   },
@@ -1948,7 +1931,6 @@ export const mockApi = {
       content_type: input.content_type,
       size: input.size,
       preview_url: input.preview_url,
-      // 图片一律公开，不随笔记可见性变化。
       visibility: 'public',
       created_at: Date.now(),
       ref_count: 0,

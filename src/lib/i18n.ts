@@ -68,8 +68,6 @@ const en: Dict = {
   '退出登录': 'Sign out',
   '展开笔记本': 'Expand notebooks',
   '收起笔记本': 'Collapse notebooks',
-  '会话将在 {minutes} 分钟后结束': 'Session ends in {minutes} min',
-  '立即保存': 'Save now',
 
   // ── 笔记首页 ──
   '随时记录灵感': 'Capture ideas anytime',
@@ -206,10 +204,6 @@ const en: Dict = {
     ' (server version changed; saving will enter conflict handling)',
   '恢复': 'Restore',
   '丢弃': 'Discard',
-  '正在迁移图片可见性…': 'Migrating image visibility…',
-  '正在撤回公开链接…': 'Revoking public link…',
-  '已开始设为公开': 'Making note public…',
-  '已开始设为私有': 'Making note private…',
   '笔记已移入回收站': 'Note moved to Trash',
   '「{title}」会移入回收站，30 天后自动清理。共享给其他成员的内容也会同步失效。':
     '“{title}” will be moved to Trash and permanently deleted after 30 days. Shares to other members will also be revoked.',
@@ -334,8 +328,6 @@ const ja: Dict = {
   '退出登录': 'ログアウト',
   '展开笔记本': 'ノートブックを展開',
   '收起笔记本': 'ノートブックを折りたたむ',
-  '会话将在 {minutes} 分钟后结束': 'セッションはあと {minutes} 分で終了します',
-  '立即保存': '今すぐ保存',
 
   // ── ノートホーム ──
   '随时记录灵感': 'いつでもアイデアを記録',
@@ -472,10 +464,6 @@ const ja: Dict = {
     '（サーバー側のバージョンが変わっています。保存時に競合処理に入ります）',
   '恢复': '復元',
   '丢弃': '破棄',
-  '正在迁移图片可见性…': '画像の公開範囲を移行中…',
-  '正在撤回公开链接…': '公開リンクを無効化中…',
-  '已开始设为公开': '公開に設定しています…',
-  '已开始设为私有': '非公開に設定しています…',
   '笔记已移入回收站': 'ノートをゴミ箱に移動しました',
   '「{title}」会移入回收站，30 天后自动清理。共享给其他成员的内容也会同步失效。':
     '「{title}」はゴミ箱に移動し、30 日後に完全削除されます。他のメンバーへの共有も解除されます。',
@@ -589,8 +577,6 @@ const enExtra: Dict = {
   '格式工具栏': 'Formatting toolbar',
   '已上传并插入 {count} 张图片': 'Uploaded and inserted {count} images',
   '图片已删除': 'Image deleted',
-  '图片可见性随笔记：{visibility} · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG':
-    'Image visibility follows the note: {visibility} · Max 10MB each · PNG / JPG / GIF / WebP / SVG supported',
   '上传中 {done}/{total}': 'Uploading {done}/{total}',
   '选择或拖拽图片到这里': 'Choose or drop images here',
   '支持多选，上传后自动插入正文': 'Multiple selection supported; inserted into the note after upload',
@@ -1035,8 +1021,6 @@ const jaExtra: Dict = {
   '格式工具栏': '書式ツールバー',
   '已上传并插入 {count} 张图片': '{count} 枚の画像をアップロードして挿入しました',
   '图片已删除': '画像を削除しました',
-  '图片可见性随笔记：{visibility} · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG':
-    '画像の公開範囲はノートに従います：{visibility} · 1 枚最大 10MB · PNG / JPG / GIF / WebP / SVG 対応',
   '上传中 {done}/{total}': 'アップロード中 {done}/{total}',
   '选择或拖拽图片到这里': '画像を選択またはここにドロップ',
   '支持多选，上传后自动插入正文': '複数選択可。アップロード後に本文へ自動挿入',
@@ -1454,9 +1438,7 @@ Object.assign(en, {
   '笔记已被其他会话修改，请先合并': 'This note was changed in another session. Merge first.',
   '正文超过 2MB，请拆分或删减后再保存': 'Content exceeds 2MB. Split or trim it before saving.',
   '当前密码不正确': 'Current password is incorrect',
-  '团队已禁止公开笔记': 'Public notes are disabled for this team',
   '只有笔记所有者可删除': 'Only the owner can delete this note',
-  '只有笔记所有者可切换可见性': 'Only the owner can change visibility',
   '只有笔记所有者可删除版本': 'Only the owner can delete versions',
   '相关任务进行中，请稍后再试': 'A related task is running. Please try again later.',
   '图片仍被笔记引用，请先解除引用': 'Image is still referenced. Remove references first.',
@@ -1494,9 +1476,7 @@ Object.assign(ja, {
   '笔记已被其他会话修改，请先合并': '他のセッションで変更されています。先にマージしてください。',
   '正文超过 2MB，请拆分或删减后再保存': '本文が 2MB を超えています。分割または削減してから保存してください。',
   '当前密码不正确': '現在のパスワードが正しくありません',
-  '团队已禁止公开笔记': 'このチームでは公開ノートが禁止されています',
   '只有笔记所有者可删除': '削除できるのはノートの所有者のみです',
-  '只有笔记所有者可切换可见性': '公開範囲を変更できるのは所有者のみです',
   '只有笔记所有者可删除版本': 'バージョンを削除できるのは所有者のみです',
   '相关任务进行中，请稍后再试': '関連タスクが実行中です。後でもう一度お試しください。',
   '图片仍被笔记引用，请先解除引用': '画像はまだ参照されています。先に参照を解除してください。',

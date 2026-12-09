@@ -323,7 +323,6 @@ export function AppShell() {
       />
 
       <div className={`main${hasList ? ' has-list' : ''}${hasSplitter ? ' has-splitter' : ''}`}>
-        <SessionBar />
         <header className="topbar">
           <span className="sp" />
           <div className="top-actions">
@@ -368,32 +367,5 @@ export function AppShell() {
       <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
       </div>
     </TaskCenterProvider>
-  );
-}
-
-function SessionBar() {
-  const { session } = useAuth();
-  const { t } = useI18n();
-  const [, force] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => force((value) => value + 1), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-  if (!session) return null;
-  const remaining = session.expiresAt - Date.now();
-  if (remaining > 10 * 60 * 1000) return null;
-  const minutes = Math.max(0, Math.ceil(remaining / 60_000));
-  return (
-    <div className="session-bar">
-      {t('会话将在 {minutes} 分钟后结束', { minutes })}
-      <span className="sp" />
-      <button
-        type="button"
-        className="btn sm"
-        onClick={() => window.dispatchEvent(new CustomEvent('cloudjian:save'))}
-      >
-        {t('立即保存')}
-      </button>
-    </div>
   );
 }
