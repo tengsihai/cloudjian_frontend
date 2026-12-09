@@ -168,7 +168,7 @@ export function TrashPage() {
           {!trash.isLoading &&
             items.map((item) => (
               <div className="trash-table-row" role="row" key={item.path}>
-                <div className="trash-name" role="cell" title={item.path}>
+                <div className="trash-name" role="cell">
                   {item.type === 'dir' ? <Folder size={15} /> : <FileText size={15} />}
                   <span>{item.name.replace(/\.md$/, '')}</span>
                 </div>
