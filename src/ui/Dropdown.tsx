@@ -7,8 +7,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuPortal,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from 'vitrea-ui/dropdown';
+import { Trigger as DropdownMenuTrigger } from '@radix-ui/react-dropdown-menu';
 
 export interface MenuItem {
   key?: string;
