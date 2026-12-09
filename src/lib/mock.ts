@@ -21,7 +21,6 @@ import type {
   TrashPage,
   VersionDetail,
   VersionItem,
-  Visibility,
 } from './types';
 
 const HOUR = 3_600_000;
@@ -36,8 +35,6 @@ interface MockNote {
   category_path: string;
   tags: string[];
   lang: string;
-  /** 历史字段，笔记不再有公开/私有状态；保留以兼容旧 mock 数据。 */
-  visibility: Visibility;
   public_token: string | null;
   /** null 表示链接永不过期；无链接时忽略。 */
   public_expires_at: number | null;
@@ -66,6 +63,8 @@ interface MockDb {
   trashedDirs: TrashedDir[];
   /** 显式创建的空笔记本（真实后端靠 .dir_meta.json 存在，mock 用这份列表兜住）。 */
   dirs: string[];
+  /** 笔记本图标（path → emoji）。 */
+  dirIcons?: Record<string, string>;
   shares: ShareItem[];
   versions: Record<string, VersionDetail[]>;
   jobs: Job[];
@@ -81,7 +80,6 @@ interface MockAsset {
   content_type: string;
   size: number;
   preview_url: string;
-  visibility: Visibility;
   created_at: number;
   ref_count: number;
   public_ref_count: number;
@@ -127,7 +125,6 @@ function seed(): MockDb {
       category_path: '工作/2026/Q4/客户项目',
       tags: ['客户拜访', 'Q4', '纪要'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 9 * DAY,
       updated_at: T - 2 * HOUR,
@@ -144,7 +141,6 @@ function seed(): MockDb {
       category_path: '工作/技术调研',
       tags: ['架构', 'S3'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 12 * DAY,
       updated_at: T - DAY,
@@ -161,7 +157,6 @@ function seed(): MockDb {
       category_path: '工作',
       tags: ['周会'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 4 * DAY,
       updated_at: T - 2 * DAY,
@@ -177,7 +172,6 @@ function seed(): MockDb {
       category_path: '个人笔记',
       tags: ['阅读'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 20 * DAY,
       updated_at: T - 8 * DAY,
@@ -193,7 +187,6 @@ function seed(): MockDb {
       category_path: '工作/产品',
       tags: ['PRD', '版本'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 15 * DAY,
       updated_at: T - 6 * DAY,
@@ -210,7 +203,6 @@ function seed(): MockDb {
       category_path: '个人笔记',
       tags: ['行政'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 30 * DAY,
       updated_at: T - 10 * DAY,
@@ -226,7 +218,6 @@ function seed(): MockDb {
       category_path: '工作/2026/Q4/客户项目',
       tags: ['security'],
       lang: 'en',
-      visibility: 'private',
       public_token: null,
       created_at: T - 7 * DAY,
       updated_at: T - 3 * DAY,
@@ -242,7 +233,6 @@ function seed(): MockDb {
       category_path: '协作/评审',
       tags: ['安全', '评审'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 6 * DAY,
       updated_at: T - 5 * HOUR,
@@ -258,7 +248,6 @@ function seed(): MockDb {
       category_path: '协作/项目A',
       tags: ['项目A'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 5 * DAY,
       updated_at: T - 4 * HOUR,
@@ -274,7 +263,6 @@ function seed(): MockDb {
       category_path: '公开/方法',
       tags: ['复盘', '公开'],
       lang: 'zh-CN',
-      visibility: 'public',
       public_token: ['pub', 'demo', '2026'].join('_'),
       created_at: T - 11 * DAY,
       updated_at: T - 9 * DAY,
@@ -449,7 +437,6 @@ function seed(): MockDb {
         category_path: '工作/旧项目',
         tags: ['发布'],
         lang: 'zh-CN',
-        visibility: 'private',
         public_token: null,
         created_at: T - 40 * DAY,
         updated_at: T - 20 * DAY,
@@ -473,11 +460,10 @@ function loadDb(): MockDb {
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) {
-      const db = JSON.parse(raw) as MockDb & { team?: unknown };
-      // 旧版 mock 的团队可见性配置已移除；存量笔记的分享链接默认不过期。
-      delete db.team;
+      const db = JSON.parse(raw) as MockDb;
       db.assets ??= {};
       db.dirs ??= [];
+      db.dirIcons ??= {};
       for (const note of db.notes ?? []) {
         note.public_expires_at ??= null;
       }
@@ -683,7 +669,7 @@ function dirPaths(notes: MockNote[]) {
   return set;
 }
 
-/** 本人笔记本集合：笔记路径推导 + 显式创建的空笔记本。 */
+/** 自己的笔记本集合：笔记路径推导 + 显式创建的空笔记本。 */
 function ownDirPaths(db: MockDb): Set<string> {
   const own = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid);
   const set = dirPaths(own);
@@ -818,6 +804,7 @@ export const mockApi = {
           owner_name: null,
           level: 'owner',
           name: basename(dir),
+          icon: db.dirIcons?.[dir] ?? null,
           type: 'dir',
           note_id: null,
           updated_at: dirNotes.reduce((latest, item) => Math.max(latest, item.updated_at), T),
@@ -908,7 +895,7 @@ export const mockApi = {
   async getNotes(params: {
     category_path?: string;
     scope?: 'mine' | 'shared';
-    /** 本人全部笔记（忽略 category_path） */
+    /** 当前用户的全部笔记（忽略 category_path） */
     all?: boolean;
     include?: 'snippet';
     sort?: 'updated' | 'created' | 'title';
@@ -1066,16 +1053,26 @@ export const mockApi = {
     if (!path) throw new ApiError(400, '笔记本路径不合法', 'DIR_PATH_INVALID');
     if (!ownDirPaths(db).has(path)) throw new ApiError(404, '笔记本不存在', 'DIR_NOT_FOUND');
 
-    const trashed = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, path));
+    const removed = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, path));
     db.notes = db.notes.filter((item) => !(item.owner_uuid === db.me.user_uuid && under(item.category_path, path)));
-    db.trashedNotes.push(...trashed);
-    db.trashedDirs = [...(db.trashedDirs ?? []), { path, name: basename(path), deleted_at: Date.now() }];
     db.dirs = (db.dirs ?? []).filter((dir) => !under(dir, path));
+    if (db.dirIcons) delete db.dirIcons[path];
 
     const jobId = uid('job');
-    db.jobs.push({ job_id: jobId, type: 'trash_dir', status: 'done', progress: 1, total: trashed.length });
+    db.jobs.push({ job_id: jobId, type: 'delete_dir', status: 'done', progress: 1, total: removed.length });
     saveDb(db);
     return { job_id: jobId };
+  },
+
+  async updateDir(input: { path: string; icon?: string | null }): Promise<{ path: string; icon: string | null }> {
+    await delay(80);
+    const db = loadDb();
+    db.dirIcons ??= {};
+    const icon = (input.icon ?? '').trim().slice(0, 8);
+    if (icon) db.dirIcons[input.path] = icon;
+    else delete db.dirIcons[input.path];
+    saveDb(db);
+    return { path: input.path, icon: icon || null };
   },
 
   async createNote(input: {
@@ -1120,7 +1117,6 @@ export const mockApi = {
       category_path: input.category_path,
       tags: input.tags ?? [],
       lang: 'unknown',
-      visibility: 'private',
       public_token: null,
       public_expires_at: null,
       created_at: Date.now(),
@@ -1241,7 +1237,6 @@ export const mockApi = {
       note_id: uid('n'),
       slug,
       category_path: target,
-      visibility: 'private',
       public_token: null,
       public_expires_at: null,
       created_at: Date.now(),
@@ -1382,7 +1377,6 @@ export const mockApi = {
       item.public_token = `pub_${item.note_id}_${Date.now().toString(36)}`;
     }
     item.public_expires_at = ttl[duration] == null ? null : Date.now() + (ttl[duration] as number);
-    item.visibility = 'private';
     item.updated_at = Date.now();
     saveDb(db);
     return { token: item.public_token, expires_at: item.public_expires_at };
@@ -1397,7 +1391,6 @@ export const mockApi = {
     }
     item.public_token = null;
     item.public_expires_at = null;
-    item.visibility = 'private';
     item.updated_at = Date.now();
     saveDb(db);
   },
@@ -1653,7 +1646,8 @@ export const mockApi = {
       type: 'note',
       note_id: item.note_id,
       deleted_at: item.updated_at,
-      days_left: 30,
+      operator_name: db.me.username,
+      days_left: 14,
       has_children: false,
     }));
     const dirItems: TrashItem[] = db.trashedDirs.map((item) => ({
@@ -1662,7 +1656,8 @@ export const mockApi = {
       type: 'dir',
       note_id: null,
       deleted_at: item.deleted_at,
-      days_left: 30,
+      operator_name: db.me.username,
+      days_left: 14,
       has_children: true,
     }));
     const total = noteItems.length;
@@ -1887,7 +1882,6 @@ export const mockApi = {
     key: string;
     asset_id: string;
     expires_in: number;
-    asset_visibility: Visibility;
   }> {
     await delay(100);
     const db = loadDb();
@@ -1901,8 +1895,6 @@ export const mockApi = {
       key: `${db.me.user_uuid}/${input.note_id}/${assetId}/${safeName}`,
       asset_id: assetId,
       expires_in: 300,
-      // 图片一律存公开区。
-      asset_visibility: 'public',
     };
   },
 
@@ -1924,7 +1916,6 @@ export const mockApi = {
   }): Promise<{
     asset_id: string;
     url: string;
-    visibility: Visibility;
     preview_url: string;
   }> {
     await delay(180);
@@ -1936,7 +1927,6 @@ export const mockApi = {
       return {
         asset_id: existing.asset_id,
         url: existing.url ?? `asset://${existing.asset_id}`,
-        visibility: existing.visibility,
         preview_url: preview,
       };
     }
@@ -1948,8 +1938,6 @@ export const mockApi = {
       content_type: input.content_type,
       size: input.size,
       preview_url: input.preview_url,
-      // 图片一律公开，不随笔记可见性变化。
-      visibility: 'public',
       created_at: Date.now(),
       ref_count: 0,
       public_ref_count: 0,
@@ -1961,7 +1949,6 @@ export const mockApi = {
     return {
       asset_id: asset.asset_id,
       url: asset.url ?? `asset://${asset.asset_id}`,
-      visibility: asset.visibility,
       preview_url: assetUrl(asset) ?? input.preview_url,
     };
   },
@@ -2006,7 +1993,6 @@ export const mockApi = {
       filename: asset.filename,
       size: asset.size,
       created_at: asset.created_at,
-      visibility: asset.visibility,
       ref_count: asset.ref_count,
       public_ref_count: asset.public_ref_count,
       url: assetUrl(asset),

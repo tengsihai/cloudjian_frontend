@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Table, Tooltip } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { GearSix, LockKey, Question, TextAa } from '@phosphor-icons/react';
+import { Button, Table, Tooltip } from '../ui';
+import { Input } from 'vitrea-ui/form';
+import type { TableColumnsType } from '../ui';
+import { Settings, LockKeyhole, CircleHelp, Type } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { AccessLogItem, EditorMode, ListSort, Profile, Theme, UiLang } from '../lib/types';
@@ -123,23 +124,23 @@ export function SettingsPage() {
         <span className={`save-state ${dirty ? 'dirty' : 'saved'}`}>
           {saving ? t('保存中…') : dirty ? t('有未保存修改') : t('已保存')}
         </span>
-        <button type="button" className="btn primary" disabled={!dirty || saving} onClick={() => void save()}>
+        <Button type="button" variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
           {t('保存设置')}
-        </button>
+        </Button>
       </div>
 
       <div className="settings-layout">
         <nav className="settings-nav">
           <button type="button" className={tab === 'general' ? 'on' : ''} onClick={() => setTab('general')}>
-            <GearSix size={16} />
+            <Settings size={16} />
             <span>{t('通用')}</span>
           </button>
           <button type="button" className={tab === 'editor' ? 'on' : ''} onClick={() => setTab('editor')}>
-            <TextAa size={16} />
+            <Type size={16} />
             <span>{t('编辑器')}</span>
           </button>
           <button type="button" className={tab === 'security' ? 'on' : ''} onClick={() => setTab('security')}>
-            <LockKey size={16} />
+            <LockKeyhole size={16} />
             <span>{t('安全设置')}</span>
           </button>
         </nav>
@@ -158,22 +159,23 @@ export function SettingsPage() {
                         session?.user.username.slice(0, 1).toUpperCase()
                       )}
                     </span>
-                    <button type="button" className="btn sm" onClick={() => avatarInputRef.current?.click()}>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => avatarInputRef.current?.click()}>
                       {t('上传头像')}
-                    </button>
+                    </Button>
                     {draft.avatar && (
-                      <button
+                      <Button
                         type="button"
-                        className="btn sm"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setDraft({ ...draft, avatar: null })}
                       >
                         {t('移除')}
-                      </button>
+                      </Button>
                     )}
                   </SettingRow>
                   <SettingRow label={t('昵称')}>
-                    <input
-                      className="field setting-input"
+                    <Input
+                      className="setting-input w-full"
                       value={draft.nickname ?? ''}
                       maxLength={24}
                       placeholder={session?.user.username ?? ''}
@@ -195,7 +197,7 @@ export function SettingsPage() {
                 <div className="settings-card">
                   <SettingRow label={t('界面语言')}>
                     <select
-                      className="field setting-select"
+                      className="lq-field setting-select"
                       value={draft.ui_lang}
                       onChange={(event) => {
                         const lang = event.target.value as UiLang;
@@ -210,7 +212,7 @@ export function SettingsPage() {
                   </SettingRow>
                   <SettingRow label={t('时区')}>
                     <select
-                      className="field setting-select"
+                      className="lq-field setting-select"
                       value={draft.tz}
                       onChange={(event) => setDraft({ ...draft, tz: event.target.value })}
                     >
@@ -248,7 +250,7 @@ export function SettingsPage() {
               <div className="settings-card">
                 <SettingRow label={t('默认编辑模式')}>
                   <select
-                    className="field setting-select"
+                    className="lq-field setting-select"
                     value={draft.editor_mode}
                     onChange={(event) => setDraft({ ...draft, editor_mode: event.target.value as EditorMode })}
                   >
@@ -259,7 +261,7 @@ export function SettingsPage() {
                 </SettingRow>
                 <SettingRow label={t('列表默认排序')}>
                   <select
-                    className="field setting-select"
+                    className="lq-field setting-select"
                     value={draft.list_sort}
                     onChange={(event) => setDraft({ ...draft, list_sort: event.target.value as ListSort })}
                   >
@@ -270,7 +272,7 @@ export function SettingsPage() {
                 </SettingRow>
                 <SettingRow label={t('每页条数')}>
                   <select
-                    className="field setting-select"
+                    className="lq-field setting-select"
                     value={draft.page_size}
                     onChange={(event) =>
                       setDraft({ ...draft, page_size: Number(event.target.value) as 20 | 50 | 100 })
@@ -384,7 +386,7 @@ function AccessLogPanel() {
           <Tooltip
             title={t('访问地点是基于反向IP地理位置查询进行的，无法保证百分之百精确。')}
           >
-            <Question size={14} aria-label={t('关于访问地点的说明')} />
+            <CircleHelp size={14} aria-label={t('关于访问地点的说明')} />
           </Tooltip>
         </span>
       ),
@@ -456,23 +458,27 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
       <div style={{ display: 'grid', gap: 14 }}>
         <div>
           <label className="label" htmlFor="prev-password">{t('当前密码')}</label>
-          <input
+          <Input
             id="prev-password"
-            className="field"
+            className="w-full"
             type="password"
             autoComplete="current-password"
             value={previous}
+            showPasswordLabel={t('显示')}
+            hidePasswordLabel={t('隐藏')}
             onChange={(event) => setPrevious(event.target.value)}
           />
         </div>
         <div>
           <label className="label" htmlFor="new-password">{t('新密码')}</label>
-          <input
+          <Input
             id="new-password"
-            className="field"
+            className="w-full"
             type="password"
             autoComplete="new-password"
             value={proposed}
+            showPasswordLabel={t('显示')}
+            hidePasswordLabel={t('隐藏')}
             onChange={(event) => setProposed(event.target.value)}
           />
           <ul style={{ listStyle: 'none', marginTop: 8, display: 'grid', gap: 4 }}>
@@ -484,12 +490,14 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
         </div>
         <div>
           <label className="label" htmlFor="confirm-password">{t('确认新密码')}</label>
-          <input
+          <Input
             id="confirm-password"
-            className="field"
+            className="w-full"
             type="password"
             autoComplete="new-password"
             value={confirm}
+            showPasswordLabel={t('显示')}
+            hidePasswordLabel={t('隐藏')}
             onChange={(event) => setConfirm(event.target.value)}
           />
           {confirm && confirm !== proposed && (
@@ -497,9 +505,9 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
           )}
         </div>
         <div>
-          <button type="submit" className="btn primary" disabled={!valid || busy}>
+          <Button type="submit" variant="primary" disabled={!valid || busy}>
             {busy ? t('修改中…') : t('修改密码')}
-          </button>
+          </Button>
         </div>
       </div>
     </form>

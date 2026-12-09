@@ -13,11 +13,12 @@
             pref === 'dark' ||
             (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          document.documentElement.classList.toggle('dark', dark);
         } catch (e) {}
       })();
     </script>
     <link rel="icon" type="image/svg+xml" href="/web/favicon.svg" />
-    <meta name="theme-color" content="#f5f5f7" />
+    <meta name="theme-color" content="#f2f2f7" />
     <title>CloudJian</title>
   </head>
   <body>

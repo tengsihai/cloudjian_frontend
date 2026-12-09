@@ -1,15 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Tooltip } from 'antd';
-import {
-  ArrowsIn,
-  ArrowLeft,
-  ArrowRight,
-  GitBranch,
-  Plus,
-  Trash,
-} from '@phosphor-icons/react';
+import { Tooltip } from '../../ui';
+import { Minimize2, ArrowLeft, ArrowRight, GitBranch, Plus, Trash2 } from 'lucide-react';
 import type { Markmap } from 'markmap-view';
 import { Modal } from '../../components/Overlays';
+import { Button } from '../../ui';
+import { Textarea } from 'vitrea-ui/form';
 import { DEFAULT_MINDMAP } from '../../lib/mindmap';
 import { createMarkmap, markmapData } from '../../lib/markmap';
 import { useI18n } from '../../app/useI18n';
@@ -166,10 +161,10 @@ export function MindMapModal({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose}>{t('取消')}</button>
-          <button
+          <Button type="button" variant="secondary" onClick={onClose}>{t('取消')}</Button>
+          <Button
             type="button"
-            className="btn primary"
+            variant="primary"
             disabled={!outline.trim()}
             onClick={() => {
               onInsert(outline);
@@ -177,15 +172,15 @@ export function MindMapModal({
             }}
           >
             {t('插入')}
-          </button>
+          </Button>
         </>
       }
     >
       <div className="mindmap-editor">
         <div className="mindmap-source-wrap">
-          <textarea
+          <Textarea
             ref={textRef}
-            className="field mindmap-source"
+            className="mindmap-source w-full"
             aria-label={t('思维导图大纲')}
             spellCheck={false}
             value={outline}
@@ -203,7 +198,7 @@ export function MindMapModal({
           <div className="mindmap-float-toolbar" role="toolbar" aria-label={t('编辑导图')}>
             <Tooltip title={t('新增子节点')}>
               <button type="button" className="mindmap-tool" aria-label={t('新增子节点')} onClick={addChild}>
-                <Plus size={15} weight="bold" />
+                <Plus size={15} />
               </button>
             </Tooltip>
             <Tooltip title={t('新增同级分支')}>
@@ -225,7 +220,7 @@ export function MindMapModal({
             <span className="mindmap-tool-sep" />
             <Tooltip title={t('删除节点')}>
               <button type="button" className="mindmap-tool" aria-label={t('删除节点')} onClick={removeNode}>
-                <Trash size={15} />
+                <Trash2 size={15} />
               </button>
             </Tooltip>
           </div>
@@ -237,7 +232,7 @@ export function MindMapModal({
               title={t('适应画布')}
               onClick={() => void mapRef.current?.fit()}
             >
-              <ArrowsIn size={15} />
+              <Minimize2 size={15} />
             </button>
           </div>
           <div className="mindmap-preview" onClick={selectCanvasNode}>

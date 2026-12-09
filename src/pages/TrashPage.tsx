@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { FileText, Folder } from '@phosphor-icons/react';
+import { ArrowDown, ArrowUp, FileText, Folder, Search } from 'lucide-react';
+import { Input } from 'vitrea-ui/form';
+import { Button } from '../ui';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { TrashItem } from '../lib/types';
@@ -14,6 +16,8 @@ import { ConfirmDialog } from '../components/Overlays';
 
 const CONFIRM_WORD = { 'zh-CN': '清空', en: 'CLEAR', ja: '空にする' } as const;
 
+type SortKey = 'name' | 'deleted_at';
+
 export function TrashPage() {
   const [search] = useSearchParams();
   const currentPath = search.get('path') ?? '';
@@ -22,33 +26,50 @@ export function TrashPage() {
   const { toast } = useToast();
   const { track } = useTaskCenter();
   const queryClient = useQueryClient();
-  // depth 上限 3：超过 3 层的回收站内容按当前 path 逐级取，与后端功能设计 06 一致
   const trash = useQuery({
     queryKey: ['trash', 'list', currentPath],
     queryFn: () => api.getTrash({ path: currentPath, depth: 3 }),
   });
-  const [selected, setSelected] = useState<string | null>(null);
-  const [batch, setBatch] = useState(false);
-  const [checked, setChecked] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
   const [purgeTarget, setPurgeTarget] = useState<TrashItem | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    setSelected(null);
-    setChecked([]);
-  }, [currentPath]);
-
   const items = useMemo(() => {
     const all = trash.data?.items ?? [];
-    if (!currentPath) return all;
-    return all.filter(
-      (item) => item.path === currentPath || item.path.startsWith(`${currentPath}/`),
-    );
-  }, [trash.data, currentPath]);
+    const scoped = currentPath
+      ? all.filter((item) => item.path === currentPath || item.path.startsWith(`${currentPath}/`))
+      : all;
+    const keyword = query.trim().toLocaleLowerCase();
+    const filtered = keyword
+      ? scoped.filter(
+          (item) =>
+            item.name.toLocaleLowerCase().includes(keyword) ||
+            item.path.toLocaleLowerCase().includes(keyword),
+        )
+      : scoped;
+    if (!sort) return filtered;
+    const direction = sort.dir === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      if (sort.key === 'deleted_at') return (a.deleted_at - b.deleted_at) * direction;
+      return a.name.localeCompare(b.name, uiLang) * direction;
+    });
+  }, [trash.data, currentPath, query, sort, uiLang]);
 
-  const selectedItem = items.find((item) => item.path === selected) ?? null;
+  function cycleSort(key: SortKey) {
+    setSort((prev) => {
+      if (!prev || prev.key !== key) return { key, dir: 'asc' };
+      if (prev.dir === 'asc') return { key, dir: 'desc' };
+      return null;
+    });
+  }
+
+  function sortMark(key: SortKey) {
+    if (sort?.key !== key) return '↕';
+    return sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />;
+  }
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ['trash'] });
@@ -65,7 +86,6 @@ export function TrashPage() {
       );
       track(job_id, t('正在恢复…'), refresh);
       toast(t('已开始恢复'));
-      setSelected(null);
     } catch (err) {
       toast(t('恢复失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
@@ -84,28 +104,8 @@ export function TrashPage() {
       track(job_id, item.type === 'note' ? t('正在彻底删除笔记…') : t('正在彻底删除笔记本…'), refresh);
       toast(t('已开始彻底删除'));
       setPurgeTarget(null);
-      setSelected(null);
     } catch (err) {
       toast(t('彻底删除失败：{msg}', { msg: errorText(err) }), 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function purgeChecked() {
-    const ids = items
-      .filter((item) => checked.includes(item.path) && item.type === 'note' && item.note_id)
-      .map((item) => item.note_id!);
-    if (ids.length === 0) return;
-    setBusy(true);
-    try {
-      const { job_id } = await api.purgeTrash({ scope: 'notes', note_ids: ids });
-      track(job_id, t('正在批量彻底删除…'), refresh);
-      toast(t('已提交 {count} 篇笔记', { count: ids.length }));
-      setChecked([]);
-      setBatch(false);
-    } catch (err) {
-      toast(t('批量删除失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
       setBusy(false);
     }
@@ -119,7 +119,6 @@ export function TrashPage() {
       toast(t('已开始清空回收站'));
       setClearOpen(false);
       setTyped('');
-      setSelected(null);
     } catch (err) {
       toast(t('清空失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
@@ -128,121 +127,70 @@ export function TrashPage() {
   }
 
   return (
-    <div className="workbench two">
-      <section className="list-pane" style={{ width: 'auto' }}>
+    <div className="workbench">
+      <section className="list-pane" style={{ borderRight: 0 }}>
         <div className="list-head">
           <div className="row">
             <h2>{t('回收站')}</h2>
             <span className="sp" />
-            <button
-              type="button"
-              className={`btn sm${batch ? ' primary' : ''}`}
-              onClick={() => {
-                setBatch((prev) => !prev);
-                setChecked([]);
-              }}
-            >
-              {batch ? t('退出批量') : t('批量选择')}
-            </button>
+            <Button type="button" variant="danger" size="sm" onClick={() => setClearOpen(true)} disabled={!(trash.data?.items.length) || busy}>
+              {t('清空回收站')}
+            </Button>
           </div>
           <div className="list-tools">
-            {batch ? (
-              <>
-                <span className="caption">{t('已选 {count} 项', { count: checked.length })}</span>
-                <span className="sp" />
-                <button type="button" className="btn sm danger" disabled={!checked.length || busy} onClick={() => void purgeChecked()}>
-                  {t('彻底删除')}
-                </button>
-              </>
-            ) : (
-              <>
-                <span className="caption">{t('内容保留 30 天，到期自动清理。')}</span>
-                <span className="sp" />
-                <button type="button" className="btn sm danger" onClick={() => setClearOpen(true)} disabled={!items.length}>
-                  {t('清空回收站')}
-                </button>
-              </>
-            )}
+            <label className="trash-search">
+              <Search size={15} />
+              <Input
+                className="flex-1 border-0 bg-transparent"
+                value={query}
+                placeholder={t('搜索回收站')}
+                aria-label={t('搜索回收站')}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <span className="sp" />
+            <span className="caption">{t('内容保留 14 天，到期自动清理。')}</span>
           </div>
         </div>
 
-        <div className="note-list" style={{ padding: 0 }}>
-          {trash.isLoading && <div className="skeleton" style={{ height: 52, margin: 12 }} />}
-          {items.map((item) => (
-            <div
-              key={item.path}
-              className={`trash-row${selected === item.path ? ' on' : ''}`}
-              role="button"
-              tabIndex={0}
-              onClick={() => setSelected(item.path)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') setSelected(item.path);
-              }}
-            >
-              {batch && item.type === 'note' && (
-                <input
-                  type="checkbox"
-                  className="check"
-                  checked={checked.includes(item.path)}
-                  onClick={(event) => event.stopPropagation()}
-                  onChange={(event) =>
-                    setChecked((prev) =>
-                      event.target.checked ? [...prev, item.path] : prev.filter((entry) => entry !== item.path),
-                    )
-                  }
-                />
-              )}
-              {item.type === 'dir' ? <Folder size={15} /> : <FileText size={15} />}
-              <div className="t">
-                <b>{item.name.replace(/\.md$/, '')}</b>
-                <span>{item.path}</span>
+        <div className="trash-table" role="table" aria-label={t('回收站')}>
+          <div className="trash-table-row trash-table-head" role="row">
+            <button type="button" className="trash-sort" onClick={() => cycleSort('name')} aria-label={t('按名称排序')}>
+              {t('名称')} <span className="sort-mark">{sortMark('name')}</span>
+            </button>
+            <span role="columnheader">{t('操作者')}</span>
+            <button type="button" className="trash-sort" onClick={() => cycleSort('deleted_at')} aria-label={t('按删除时间排序')}>
+              {t('删除时间')} <span className="sort-mark">{sortMark('deleted_at')}</span>
+            </button>
+            <span role="columnheader">{t('操作')}</span>
+          </div>
+          {trash.isLoading && <div className="skeleton" style={{ height: 48, margin: 12 }} />}
+          {!trash.isLoading &&
+            items.map((item) => (
+              <div className="trash-table-row" role="row" key={item.path}>
+                <div className="trash-name" role="cell" title={item.path}>
+                  {item.type === 'dir' ? <Folder size={15} /> : <FileText size={15} />}
+                  <span>{item.name.replace(/\.md$/, '')}</span>
+                </div>
+                <span role="cell" className="caption">{item.operator_name || '—'}</span>
+                <span role="cell" className="caption">{formatDateTime(item.deleted_at, uiLang)}</span>
+                <div className="trash-actions" role="cell">
+                  <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void restore(item)}>
+                    {t('恢复')}
+                  </Button>
+                  <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => setPurgeTarget(item)}>
+                    {t('彻底删除')}
+                  </Button>
+                </div>
               </div>
-              <span className="caption">{t('约 {days} 天后清理', { days: item.days_left })}</span>
-            </div>
-          ))}
+            ))}
           {!trash.isLoading && items.length === 0 && (
-            <EmptyState title={t('回收站是空的')} hint={t('删除的笔记和笔记本会在这里保留 30 天。')} />
+            <EmptyState
+              title={query ? t('没有匹配的回收站内容') : t('回收站是空的')}
+              hint={t('删除的笔记会在这里保留 14 天。')}
+            />
           )}
         </div>
-      </section>
-
-      <section className="editor-pane">
-        {selectedItem ? (
-          <div className="editor-scroll">
-            <div className="editor-inner" style={{ maxWidth: 640 }}>
-              <h1 className="h2" style={{ marginBottom: 6 }}>
-                {selectedItem.name.replace(/\.md$/, '')}
-              </h1>
-              <p className="caption" style={{ marginBottom: 24 }}>
-                {selectedItem.type === 'dir' ? t('笔记本') : t('笔记')} · {t('删除于 {time}', { time: formatDateTime(selectedItem.deleted_at, uiLang) })}
-              </p>
-              <dl className="kv">
-                <dt>{t('原路径')}</dt>
-                <dd style={{ wordBreak: 'break-all' }}>{selectedItem.path}</dd>
-                <dt>{t('剩余保留')}</dt>
-                <dd>{t('约 {days} 天', { days: selectedItem.days_left })}</dd>
-                <dt>{t('恢复规则')}</dt>
-                <dd>{t('同名内容已存在时，会自动加 -1。')}</dd>
-              </dl>
-              <div className="editor-actions" style={{ marginTop: 26 }}>
-                <button type="button" className="btn primary" disabled={busy} onClick={() => void restore(selectedItem)}>
-                  {t('恢复')}
-                </button>
-                <button type="button" className="btn danger" disabled={busy} onClick={() => setPurgeTarget(selectedItem)}>
-                  {t('彻底删除')}
-                </button>
-              </div>
-              <p className="caption" style={{ marginTop: 12 }}>
-                {t('恢复和彻底删除都走异步任务，可在右下角任务中心查看进度。')}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <EmptyState
-            title={t('选择左侧的条目')}
-            hint={currentPath ? t('正在查看 {path} 下的回收内容。', { path: currentPath }) : t('可以恢复内容，或彻底删除。')}
-          />
-        )}
       </section>
 
       <ConfirmDialog

@@ -1,16 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  DotsThree,
-  FileText,
-  ListBullets,
-  Notebook,
-  Plus,
-  SquaresFour,
-} from '@phosphor-icons/react';
+import { Dropdown, IconButton, Tooltip } from '../../ui';
+import type { MenuProps } from '../../ui';
+import { Ellipsis, FileText, List, Notebook, Plus, LayoutGrid } from 'lucide-react';
 import { api } from '../../lib/api';
 import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
@@ -110,7 +103,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
             onClick={() => requestNewNote({ dir })}
           >
             <span className="quick-action-icon">
-              <Plus size={18} weight="bold" />
+              <Plus size={18} />
             </span>
             <span className="quick-action-text">
               <b>{t('新建笔记')}</b>
@@ -188,7 +181,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
               aria-pressed={view === 'card'}
               onClick={() => changeView('card')}
             >
-              <SquaresFour size={15} />
+              <LayoutGrid size={15} />
             </button>
           </Tooltip>
           <Tooltip title={t('列表显示')} placement="bottom">
@@ -199,7 +192,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
               aria-pressed={view === 'list'}
               onClick={() => changeView('list')}
             >
-              <ListBullets size={15} />
+              <List size={15} />
             </button>
           </Tooltip>
         </div>
@@ -266,14 +259,13 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
                 <span className="num">{formatDateTime(item.updated_at, uiLang)}</span>
               </div>
               <Dropdown menu={rowMenu(item)} trigger={['click']} placement="bottomRight">
-                <button
-                  type="button"
-                  className="icon-btn note-more"
-                  aria-label={t('更多操作')}
+                <IconButton
+                  label={t('更多操作')}
+                  className="note-more"
                   onClick={(event) => event.stopPropagation()}
                 >
-                  <DotsThree size={16} weight="bold" />
-                </button>
+                  <Ellipsis size={16} />
+                </IconButton>
               </Dropdown>
             </div>
           ))}

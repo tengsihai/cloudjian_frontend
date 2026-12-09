@@ -7,6 +7,7 @@ import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog, Drawer } from '../../components/Overlays';
+import { Button } from '../../ui';
 
 export function VersionDrawer({
   open,
@@ -93,19 +94,19 @@ export function VersionDrawer({
         footer={
           compareTs && current ? (
             <>
-              <button type="button" className="btn" onClick={() => setCompareTs(null)}>
+              <Button type="button" variant="secondary" onClick={() => setCompareTs(null)}>
                 {t('返回列表')}
-              </button>
+              </Button>
               <span className="sp" />
               {isOwner && (
-                <button type="button" className="btn danger" onClick={() => setDeleteTs(current.ts)}>
+                <Button type="button" variant="danger" onClick={() => setDeleteTs(current.ts)}>
                   {t('删除此版本')}
-                </button>
+                </Button>
               )}
               {canEdit && (
-                <button type="button" className="btn primary" onClick={() => setRollbackTs(current.ts)}>
+                <Button type="button" variant="primary" onClick={() => setRollbackTs(current.ts)}>
                   {t('回滚到此版本')}
-                </button>
+                </Button>
               )}
             </>
           ) : undefined
@@ -114,7 +115,7 @@ export function VersionDrawer({
         {!compareTs && (
           <>
             <p className="caption" style={{ marginBottom: 10 }}>
-              {t('每次保存都会生成历史版本，单篇最多保留 50 条。')}
+              {t('历史版本单篇最多保留 50 条。')}
             </p>
             {versions.isLoading && <p className="caption">{t('加载中…')}</p>}
             {items.map((item) => (
@@ -207,13 +208,13 @@ function VersionRow({
           {item.version ? `v${item.version} · ` : ''}{formatBytes(item.size)}{item.author ? ` · ${item.author}` : ''}
         </span>
       </div>
-      <button type="button" className="btn sm" onClick={onCompare}>
+      <Button type="button" variant="secondary" size="sm" onClick={onCompare}>
         {t('并排对比')}
-      </button>
+      </Button>
       {isOwner && (
-        <button type="button" className="btn sm danger" onClick={onDelete}>
+        <Button type="button" variant="danger" size="sm" onClick={onDelete}>
           {t('删除')}
-        </button>
+        </Button>
       )}
     </div>
   );

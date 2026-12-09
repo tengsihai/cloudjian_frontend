@@ -7,6 +7,8 @@ import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog, Drawer } from '../../components/Overlays';
+import { Button } from '../../ui';
+import { Input } from 'vitrea-ui/form';
 
 export interface ShareTarget {
   type: 'note' | 'dir';
@@ -99,17 +101,11 @@ export function ShareDrawer({
         }
         onClose={onClose}
       >
-        <p className="caption" style={{ marginBottom: 12 }}>
-          {target.type === 'dir'
-            ? t('共享给团队成员后，对方会在「共享给我」中看到这个笔记本。')
-            : t('共享给团队成员后，对方会在「共享给我」中看到这篇笔记。')}
-        </p>
-
         <label className="label" htmlFor="share-search">{t('添加成员')}</label>
         <div className="inline-form">
-          <input
+          <Input
             id="share-search"
-            className="field"
+            className="flex-1"
             placeholder={t('按用户名前缀搜索')}
             value={q}
             onChange={(event) => setQ(event.target.value)}
@@ -130,14 +126,15 @@ export function ShareDrawer({
                 <div className="t">
                   <b>{candidate.username}</b>
                 </div>
-                <button
+                <Button
                   type="button"
-                  className="btn sm primary"
+                  variant="primary"
+                  size="sm"
                   disabled={create.isPending}
                   onClick={() => create.mutate(candidate)}
                 >
                   {t('添加')}
-                </button>
+                </Button>
               </div>
             ))}
           </div>
@@ -155,9 +152,9 @@ export function ShareDrawer({
                 {share.level === 'edit' ? t('可编辑') : t('只读')} · {formatDateTime(share.created_at, uiLang)}
               </span>
             </div>
-            <button type="button" className="btn sm danger" onClick={() => setRevoking(share.share_id)}>
+            <Button type="button" variant="danger" size="sm" onClick={() => setRevoking(share.share_id)}>
               {t('撤销')}
-            </button>
+            </Button>
           </div>
         ))}
       </Drawer>

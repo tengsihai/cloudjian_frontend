@@ -35,15 +35,44 @@ const en: Dict = {
   '画廊显示': 'Gallery view',
   '共享给我': 'Shared with me',
   '回收站': 'Trash',
+  '笔记本已删除': 'Notebook deleted',
+  '永久删除': 'Delete permanently',
+  '「{name}」及其中的全部笔记会被永久删除，不会进入回收站。请输入笔记本名称确认。':
+    '“{name}” and all notes inside will be permanently deleted and will not go to trash. Type the notebook name to confirm.',
+  '笔记本管理': 'Notebook settings',
+  '共享权限': 'Sharing',
+  '导出迁移': 'Export',
+  '笔记本信息': 'Notebook info',
+  '修改笔记本的图标与名称。': 'Change the notebook icon and name.',
+  '默认图标': 'Default icon',
+  '图标': 'Icon',
+  '设置共享': 'Manage sharing',
+  '尚未共享': 'Not shared yet',
+  '设置共享后，成员会出现在这里。': 'Members will appear here after sharing.',
+  '共享后成员可在「共享给我」中访问整个笔记本。':
+    'Members can access the whole notebook under “Shared with me”.',
+  '把整个笔记本导出为 ZIP，包含正文与图片。':
+    'Export the whole notebook as a ZIP, including notes and images.',
+  '导出整个笔记本': 'Export notebook',
+  '这里只显示本笔记本删除的笔记，保留 14 天。':
+    'Only notes deleted from this notebook are shown here; kept for 14 days.',
+  '未选择笔记本': 'No notebook selected',
+  '请从左侧笔记本菜单进入管理。': 'Open settings from a notebook’s menu on the left.',
+  '没有需要保存的修改': 'Nothing to save',
+  '「{name}」会被物理删除，无法恢复。': '“{name}” will be permanently deleted and cannot be recovered.',
+  '搜索回收站': 'Search trash',
+  '按名称排序': 'Sort by name',
+  '按删除时间排序': 'Sort by deleted time',
+  '没有匹配的回收站内容': 'No matching trash items',
+  '删除的笔记会在这里保留 14 天。': 'Deleted notes stay here for 14 days.',
+  '内容保留 14 天，到期自动清理。': 'Items are kept for 14 days, then purged automatically.',
   '管理后台': 'Admin',
   '个人设置': 'Settings',
-  '管理后台 · 团队设置': 'Admin · Team settings',
   '管理后台 · 索引重建': 'Admin · Rebuild index',
   '管理后台 · 用户管理': 'Admin · Users',
   '管理': 'Admin',
   '回收站笔记本': 'Trash notebooks',
   '用户管理': 'Users',
-  '团队设置': 'Team settings',
   '索引重建': 'Rebuild index',
   '搜索笔记': 'Search notes',
   '新建': 'New',
@@ -68,8 +97,6 @@ const en: Dict = {
   '退出登录': 'Sign out',
   '展开笔记本': 'Expand notebooks',
   '收起笔记本': 'Collapse notebooks',
-  '会话将在 {minutes} 分钟后结束': 'Session ends in {minutes} min',
-  '立即保存': 'Save now',
 
   // ── 笔记首页 ──
   '随时记录灵感': 'Capture ideas anytime',
@@ -206,10 +233,6 @@ const en: Dict = {
     ' (server version changed; saving will enter conflict handling)',
   '恢复': 'Restore',
   '丢弃': 'Discard',
-  '正在迁移图片可见性…': 'Migrating image visibility…',
-  '正在撤回公开链接…': 'Revoking public link…',
-  '已开始设为公开': 'Making note public…',
-  '已开始设为私有': 'Making note private…',
   '笔记已移入回收站': 'Note moved to Trash',
   '「{title}」会移入回收站，30 天后自动清理。共享给其他成员的内容也会同步失效。':
     '“{title}” will be moved to Trash and permanently deleted after 30 days. Shares to other members will also be revoked.',
@@ -301,15 +324,44 @@ const ja: Dict = {
   '画廊显示': 'ギャラリー表示',
   '共享给我': '共有されたノート',
   '回收站': 'ゴミ箱',
+  '笔记本已删除': 'ノートブックを削除しました',
+  '永久删除': '完全に削除',
+  '「{name}」及其中的全部笔记会被永久删除，不会进入回收站。请输入笔记本名称确认。':
+    '「{name}」と中のすべてのノートは完全に削除され、ゴミ箱には入りません。確認のためノートブック名を入力してください。',
+  '笔记本管理': 'ノートブック管理',
+  '共享权限': '共有権限',
+  '导出迁移': 'エクスポート',
+  '笔记本信息': 'ノートブック情報',
+  '修改笔记本的图标与名称。': 'ノートブックのアイコンと名前を変更します。',
+  '默认图标': '既定のアイコン',
+  '图标': 'アイコン',
+  '设置共享': '共有を設定',
+  '尚未共享': 'まだ共有されていません',
+  '设置共享后，成员会出现在这里。': '共有すると、ここにメンバーが表示されます。',
+  '共享后成员可在「共享给我」中访问整个笔记本。':
+    '共有すると、メンバーは「共有されたノート」からノートブック全体にアクセスできます。',
+  '把整个笔记本导出为 ZIP，包含正文与图片。':
+    'ノートブック全体を本文と画像を含む ZIP としてエクスポートします。',
+  '导出整个笔记本': 'ノートブックをエクスポート',
+  '这里只显示本笔记本删除的笔记，保留 14 天。':
+    'このノートブックで削除したノートのみ表示されます。保持期間は 14 日です。',
+  '未选择笔记本': 'ノートブックが選択されていません',
+  '请从左侧笔记本菜单进入管理。': '左側のノートブックメニューから管理を開いてください。',
+  '没有需要保存的修改': '保存する変更はありません',
+  '「{name}」会被物理删除，无法恢复。': '「{name}」は完全に削除され、復元できません。',
+  '搜索回收站': 'ゴミ箱を検索',
+  '按名称排序': '名前で並べ替え',
+  '按删除时间排序': '削除日時で並べ替え',
+  '没有匹配的回收站内容': '一致するゴミ箱の項目はありません',
+  '删除的笔记会在这里保留 14 天。': '削除したノートは 14 日間ここに保持されます。',
+  '内容保留 14 天，到期自动清理。': '項目は 14 日間保持され、期限後に自動削除されます。',
   '管理后台': '管理',
   '个人设置': '個人設定',
-  '管理后台 · 团队设置': '管理 · チーム設定',
   '管理后台 · 索引重建': '管理 · インデックス再構築',
   '管理后台 · 用户管理': '管理 · ユーザー管理',
   '管理': '管理',
   '回收站笔记本': 'ゴミ箱のノートブック',
   '用户管理': 'ユーザー管理',
-  '团队设置': 'チーム設定',
   '索引重建': 'インデックス再構築',
   '搜索笔记': 'ノートを検索',
   '新建': '新規',
@@ -334,8 +386,6 @@ const ja: Dict = {
   '退出登录': 'ログアウト',
   '展开笔记本': 'ノートブックを展開',
   '收起笔记本': 'ノートブックを折りたたむ',
-  '会话将在 {minutes} 分钟后结束': 'セッションはあと {minutes} 分で終了します',
-  '立即保存': '今すぐ保存',
 
   // ── ノートホーム ──
   '随时记录灵感': 'いつでもアイデアを記録',
@@ -472,10 +522,6 @@ const ja: Dict = {
     '（サーバー側のバージョンが変わっています。保存時に競合処理に入ります）',
   '恢复': '復元',
   '丢弃': '破棄',
-  '正在迁移图片可见性…': '画像の公開範囲を移行中…',
-  '正在撤回公开链接…': '公開リンクを無効化中…',
-  '已开始设为公开': '公開に設定しています…',
-  '已开始设为私有': '非公開に設定しています…',
   '笔记已移入回收站': 'ノートをゴミ箱に移動しました',
   '「{title}」会移入回收站，30 天后自动清理。共享给其他成员的内容也会同步失效。':
     '「{title}」はゴミ箱に移動し、30 日後に完全削除されます。他のメンバーへの共有も解除されます。',
@@ -586,11 +632,10 @@ const enExtra: Dict = {
   '链接': 'Link',
   '链接文字': 'link text',
   '插入图片': 'Insert image',
+  '插入表格': 'Insert table',
   '格式工具栏': 'Formatting toolbar',
   '已上传并插入 {count} 张图片': 'Uploaded and inserted {count} images',
   '图片已删除': 'Image deleted',
-  '图片可见性随笔记：{visibility} · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG':
-    'Image visibility follows the note: {visibility} · Max 10MB each · PNG / JPG / GIF / WebP / SVG supported',
   '上传中 {done}/{total}': 'Uploading {done}/{total}',
   '选择或拖拽图片到这里': 'Choose or drop images here',
   '支持多选，上传后自动插入正文': 'Multiple selection supported; inserted into the note after upload',
@@ -610,10 +655,6 @@ const enExtra: Dict = {
   '撤销失败：{msg}': 'Revoke failed: {msg}',
   '分享笔记本 · {title}': 'Share notebook · {title}',
   '分享笔记 · {title}': 'Share note · {title}',
-  '共享给团队成员后，对方会在「共享给我」中看到这个笔记本。':
-    'After sharing, team members will see this notebook under “Shared with me”.',
-  '共享给团队成员后，对方会在「共享给我」中看到这篇笔记。':
-    'After sharing, team members will see this note under “Shared with me”.',
   '添加成员': 'Add members',
   '按用户名前缀搜索': 'Search by username prefix',
   '没有匹配的成员': 'No matching members',
@@ -633,8 +674,8 @@ const enExtra: Dict = {
   '返回列表': 'Back to list',
   '删除此版本': 'Delete this version',
   '回滚到此版本': 'Roll back to this version',
-  '每次保存都会生成历史版本，单篇最多保留 50 条。':
-    'Each save creates a history version; up to 50 are kept per note.',
+  '历史版本单篇最多保留 50 条。':
+    'Up to 50 versions are kept per note.',
   '还没有历史版本': 'No version history yet',
   '选中版本': 'Selected version',
   '当前内容': 'Current content',
@@ -660,8 +701,8 @@ const enExtra: Dict = {
     'Rebuild auxiliary indexes (list, search, references) from note content without changing the content.',
   '提交中…': 'Submitting…',
   '开始重建': 'Start rebuild',
-  '只重建辅助索引（index.msgpack、搜索段、_refs.msgpack、note_map 等），绝不修改正文。':
-    'Rebuilds auxiliary indexes only (index.msgpack, search segments, _refs.msgpack, note_map, etc.); never modifies note content.',
+  '只重建辅助索引（笔记表项、搜索段、_refs.msgpack 等），绝不修改正文。':
+    'Rebuilds auxiliary indexes only (note table items, search segments, _refs.msgpack, etc.); never modifies note content.',
   '同一时刻全局只允许一个重建任务；已有任务时提交会返回 409。':
     'Only one rebuild task may run at a time; submitting while one exists returns 409.',
   '重建范围': 'Rebuild scope',
@@ -676,32 +717,6 @@ const enExtra: Dict = {
     'Notes can be read and written during the rebuild; the result is the authoritative full set.',
   '完成后刷新列表与搜索即可，正文与历史版本不变。':
     'Refresh the list and search after completion; content and version history are unchanged.',
-  '团队设置加载失败': 'Failed to load team settings',
-  '重试': 'Retry',
-  '团队设置已保存，生效可能有几分钟延迟':
-    'Team settings saved; changes may take a few minutes to apply',
-  '配置新建笔记的默认可见性与公开限制。':
-    'Configure default visibility and public-sharing limits for new notes.',
-  '团队内生效可能有几分钟延迟。已有内容不会被静默迁移。':
-    'Changes may take a few minutes to apply team-wide. Existing content is not silently migrated.',
-  '团队配置尚未初始化，保存后会按当前选项创建（版本 v1）。':
-    'Team config is not initialized; saving will create it with the current options (version v1).',
-  '新建笔记默认可见性': 'Default visibility for new notes',
-  '只影响之后新建的笔记，不迁移存量内容。':
-    'Only affects new notes; existing content is not migrated.',
-  '私有（仅自己可见）': 'Private (visible only to you)',
-  '公开（拿到链接即可访问）': 'Public (anyone with the link)',
-  '禁止公开': 'Disable public sharing',
-  '开启后只禁止新的公开操作，不迁移、不删除已经公开的内容。':
-    'When on, only new public sharing is blocked; existing public content is not migrated or deleted.',
-  '已禁止新的公开操作；已公开的链接仍然有效，需要 owner 手动设为私有。':
-    'New public sharing is disabled; existing public links remain valid until the owner sets them private.',
-  '当前配置': 'Current configuration',
-  '默认可见性': 'Default visibility',
-  '开启': 'On',
-  '版本号': 'Version',
-  '未初始化': 'Not initialized',
-  '最近更新': 'Last updated',
   '用户已更新': 'User updated',
   '更新失败：{msg}': 'Update failed: {msg}',
   '重置失败：{msg}': 'Reset failed: {msg}',
@@ -1032,11 +1047,10 @@ const jaExtra: Dict = {
   '链接': 'リンク',
   '链接文字': 'リンクテキスト',
   '插入图片': '画像を挿入',
+  '插入表格': '表を挿入',
   '格式工具栏': '書式ツールバー',
   '已上传并插入 {count} 张图片': '{count} 枚の画像をアップロードして挿入しました',
   '图片已删除': '画像を削除しました',
-  '图片可见性随笔记：{visibility} · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG':
-    '画像の公開範囲はノートに従います：{visibility} · 1 枚最大 10MB · PNG / JPG / GIF / WebP / SVG 対応',
   '上传中 {done}/{total}': 'アップロード中 {done}/{total}',
   '选择或拖拽图片到这里': '画像を選択またはここにドロップ',
   '支持多选，上传后自动插入正文': '複数選択可。アップロード後に本文へ自動挿入',
@@ -1058,10 +1072,6 @@ const jaExtra: Dict = {
   '撤销失败：{msg}': '取り消しに失敗しました：{msg}',
   '分享笔记本 · {title}': 'ノートブックを共有 · {title}',
   '分享笔记 · {title}': 'ノートを共有 · {title}',
-  '共享给团队成员后，对方会在「共享给我」中看到这个笔记本。':
-    '共有すると、チームメンバーの「共有されたノート」にこのノートブックが表示されます。',
-  '共享给团队成员后，对方会在「共享给我」中看到这篇笔记。':
-    '共有すると、チームメンバーの「共有されたノート」にこのノートが表示されます。',
   '添加成员': 'メンバーを追加',
   '按用户名前缀搜索': 'ユーザー名の前方一致で検索',
   '没有匹配的成员': '一致するメンバーはいません',
@@ -1081,8 +1091,8 @@ const jaExtra: Dict = {
   '返回列表': '一覧に戻る',
   '删除此版本': 'このバージョンを削除',
   '回滚到此版本': 'このバージョンに戻す',
-  '每次保存都会生成历史版本，单篇最多保留 50 条。':
-    '保存ごとに履歴バージョンが作成され、1 ノートにつき最大 50 件保持されます。',
+  '历史版本单篇最多保留 50 条。':
+    '履歴バージョンは 1 ノートにつき最大 50 件保持されます。',
   '还没有历史版本': '履歴バージョンはまだありません',
   '选中版本': '選択中のバージョン',
   '当前内容': '現在の内容',
@@ -1108,8 +1118,8 @@ const jaExtra: Dict = {
     '本文から一覧・検索・参照などの補助インデックスを再生成します。本文は変更しません。',
   '提交中…': '送信中…',
   '开始重建': '再構築を開始',
-  '只重建辅助索引（index.msgpack、搜索段、_refs.msgpack、note_map 等），绝不修改正文。':
-    '補助インデックスのみ再構築します（index.msgpack、検索セグメント、_refs.msgpack、note_map など）。本文は絶対に変更しません。',
+  '只重建辅助索引（笔记表项、搜索段、_refs.msgpack 等），绝不修改正文。':
+    '補助インデックスのみ再構築します（ノート表項目、検索セグメント、_refs.msgpack など）。本文は絶対に変更しません。',
   '同一时刻全局只允许一个重建任务；已有任务时提交会返回 409。':
     '同時に実行できる再構築タスクは 1 つだけです。既存タスクがある場合、送信は 409 を返します。',
   '重建范围': '再構築の範囲',
@@ -1124,32 +1134,6 @@ const jaExtra: Dict = {
     '再構築中もノートの読み書きは可能です。結果が正式な全量データになります。',
   '完成后刷新列表与搜索即可，正文与历史版本不变。':
     '完了後に一覧と検索を更新してください。本文と履歴バージョンは変わりません。',
-  '团队设置加载失败': 'チーム設定の読み込みに失敗しました',
-  '重试': '再試行',
-  '团队设置已保存，生效可能有几分钟延迟':
-    'チーム設定を保存しました。反映まで数分かかる場合があります',
-  '配置新建笔记的默认可见性与公开限制。':
-    '新規ノートの既定の公開範囲と公開制限を設定します。',
-  '团队内生效可能有几分钟延迟。已有内容不会被静默迁移。':
-    'チーム内への反映には数分かかる場合があります。既存の内容は黙って移行されません。',
-  '团队配置尚未初始化，保存后会按当前选项创建（版本 v1）。':
-    'チーム設定は未初期化です。保存すると現在の選択内容で作成されます（バージョン v1）。',
-  '新建笔记默认可见性': '新規ノートの既定の公開範囲',
-  '只影响之后新建的笔记，不迁移存量内容。':
-    '以降に作成するノートにのみ適用され、既存の内容は移行されません。',
-  '私有（仅自己可见）': '非公開（自分のみ）',
-  '公开（拿到链接即可访问）': '公開（リンクを知っている人はアクセス可）',
-  '禁止公开': '公開を禁止',
-  '开启后只禁止新的公开操作，不迁移、不删除已经公开的内容。':
-    'オンにすると新規の公開操作のみ禁止され、既存の公開内容は移行・削除されません。',
-  '已禁止新的公开操作；已公开的链接仍然有效，需要 owner 手动设为私有。':
-    '新規の公開操作は禁止されています。既存の公開リンクは有効なままで、所有者が手動で非公開にする必要があります。',
-  '当前配置': '現在の設定',
-  '默认可见性': '既定の公開範囲',
-  '开启': 'オン',
-  '版本号': 'バージョン',
-  '未初始化': '未初期化',
-  '最近更新': '最終更新',
   '用户已更新': 'ユーザーを更新しました',
   '更新失败：{msg}': '更新に失敗しました：{msg}',
   '重置失败：{msg}': 'リセットに失敗しました：{msg}',
@@ -1454,9 +1438,7 @@ Object.assign(en, {
   '笔记已被其他会话修改，请先合并': 'This note was changed in another session. Merge first.',
   '正文超过 2MB，请拆分或删减后再保存': 'Content exceeds 2MB. Split or trim it before saving.',
   '当前密码不正确': 'Current password is incorrect',
-  '团队已禁止公开笔记': 'Public notes are disabled for this team',
   '只有笔记所有者可删除': 'Only the owner can delete this note',
-  '只有笔记所有者可切换可见性': 'Only the owner can change visibility',
   '只有笔记所有者可删除版本': 'Only the owner can delete versions',
   '相关任务进行中，请稍后再试': 'A related task is running. Please try again later.',
   '图片仍被笔记引用，请先解除引用': 'Image is still referenced. Remove references first.',
@@ -1494,9 +1476,7 @@ Object.assign(ja, {
   '笔记已被其他会话修改，请先合并': '他のセッションで変更されています。先にマージしてください。',
   '正文超过 2MB，请拆分或删减后再保存': '本文が 2MB を超えています。分割または削減してから保存してください。',
   '当前密码不正确': '現在のパスワードが正しくありません',
-  '团队已禁止公开笔记': 'このチームでは公開ノートが禁止されています',
   '只有笔记所有者可删除': '削除できるのはノートの所有者のみです',
-  '只有笔记所有者可切换可见性': '公開範囲を変更できるのは所有者のみです',
   '只有笔记所有者可删除版本': 'バージョンを削除できるのは所有者のみです',
   '相关任务进行中，请稍后再试': '関連タスクが実行中です。後でもう一度お試しください。',
   '图片仍被笔记引用，请先解除引用': '画像はまだ参照されています。先に参照を解除してください。',

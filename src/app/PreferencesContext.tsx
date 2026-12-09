@@ -56,11 +56,9 @@ function resolveTheme(theme: Theme, systemDark: boolean): 'light' | 'dark' {
   return theme;
 }
 
-/** 旧版本曾把分屏存成 split；后端只认 sv，读到旧值时归一化，避免设置页下拉空白。 */
+/** 补齐个人偏好缺省值。 */
 function normalizeProfile(profile: Profile): Profile {
-  const next = { ...profile, nickname: profile.nickname ?? null };
-  if ((profile.editor_mode as string) === 'split') return { ...next, editor_mode: 'sv' };
-  return next;
+  return { ...profile, nickname: profile.nickname ?? null };
 }
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
@@ -107,6 +105,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
+    document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
   }, [resolvedTheme]);
 
   useEffect(() => {

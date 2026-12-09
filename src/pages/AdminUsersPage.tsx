@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Dropdown, Table } from 'antd';
-import type { MenuProps, TableColumnsType } from 'antd';
-import { DotsThree, MagnifyingGlass, Plus } from '@phosphor-icons/react';
+import { Button, Dropdown, IconButton, Table } from '../ui';
+import { Input } from 'vitrea-ui/form';
+import type { MenuProps, TableColumnsType } from '../ui';
+import { Ellipsis, Search, Plus } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatDateTime, percent } from '../lib/format';
 import { regionOfIp } from '../lib/ipLocation';
@@ -196,17 +197,16 @@ export function AdminUsersPage() {
           <h1>{t('用户管理')}</h1>
         </div>
         <span className="sp" />
-        <button type="button" className="btn primary" onClick={() => setCreateOpen(true)}>
-          <Plus size={15} weight="bold" /> {t('新建用户')}
-        </button>
+        <Button type="button" variant="primary" onClick={() => setCreateOpen(true)}>
+          <Plus size={15} /> {t('新建用户')}
+        </Button>
       </div>
 
       <div className="toolbar">
         <div style={{ position: 'relative', width: 280 }}>
-          <MagnifyingGlass size={15} style={{ position: 'absolute', left: 10, top: 8, color: 'var(--ink-3)' }} />
-          <input
-            className="field"
-            style={{ paddingLeft: 32 }}
+          <Search size={15} style={{ position: 'absolute', left: 10, top: 8, color: 'var(--ink-3)' }} />
+          <Input
+            className="w-full pl-8"
             placeholder={t('按用户名前缀搜索')}
             value={q}
             onChange={(event) => setQ(event.target.value)}
@@ -221,17 +221,18 @@ export function AdminUsersPage() {
         </select>
         <span className="sp" />
         <span className="caption">{t('第 {page} 页', { page })}</span>
-        <button type="button" className="btn sm" disabled={page <= 1} onClick={() => setPage((prev) => prev - 1)}>
+        <Button type="button" variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((prev) => prev - 1)}>
           {t('上一页')}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn sm"
+          variant="secondary"
+          size="sm"
           disabled={!users.data?.has_more}
           onClick={() => setPage((prev) => prev + 1)}
         >
           {t('下一页')}
-        </button>
+        </Button>
       </div>
 
       {users.isError ? (
@@ -339,9 +340,9 @@ function RowActions({
         },
       }}
     >
-      <button type="button" className="icon-btn" aria-label={t('更多操作')}>
-        <DotsThree size={16} weight="bold" />
-      </button>
+      <IconButton label={t('更多操作')}>
+        <Ellipsis size={16} />
+      </IconButton>
     </Dropdown>
   );
 }
@@ -403,10 +404,10 @@ function CreateUserModal({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose}>{t('取消')}</button>
-          <button
+          <Button type="button" variant="secondary" onClick={onClose}>{t('取消')}</Button>
+          <Button
             type="button"
-            className="btn primary"
+            variant="primary"
             disabled={!valid || busy}
             onClick={() =>
               onSubmit({
@@ -418,29 +419,28 @@ function CreateUserModal({
             }
           >
             {t('创建用户')}
-          </button>
+          </Button>
         </>
       }
     >
       <div style={{ display: 'grid', gap: 14 }}>
         <div>
           <label className="label" htmlFor="admin-new-username">{t('用户名')}</label>
-          <input id="admin-new-username" className="field" value={username} onChange={(event) => setUsername(event.target.value)} />
+          <Input id="admin-new-username" className="w-full" value={username} onChange={(event) => setUsername(event.target.value)} />
         </div>
         <div>
           <label className="label" htmlFor="admin-new-password">{t('初始密码')}</label>
           <div className="row" style={{ gap: 8 }}>
-            <input
+            <Input
               id="admin-new-password"
-              className="field"
-              style={{ flex: 1 }}
+              className="flex-1"
               type="text"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <button type="button" className="btn sm" onClick={() => setPassword(randomPassword())}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setPassword(randomPassword())}>
               {t('随机生成')}
-            </button>
+            </Button>
           </div>
           <p className="caption" style={{ marginTop: 5, color: password && !validPassword ? 'var(--danger)' : undefined }}>
             {t('8–20 位，含大写、小写和数字。首次登录会强制改密。')}
@@ -448,11 +448,11 @@ function CreateUserModal({
         </div>
         <div>
           <label className="label" htmlFor="admin-new-email">{t('邮箱（选填）')}</label>
-          <input id="admin-new-email" className="field" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <Input id="admin-new-email" className="w-full" value={email} onChange={(event) => setEmail(event.target.value)} />
         </div>
         <div>
           <span className="label">{t('角色')}</span>
-          <select className="field" value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'user')}>
+          <select className="lq-field" value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'user')}>
             <option value="user">{t('成员')}</option>
             <option value="admin">{t('管理员')}</option>
           </select>
@@ -496,18 +496,18 @@ function ResetPasswordModal({
       onClose={onClose}
       footer={
         result ? (
-          <button type="button" className="btn primary" onClick={onClose}>{t('我已保存')}</button>
+          <Button type="button" variant="primary" onClick={onClose}>{t('我已保存')}</Button>
         ) : (
           <>
-            <button type="button" className="btn" onClick={onClose}>{t('取消')}</button>
-            <button
+            <Button type="button" variant="secondary" onClick={onClose}>{t('取消')}</Button>
+            <Button
               type="button"
-              className="btn primary"
+              variant="primary"
               disabled={busy || (mode === 'custom' && !customValid)}
               onClick={() => onSubmit(mode === 'custom' ? password : undefined)}
             >
               {busy ? t('重置中…') : t('重置密码')}
-            </button>
+            </Button>
           </>
         )
       }
@@ -518,10 +518,10 @@ function ResetPasswordModal({
             {t('关闭后无法再次查看，请立即复制并安全地交给用户。用户下次登录需改密。')}
           </p>
           <div className="row" style={{ gap: 8 }}>
-            <code className="field" style={{ fontFamily: 'var(--mono)' }}>{result}</code>
-            <button
+            <code className="lq-field" style={{ fontFamily: 'var(--mono)' }}>{result}</code>
+            <Button
               type="button"
-              className="btn"
+              variant="secondary"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(result);
@@ -532,7 +532,7 @@ function ResetPasswordModal({
               }}
             >
               {t('复制')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -547,8 +547,8 @@ function ResetPasswordModal({
           </label>
           {mode === 'custom' && (
             <div>
-              <input
-                className="field"
+              <Input
+                className="w-full"
                 type="text"
                 value={password}
                 placeholder={t('8–20 位，含大写、小写和数字')}

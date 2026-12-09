@@ -6,6 +6,8 @@ import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog, Drawer } from '../../components/Overlays';
+import { Button } from '../../ui';
+import { Input } from 'vitrea-ui/form';
 
 const DURATIONS: Array<{ value: ShareDuration; label: string }> = [
   { value: '24h', label: '24 小时' },
@@ -107,10 +109,10 @@ export function PublicShareDialog({
         {link ? (
           <div className="card" style={{ padding: 12, marginBottom: 16 }}>
             <div className="row" style={{ gap: 8 }}>
-              <input className="field" readOnly value={link} onFocus={(event) => event.target.select()} />
-              <button type="button" className="btn sm" onClick={() => void copyLink()}>
+              <Input className="flex-1" readOnly value={link} onFocus={(event) => event.target.select()} />
+              <Button type="button" variant="secondary" size="sm" onClick={() => void copyLink()}>
                 {t('复制链接')}
-              </button>
+              </Button>
             </div>
             <p className="caption" style={{ marginTop: 8 }}>
               {expiresAt == null
@@ -138,13 +140,13 @@ export function PublicShareDialog({
         </div>
 
         <div className="row" style={{ gap: 8, marginTop: 18 }}>
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
+          <Button type="button" variant="primary" disabled={busy} onClick={() => void save()}>
             {busy ? t('处理中…') : link ? t('更新有效期') : t('生成链接')}
-          </button>
+          </Button>
           {link && (
-            <button type="button" className="btn danger" disabled={busy} onClick={() => setRevoking(true)}>
+            <Button type="button" variant="danger" disabled={busy} onClick={() => setRevoking(true)}>
               {t('停止分享')}
-            </button>
+            </Button>
           )}
         </div>
       </Drawer>

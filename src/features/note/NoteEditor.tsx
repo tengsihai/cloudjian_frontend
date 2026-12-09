@@ -1,30 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from 'antd';
+import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
+import { Input } from 'vitrea-ui/form';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
-import type { MenuProps } from 'antd';
-import {
-  ArrowsLeftRight,
-  ClockCounterClockwise,
-  CloudArrowDown,
-  Copy,
-  DotsThree,
-  Eye,
-  FileText,
-  FloppyDisk,
-  Image,
-  Info,
-  LinkSimple,
-  PencilSimple,
-  Trash,
-  UsersThree,
-} from '@phosphor-icons/react';
+import type { MenuProps } from '../../ui';
+import { ArrowLeftRight, History, CloudDownload, Copy, Ellipsis, Eye, FileText, Save, Image, Info, Link, Pencil, Trash2, Users } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -36,7 +22,7 @@ import {
   uploadImage,
 } from '../../lib/assets';
 import { mindmapBlock } from '../../lib/mindmap';
-import { formatDateTime, stripLeadingTitleHeading, titleFromMarkdown } from '../../lib/format';
+import { formatDateTime, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { mountMindmaps } from '../../lib/markmap';
 import { livePreview } from '../../lib/livePreview';
@@ -198,11 +184,11 @@ export function NoteEditor({
     const data = noteQuery.data;
     if (!data) return;
     if (loaded) {
-      // 已载入后服务端数据变化（重新拉取、可见性任务等）：本地没有未保存修改时跟随最新，
+      // 已载入后服务端数据变化（重新拉取、分享链接变更等）：本地没有未保存修改时跟随最新，
       // 避免一直沿用旧 ETag 导致下次保存误报 412
       if (dirty || !data.etag || data.etag === etag) return;
       setTitle(data.title);
-      setContent(stripLeadingTitleHeading(data.content, data.title));
+      setContent(data.content);
       setTags(data.tags);
       setEtag(data.etag);
       setUpdatedAt(data.updated_at);
@@ -215,7 +201,7 @@ export function NoteEditor({
         ? storedTitle
         : titleFromMarkdown(data.content, storedTitle || t('无标题文档'));
     setTitle(loadedTitle);
-    setContent(stripLeadingTitleHeading(data.content, loadedTitle));
+    setContent(data.content);
     setTags(data.tags);
     setEtag(data.etag);
     setUpdatedAt(data.updated_at);
@@ -447,7 +433,6 @@ export function NoteEditor({
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['versions', noteId] }),
       ]);
-      toast(t('已保存'));
       return true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 412) {
@@ -463,7 +448,7 @@ export function NoteEditor({
     }
   }
 
-  /** 标题优先取标题输入值；旧笔记标题为空时回退正文首行。 */
+  /** 标题优先取标题输入值；为空时回退正文首行。 */
   function documentTitle(nextContent?: string) {
     const typed = (titleDraft ?? title).trim();
     if (typed) return typed;
@@ -539,7 +524,6 @@ export function NoteEditor({
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['shares'] }),
       ]);
-      toast(t('已保存'));
       const base = location.pathname.split('/').slice(0, -1).join('/');
       navigate(`${base}/${created.note_id}${location.search}`, {
         replace: true,
@@ -630,7 +614,7 @@ export function NoteEditor({
     const mergedTitle = documentTitle(merged);
     const ok = await commit({
       title: mergedTitle,
-      content: stripLeadingTitleHeading(merged, mergedTitle),
+      content: merged,
       tags,
       etag: conflict.etag,
     });
@@ -646,7 +630,7 @@ export function NoteEditor({
   function discardMine() {
     if (!conflict) return;
     setTitle(conflict.title);
-    setContent(stripLeadingTitleHeading(conflict.content, conflict.title));
+    setContent(conflict.content);
     setTags(conflict.tags);
     setEtag(conflict.etag);
     setDirty(false);
@@ -764,8 +748,8 @@ export function NoteEditor({
     items: [
       ...(isOwner
         ? [
-            { key: 'export', icon: <CloudArrowDown size={15} />, label: t('导出 Markdown') },
-            { key: 'move', icon: <ArrowsLeftRight size={15} />, label: t('移动到其他笔记本') },
+            { key: 'export', icon: <CloudDownload size={15} />, label: t('导出 Markdown') },
+            { key: 'move', icon: <ArrowLeftRight size={15} />, label: t('移动到其他笔记本') },
             { key: 'copy', icon: <Copy size={15} />, label: t('复制到其他笔记本') },
           ]
         : []),
@@ -836,29 +820,31 @@ export function NoteEditor({
                 {draft.etag && draft.etag !== etag ? t('（服务端版本已变化，保存时会进入冲突处理）') : ''}
               </span>
               <span className="sp" />
-              <button
+              <Button
                 type="button"
-                className="btn sm"
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   setTitle(draft.title);
-                  setContent(stripLeadingTitleHeading(draft.content, draft.title));
+                  setContent(draft.content);
                   setTags(draft.tags);
                   setDirty(true);
                   setDraft(null);
                 }}
               >
                 {t('恢复')}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn sm text"
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   localStorage.removeItem(draftKey);
                   setDraft(null);
                 }}
               >
                 {t('丢弃')}
-              </button>
+              </Button>
             </div>
           )}
 
@@ -891,17 +877,17 @@ export function NoteEditor({
             {canEdit && (
               <div className="editor-corner">
                 {mode === 'preview' ? (
-                  <button
+                  <Button
                     type="button"
-                    className="btn primary"
+                    variant="primary"
                     onClick={() => setMode(initialMode(profile.editor_mode))}
                   >
-                    <PencilSimple size={14} /> {t('编辑')}
-                  </button>
+                    <Pencil size={14} /> {t('编辑')}
+                  </Button>
                 ) : (
-                  <button type="button" className="btn sm" onClick={() => setMode('preview')}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setMode('preview')}>
                     <Eye size={14} /> {t('预览')}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -940,9 +926,9 @@ export function NoteEditor({
               </span>
             ))}
             {canEdit && (
-              <input
-                className="field"
-                style={{ width: 150, minHeight: 28, padding: '2px 8px', fontSize: 12.5 }}
+              <Input
+                className="w-[150px]"
+                style={{ minHeight: 28, padding: '2px 8px', fontSize: 12.5 }}
                 placeholder={t('添加标签，回车确认')}
                 value={tagInput}
                 onChange={(event) => {
@@ -1003,31 +989,35 @@ export function NoteEditor({
               <span className="sp" />
               <span className={`save-state ${saveClass}`}>{saveState}</span>
               {canEdit && (
-                <button type="button" className="btn sm primary" onClick={() => void saveNow()} disabled={saving || !dirty}>
-                  <FloppyDisk size={14} /> {t('保存')}
-                  <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: 'inherit' }}>
-                    Ctrl S
-                  </span>
-                </button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void saveNow()}
+                  disabled={saving || !dirty}
+                >
+                  <Save size={14} /> {t('保存')}
+                  <span className="kbd">Ctrl S</span>
+                </Button>
               )}
               {!isLocalNew && (
                 <Tooltip title={t('版本历史')}>
-                  <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
-                    <ClockCounterClockwise size={16} />
-                  </button>
+                  <IconButton label={t('版本历史')} onClick={() => setVersionOpen(true)}>
+                    <History size={16} />
+                  </IconButton>
                 </Tooltip>
               )}
               {isOwner && !isLocalNew && (
                 <>
                   <Tooltip title={t('分享链接')}>
-                    <button type="button" className="icon-btn" aria-label={t('分享链接')} onClick={() => setLinkOpen(true)}>
-                      <LinkSimple size={16} />
-                    </button>
+                    <IconButton label={t('分享链接')} onClick={() => setLinkOpen(true)}>
+                      <Link size={16} />
+                    </IconButton>
                   </Tooltip>
                   <Tooltip title={t('共享给内部成员')}>
-                    <button type="button" className="icon-btn" aria-label={t('共享给内部成员')} onClick={() => setShareOpen(true)}>
-                      <UsersThree size={16} />
-                    </button>
+                    <IconButton label={t('共享给内部成员')} onClick={() => setShareOpen(true)}>
+                      <Users size={16} />
+                    </IconButton>
                   </Tooltip>
                 </>
               )}
@@ -1035,23 +1025,18 @@ export function NoteEditor({
                 <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
                   <span>
                     <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-                      <button type="button" className="icon-btn" aria-label={t('更多操作')}>
-                        <DotsThree size={17} weight="bold" />
-                      </button>
+                      <IconButton label={t('更多操作')}>
+                        <Ellipsis size={17} />
+                      </IconButton>
                     </Dropdown>
                   </span>
                 </Tooltip>
               )}
               {isOwner && !isLocalNew && (
                 <Tooltip title={t('删除（移入回收站）')}>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={t('删除笔记')}
-                    onClick={() => setConfirmDelete(true)}
-                  >
-                    <Trash size={15} />
-                  </button>
+                  <IconButton label={t('删除笔记')} onClick={() => setConfirmDelete(true)}>
+                    <Trash2 size={15} />
+                  </IconButton>
                 </Tooltip>
               )}
             </div>

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../app/AuthContext';
 import { useI18n } from '../app/useI18n';
+import { Input } from 'vitrea-ui/form';
+import { Button } from '../ui';
 import { DEMO_LOGIN_HINT } from '../lib/auth';
 
 export function LoginPage() {
@@ -11,7 +13,6 @@ export function LoginPage() {
   const location = useLocation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,9 +58,9 @@ export function LoginPage() {
 
         <div className="form-row" style={{ marginBottom: 12 }}>
           <label className="label" htmlFor="username">{t('用户名')}</label>
-          <input
+          <Input
             id="username"
-            className="field"
+            className="w-full"
             value={username}
             autoFocus
             autoComplete="username"
@@ -70,30 +71,28 @@ export function LoginPage() {
 
         <div className="form-row" style={{ marginBottom: 20 }}>
           <label className="label" htmlFor="password">{t('密码')}</label>
-          <div style={{ position: 'relative' }}>
-            <input
-              id="password"
-              className="field"
-              style={{ paddingRight: 52 }}
-              type={visible ? 'text' : 'password'}
-              value={password}
-              autoComplete="current-password"
-              disabled={busy}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <button
-              type="button"
-              className="btn text sm login-reveal"
-              onClick={() => setVisible((prev) => !prev)}
-            >
-              {visible ? t('隐藏') : t('显示')}
-            </button>
-          </div>
+          <Input
+            id="password"
+            className="w-full"
+            type="password"
+            value={password}
+            autoComplete="current-password"
+            disabled={busy}
+            showPasswordLabel={t('显示')}
+            hidePasswordLabel={t('隐藏')}
+            onChange={(event) => setPassword(event.target.value)}
+          />
         </div>
 
-        <button className="btn primary login-submit" type="submit" disabled={busy || !username || !password}>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="login-submit w-full"
+          disabled={busy || !username || !password}
+        >
           {busy ? t('登录中…') : t('登录')}
-        </button>
+        </Button>
 
         {DEMO_LOGIN_HINT && (
           <div className="login-hint">{t('演示账号：{hint}', { hint: DEMO_LOGIN_HINT })}</div>

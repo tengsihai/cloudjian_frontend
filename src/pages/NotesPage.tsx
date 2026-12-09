@@ -6,6 +6,8 @@ import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/event
 import { errorText, useToast } from '../app/ToastContext';
 import { useI18n } from '../app/useI18n';
 import { Modal } from '../components/Overlays';
+import { Button } from '../ui';
+import { Input } from 'vitrea-ui/form';
 import { EmptyState } from '../components/EmptyState';
 import { NoteEditor } from '../features/note/NoteEditor';
 import { NoteListPane } from '../features/note/NoteListPane';
@@ -208,17 +210,17 @@ function NewNoteModal({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
             {t('取消')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn primary"
+            variant="primary"
             disabled={busy}
             onClick={() => onSubmit(targetDir)}
           >
             {busy ? t('创建中…') : t('创建并打开')}
-          </button>
+          </Button>
         </>
       }
     >
@@ -290,26 +292,26 @@ function NewNotebookModal({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
             {t('取消')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn primary"
+            variant="primary"
             disabled={disabled}
             onClick={() => onSubmit(name.trim())}
           >
             {busy ? t('创建中…') : t('创建笔记本')}
-          </button>
+          </Button>
         </>
       }
     >
       <div style={{ display: 'grid', gap: 14 }}>
         <div>
           <label className="label" htmlFor="new-dir-name">{t('笔记本名')}</label>
-          <input
+          <Input
             id="new-dir-name"
-            className="field"
+            className="w-full"
             value={name}
             autoFocus
             placeholder={t('例如：项目A')}

@@ -17,7 +17,6 @@ import type {
   TrashPage,
   VersionDetail,
   VersionItem,
-  Visibility,
 } from './types';
 
 interface PresignResult {
@@ -27,7 +26,6 @@ interface PresignResult {
   key: string;
   asset_id: string;
   expires_in: number;
-  asset_visibility: Visibility;
 }
 
 const pendingUploads = new Map<string, PresignResult>();
@@ -114,6 +112,13 @@ export const realApi = {
   async deleteDir(input: { path: string }): Promise<{ job_id: string }> {
     const res = await request<{ job_id: string }>('DELETE', '/dirs', {
       body: { path: input.path },
+    });
+    return res.data;
+  },
+
+  async updateDir(input: { path: string; icon?: string | null }): Promise<{ path: string; icon: string | null }> {
+    const res = await request<{ path: string; icon: string | null }>('PATCH', '/dirs', {
+      body: { path: input.path, icon: input.icon ?? null },
     });
     return res.data;
   },
@@ -534,11 +539,10 @@ export const realApi = {
     size: number;
     content_type: string;
     preview_url: string;
-  }): Promise<{ asset_id: string; url: string; visibility: Visibility; preview_url: string }> {
+  }): Promise<{ asset_id: string; url: string; preview_url: string }> {
     const res = await request<{
       asset_id: string;
       url: string;
-      visibility: Visibility;
       preview_url: string;
     }>('POST', '/assets/register', {
       body: {

@@ -6,8 +6,6 @@ export type UiLang = 'zh-CN' | 'en' | 'ja';
 /** 后端 /profile 只接受 ir / wysiwyg / sv（见存储 Schema），不要传 split。 */
 export type EditorMode = 'ir' | 'wysiwyg' | 'sv';
 export type ListSort = 'updated' | 'created' | 'title';
-/** 图片存储区；图片一律存公开区，保留该类型仅用于接口字段兼容。 */
-export type Visibility = 'private' | 'public';
 /** 公开分享链接的有效期。 */
 export type ShareDuration = '24h' | '7d' | '30d' | 'never';
 
@@ -48,6 +46,8 @@ export interface DirItem {
   owner_name: string | null;
   level: Level;
   name: string;
+  /** 笔记本图标（emoji）；未设置时显示默认笔记本图标。 */
+  icon?: string | null;
   /** 笔记标题（note 项）；笔记本为 null。树节点显示它，path/name 仍是文件名。 */
   title?: string | null;
   type: 'dir' | 'note';
@@ -136,6 +136,7 @@ export interface TrashItem {
   type: 'dir' | 'note';
   note_id: string | null;
   deleted_at: number;
+  operator_name?: string | null;
   days_left: number;
   has_children: boolean;
 }
@@ -203,7 +204,6 @@ export interface AssetItem {
   filename: string;
   size: number;
   created_at: number;
-  visibility: Visibility;
   ref_count: number;
   public_ref_count: number;
   url: string | null;

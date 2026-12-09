@@ -1,25 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  CircleHalf,
-  Database,
-  FileText,
-  MagnifyingGlass,
-  Notebook,
-  NotePencil,
-  Plus,
-  GearSix as SettingsGlyph,
-  ShareNetwork,
-  ShieldCheck,
-  SidebarSimple,
-  SignOut,
-  Translate,
-  Trash,
-  UsersThree,
-} from '@phosphor-icons/react';
+import { Dropdown, IconButton, Tooltip } from '../ui';
+import type { MenuProps } from '../ui';
+import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Trash2, Users } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
@@ -149,7 +133,7 @@ export function AppShell() {
       },
       { type: 'divider' },
       { key: 'settings', icon: <SettingsGlyph size={15} />, label: t('个人设置') },
-      { key: 'logout', icon: <SignOut size={15} />, label: t('退出登录') },
+      { key: 'logout', icon: <LogOut size={15} />, label: t('退出登录') },
     ],
     onClick: ({ key }) => {
       if (key === 'settings') navigate('/settings');
@@ -182,20 +166,18 @@ export function AppShell() {
   );
 
   const sideToggle = (
-    <button
-      type="button"
-      className="icon-btn side-toggle"
-      aria-label={rail ? t('展开侧边栏') : t('收起侧边栏')}
-      title={rail ? t('展开侧边栏') : t('收起侧边栏')}
+    <IconButton
+      label={rail ? t('展开侧边栏') : t('收起侧边栏')}
+      className="side-toggle"
       onClick={toggleSidebar}
     >
-      {rail ? <SidebarSimple size={18} /> : <SidebarSimple size={18} style={{ transform: 'scaleX(-1)' }} />}
-    </button>
+      {rail ? <PanelLeft size={18} /> : <PanelLeft size={18} style={{ transform: 'scaleX(-1)' }} />}
+    </IconButton>
   );
 
   const createMenu: MenuProps = {
     items: [
-      { key: 'note', icon: <NotePencil size={15} />, label: t('新建笔记') },
+      { key: 'note', icon: <NotebookPen size={15} />, label: t('新建笔记') },
       ...(section === 'notes'
         ? [{ key: 'notebook', icon: <Notebook size={15} />, label: t('新建笔记本') }]
         : []),
@@ -227,21 +209,21 @@ export function AppShell() {
 
         <div className="side-tools">
           {rail ? (
-            <button type="button" className="icon-btn" aria-label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
-              <MagnifyingGlass size={15} />
-            </button>
+            <IconButton label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
+              <Search size={15} />
+            </IconButton>
           ) : (
             <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
-              <MagnifyingGlass size={15} />
+              <Search size={15} />
               <span>{t('搜索笔记')}</span>
               <span className="kbd">Ctrl K</span>
             </button>
           )}
           {(section === 'notes' || section === 'shared') && (
             <Dropdown menu={createMenu} trigger={['click']} placement="bottomRight">
-              <button type="button" className="icon-btn side-plus" aria-label={t('新建')}>
-                <Plus size={15} weight="bold" />
-              </button>
+              <IconButton label={t('新建')} className="side-plus">
+                <Plus size={15} />
+              </IconButton>
             </Dropdown>
           )}
         </div>
@@ -264,7 +246,7 @@ export function AppShell() {
               if (!canNavigate()) event.preventDefault();
             }}
           >
-            <ShareNetwork size={15} />
+            <Share2 size={15} />
             <span className="nav-label">{t('共享给我')}</span>
           </Link>
           <Link
@@ -274,7 +256,7 @@ export function AppShell() {
               if (!canNavigate()) event.preventDefault();
             }}
           >
-            <Trash size={15} />
+            <Trash2 size={15} />
             <span className="nav-label">{t('回收站')}</span>
             {!rail && <span className="count">{trashCount}</span>}
           </Link>
@@ -300,7 +282,7 @@ export function AppShell() {
           <div className="tree">
             <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">
               <span className="tree-caret" />
-              <UsersThree size={15} />
+              <Users size={15} />
               <span className="tree-label">{t('用户管理')}</span>
             </Link>
             <Link className={`tree-node${location.pathname === '/admin/index' ? ' on' : ''}`} to="/admin/index">
@@ -323,7 +305,6 @@ export function AppShell() {
       />
 
       <div className={`main${hasList ? ' has-list' : ''}${hasSplitter ? ' has-splitter' : ''}`}>
-        <SessionBar />
         <header className="topbar">
           <span className="sp" />
           <div className="top-actions">
@@ -338,9 +319,9 @@ export function AppShell() {
                 title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
                 open={langMenuOpen ? false : undefined}
               >
-                <button type="button" className="icon-btn" aria-label={t('界面语言')}>
-                  <Translate size={16} />
-                </button>
+                <IconButton label={t('界面语言')}>
+                  <Languages size={16} />
+                </IconButton>
               </Tooltip>
             </Dropdown>
             <Dropdown
@@ -351,9 +332,9 @@ export function AppShell() {
               onOpenChange={setThemeMenuOpen}
             >
               <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
-                <button type="button" className="icon-btn" aria-label={t('切换主题')}>
-                  <CircleHalf size={17} />
-                </button>
+                <IconButton label={t('切换主题')}>
+                  <Contrast size={17} />
+                </IconButton>
               </Tooltip>
             </Dropdown>
             <span className="caption" style={{ marginLeft: 6 }}>
@@ -368,32 +349,5 @@ export function AppShell() {
       <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
       </div>
     </TaskCenterProvider>
-  );
-}
-
-function SessionBar() {
-  const { session } = useAuth();
-  const { t } = useI18n();
-  const [, force] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => force((value) => value + 1), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-  if (!session) return null;
-  const remaining = session.expiresAt - Date.now();
-  if (remaining > 10 * 60 * 1000) return null;
-  const minutes = Math.max(0, Math.ceil(remaining / 60_000));
-  return (
-    <div className="session-bar">
-      {t('会话将在 {minutes} 分钟后结束', { minutes })}
-      <span className="sp" />
-      <button
-        type="button"
-        className="btn sm"
-        onClick={() => window.dispatchEvent(new CustomEvent('cloudjian:save'))}
-      >
-        {t('立即保存')}
-      </button>
-    </div>
   );
 }
