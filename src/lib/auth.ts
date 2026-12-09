@@ -1,6 +1,7 @@
 import {
   AuthenticationDetails,
   CognitoUser,
+  CognitoRefreshToken,
   CognitoUserPool,
   type CognitoUserSession,
 } from 'amazon-cognito-identity-js';
@@ -12,6 +13,8 @@ const AUTH_KEY = ['cloudjian', 'auth', 'v1'].join('.');
 export interface AuthSession {
   accessToken: string;
   idToken: string;
+  /** Cognito RefreshToken；用于 14 天滑动续期。 */
+  refreshToken?: string;
   expiresAt: number;
   user: SessionUser;
   /** 首登/重置后待强制改密（真实环境由后端 428 触发，mock 由演示账号标记） */
@@ -91,6 +94,7 @@ function sessionFromCognito(user: CognitoUser): AuthSession {
   const session: AuthSession = {
     accessToken: accessToken.getJwtToken(),
     idToken: idToken.getJwtToken(),
+    refreshToken: cognitoSession.getRefreshToken()?.getToken(),
     expiresAt: accessToken.getExpiration() * 1000,
     user: {
       user_uuid: String(payload.sub ?? ''),
@@ -114,6 +118,7 @@ export async function signIn(username: string, password: string): Promise<AuthSe
     const session: AuthSession = {
       accessToken: encodeDemoToken(account.user),
       idToken: encodeDemoToken(account.user),
+      refreshToken: `demo-refresh-${account.user.user_uuid}`,
       expiresAt: Date.now() + 20 * 60 * 60 * 1000,
       user: account.user,
       mustChangePassword: account.mustChangePassword === true,
@@ -153,7 +158,12 @@ export function getSession(): AuthSession | null {
     const raw = localStorage.getItem(AUTH_KEY);
     if (!raw) return null;
     const session = JSON.parse(raw) as AuthSession;
-    if (!session.accessToken || session.expiresAt <= Date.now()) {
+    if (!session.accessToken) {
+      localStorage.removeItem(AUTH_KEY);
+      return null;
+    }
+    // access token 过期但还有 refresh token 时保留会话，由下一次请求续期。
+    if (session.expiresAt <= Date.now() && !session.refreshToken) {
       localStorage.removeItem(AUTH_KEY);
       return null;
     }
@@ -166,6 +176,69 @@ export function getSession(): AuthSession | null {
 
 export function getAccessToken(): string | null {
   return getSession()?.accessToken ?? null;
+}
+
+let refreshInFlight: Promise<AuthSession | null> | null = null;
+
+function publishSession(session: AuthSession): AuthSession {
+  localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+  window.dispatchEvent(new CustomEvent('cloudjian:session', { detail: session }));
+  return session;
+}
+
+/** 用 RefreshToken 换新 AccessToken；Cognito 开启轮换后同时拿到新的 RefreshToken。 */
+export async function refreshSession(): Promise<AuthSession | null> {
+  if (refreshInFlight) return refreshInFlight;
+  const stored = getSession();
+  if (!stored?.refreshToken) return null;
+
+  if (!pool) {
+    const account = DEMO_ACCOUNTS[stored.user.username];
+    if (!account) return null;
+    const next: AuthSession = {
+      ...stored,
+      accessToken: encodeDemoToken(account.user),
+      idToken: encodeDemoToken(account.user),
+      expiresAt: Date.now() + 20 * 60 * 60 * 1000,
+    };
+    return publishSession(next);
+  }
+
+  refreshInFlight = new Promise<AuthSession | null>((resolve) => {
+    const user = new CognitoUser({ Username: stored.user.username, Pool: pool });
+    const refreshToken = new CognitoRefreshToken({ RefreshToken: stored.refreshToken! });
+    user.refreshSession(refreshToken, (err, session) => {
+      if (err || !session) {
+        resolve(null);
+        return;
+      }
+      try {
+        user.setSignInUserSession(session);
+        resolve(publishSession(sessionFromCognito(user)));
+      } catch {
+        resolve(null);
+      }
+    });
+  }).finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+/** 供请求前调用：access token 快到期或已过期时自动续期。 */
+export async function getAccessTokenAsync(): Promise<string | null> {
+  const session = getSession();
+  if (!session) return null;
+  if (session.expiresAt > Date.now() + 60_000) return session.accessToken;
+  const refreshed = await refreshSession();
+  return refreshed?.accessToken ?? session.accessToken;
+}
+
+export async function refreshIfNeeded(): Promise<void> {
+  const session = getSession();
+  if (session?.refreshToken && session.expiresAt <= Date.now() + 60_000) {
+    await refreshSession();
+  }
 }
 
 export function signOut() {

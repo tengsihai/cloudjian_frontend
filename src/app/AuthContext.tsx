@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -24,6 +25,16 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(() => authLib.getSession());
+
+  useEffect(() => {
+    void authLib.refreshIfNeeded();
+    const onSession = (event: Event) => {
+      const next = (event as CustomEvent<AuthSession>).detail;
+      if (next) setSession(next);
+    };
+    window.addEventListener('cloudjian:session', onSession);
+    return () => window.removeEventListener('cloudjian:session', onSession);
+  }, []);
 
   const signIn = useCallback(async (username: string, password: string) => {
     let next = await authLib.signIn(username, password);

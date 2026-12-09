@@ -92,6 +92,26 @@ export function titleFromMarkdown(content: string, fallback: string) {
   return fallback;
 }
 
+/**
+ * 标题已是独立字段：旧笔记正文首行可能还留着 `# 标题`。
+ * 只有该行与标题一致（或标题为空）时才移除，避免误删正文里的小标题。
+ */
+export function stripLeadingTitleHeading(content: string, title: string) {
+  const expected = title.trim();
+  const lines = (content ?? '').replace(/\r\n/g, '\n').split('\n');
+  let start = 0;
+  while (start < lines.length && !lines[start].trim()) start += 1;
+  if (start < lines.length && /^#(?:\s|$)/.test(lines[start])) {
+    const heading = lines[start].replace(/^#\s*/, '').trim();
+    if (!expected || heading === expected) {
+      start += 1;
+      while (start < lines.length && !lines[start].trim()) start += 1;
+      return lines.slice(start).join('\n').replace(/\n+$/, '');
+    }
+  }
+  return content;
+}
+
 export function downloadUrl(url: string, filename?: string) {
   const anchor = document.createElement('a');
   anchor.href = url;

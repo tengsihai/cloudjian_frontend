@@ -1,18 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
-  BookOutlined,
-  CloudDownloadOutlined,
-  FileAddOutlined,
-  MoreOutlined,
-  SortAscendingOutlined,
-} from '@ant-design/icons';
+  ArrowsDownUp,
+  CheckSquare,
+  CloudArrowDown,
+  DotsThree,
+  Notebook,
+  NotePencil,
+  X,
+} from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { requestNewNote } from '../../lib/events';
-import { downloadUrl, formatDateTime } from '../../lib/format';
+import { downloadUrl, formatDateTime, stripLeadingTitleHeading } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -69,6 +71,17 @@ export function NoteListPane({
   const [deleteTarget, setDeleteTarget] = useState<NoteSummary | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [exportingSelected, setExportingSelected] = useState(false);
+  const [exportRequest, setExportRequest] = useState<
+    { kind: 'note'; note: NoteSummary } | { kind: 'selected' } | { kind: 'notebook' } | null
+  >(null);
+
+  useEffect(() => {
+    setSelecting(false);
+    setSelectedIds([]);
+  }, [scope, dir, shareId]);
 
   const notes = useQuery({
     queryKey: ['notes', 'pane', scope, dir, shareId, sort, sortDir],
@@ -156,7 +169,7 @@ export function NoteListPane({
       const detail = await api.getNote(renameTarget.note_id);
       await api.saveNote(renameTarget.note_id, {
         title,
-        content: detail.content,
+        content: stripLeadingTitleHeading(detail.content, renameTarget.title || ''),
         tags: detail.tags,
         etag: detail.etag,
       });
@@ -213,6 +226,57 @@ export function NoteListPane({
       .catch((err) => toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error'));
   }
 
+  function enterSelecting() {
+    setSelecting(true);
+    setSelectedIds([]);
+  }
+
+  function exitSelecting() {
+    setSelecting(false);
+    setSelectedIds([]);
+  }
+
+  function toggleSelected(noteId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(noteId) ? prev.filter((id) => id !== noteId) : [...prev, noteId],
+    );
+  }
+
+  const allSelected = items.length > 0 && items.every((item) => selectedIds.includes(item.note_id));
+
+  function toggleSelectAll() {
+    setSelectedIds(allSelected ? [] : items.map((item) => item.note_id));
+  }
+
+  async function exportSelected() {
+    if (!selectedIds.length || exportingSelected) return;
+    const count = selectedIds.length;
+    setExportingSelected(true);
+    try {
+      const result = await api.createExport({ note_ids: selectedIds });
+      if (result.job_id) {
+        const jobId = result.job_id;
+        track(jobId, t('正在导出 {count} 篇笔记…', { count }), () => {
+          void api
+            .getExport(jobId)
+            .then((done) => {
+              if (done.download_url) downloadUrl(done.download_url);
+            })
+            .catch(() => undefined);
+        });
+        toast(t('已开始导出 {count} 篇笔记', { count }));
+        exitSelecting();
+      } else if (result.download_url) {
+        downloadUrl(result.download_url);
+        exitSelecting();
+      }
+    } catch (err) {
+      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setExportingSelected(false);
+    }
+  }
+
   async function exportNotebook() {
     if (exporting) return;
     setExporting(true);
@@ -239,31 +303,52 @@ export function NoteListPane({
     }
   }
 
+  function confirmExport() {
+    const request = exportRequest;
+    setExportRequest(null);
+    if (!request) return;
+    if (request.kind === 'note') exportNote(request.note);
+    else if (request.kind === 'selected') void exportSelected();
+    else void exportNotebook();
+  }
+
   return (
     <div className="note-list-pane">
       <div className="note-list-head">
         <div className="note-list-title" title={dir}>
-          <BookOutlined />
+          <Notebook size={14} />
           <b>{baseName(dir) || t('共享笔记本')}</b>
         </div>
         <span className="sp" />
         <Tooltip title={t('笔记排序')}>
           <Dropdown menu={sortMenu} trigger={['click']} placement="bottomRight">
             <button type="button" className="icon-btn" aria-label={t('笔记排序')}>
-              <SortAscendingOutlined />
+              <ArrowsDownUp size={15} />
             </button>
           </Dropdown>
         </Tooltip>
+        {scope === 'mine' && items.length > 0 && (
+          <Tooltip title={selecting ? t('取消选择') : t('导出笔记')}>
+            <button
+              type="button"
+              className={`icon-btn${selecting ? ' on' : ''}`}
+              aria-label={selecting ? t('取消选择') : t('导出笔记')}
+              onClick={() => (selecting ? exitSelecting() : enterSelecting())}
+            >
+              <CheckSquare size={15} />
+            </button>
+          </Tooltip>
+        )}
         {scope === 'mine' && (
           <Tooltip title={t('导出笔记本')}>
             <button
               type="button"
               className="icon-btn"
               aria-label={t('导出笔记本')}
-              disabled={exporting}
-              onClick={() => void exportNotebook()}
+              disabled={exporting || selecting}
+              onClick={() => setExportRequest({ kind: 'notebook' })}
             >
-              <CloudDownloadOutlined />
+              <CloudArrowDown size={15} />
             </button>
           </Tooltip>
         )}
@@ -274,9 +359,36 @@ export function NoteListPane({
           aria-label={t('在当前笔记本新建笔记')}
           onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
         >
-          <FileAddOutlined />
+          <NotePencil size={15} />
         </button>
       </div>
+
+      {selecting && (
+        <div className="note-select-bar">
+          <button
+            type="button"
+            className="btn sm primary"
+            disabled={!selectedIds.length || exportingSelected}
+            onClick={() => setExportRequest({ kind: 'selected' })}
+          >
+            <CloudArrowDown size={15} />{' '}
+            {exportingSelected ? t('导出中…') : `${t('导出所选')} (${selectedIds.length})`}
+          </button>
+          <span className="sp" />
+          <button type="button" className="btn sm text" onClick={toggleSelectAll}>
+            {allSelected ? t('取消全选') : t('全选')}
+          </button>
+          <button
+            type="button"
+            className="icon-btn note-select-close"
+            aria-label={t('取消选择')}
+            title={t('取消选择')}
+            onClick={exitSelecting}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       <div className="note-list-body">
         {notes.isLoading ? (
@@ -294,17 +406,34 @@ export function NoteListPane({
               key={item.note_id}
               role="button"
               tabIndex={0}
-              className={`note-row${activeNoteId === item.note_id ? ' on' : ''}`}
-              onClick={() => open(item.note_id)}
+              aria-pressed={selecting ? selectedIds.includes(item.note_id) : undefined}
+              className={`note-row${activeNoteId === item.note_id ? ' on' : ''}${
+                selecting ? ' selecting' : ''
+              }${selecting && selectedIds.includes(item.note_id) ? ' selected' : ''}`}
+              onClick={() => (selecting ? toggleSelected(item.note_id) : open(item.note_id))}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') open(item.note_id);
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  if (selecting) toggleSelected(item.note_id);
+                  else open(item.note_id);
+                }
               }}
             >
+              {selecting && (
+                <input
+                  type="checkbox"
+                  className="note-check"
+                  checked={selectedIds.includes(item.note_id)}
+                  readOnly
+                  tabIndex={-1}
+                  aria-label={item.title || t('未命名笔记')}
+                />
+              )}
               <span className="t">{item.title || t('未命名笔记')}</span>
               <span className="m">
                 <span>{formatDateTime(item.updated_at, uiLang)}</span>
                 {item.level !== 'owner' && item.owner_name && <span>· {item.owner_name}</span>}
-                {item.level === 'owner' && (
+                {!selecting && item.level === 'owner' && (
                   <Dropdown
                     trigger={['click']}
                     placement="bottomRight"
@@ -321,7 +450,7 @@ export function NoteListPane({
                       onClick: ({ key, domEvent }) => {
                         domEvent.stopPropagation();
                         if (key === 'rename') startRename(item);
-                        else if (key === 'export') exportNote(item);
+                        else if (key === 'export') setExportRequest({ kind: 'note', note: item });
                         else if (key === 'delete') setDeleteTarget(item);
                         else setTransfer({ mode: key === 'move' ? 'move' : 'copy', note: item });
                       },
@@ -333,7 +462,7 @@ export function NoteListPane({
                       aria-label={t('更多操作')}
                       onClick={(event) => event.stopPropagation()}
                     >
-                      <MoreOutlined />
+                      <DotsThree size={15} weight="bold" />
                     </button>
                   </Dropdown>
                 )}
@@ -384,6 +513,16 @@ export function NoteListPane({
           }}
         />
       </Modal>
+
+      <ConfirmDialog
+        open={exportRequest !== null}
+        title={t('导出')}
+        body={t('确定要导出吗？')}
+        confirmText={t('导出')}
+        danger={false}
+        onConfirm={confirmExport}
+        onClose={() => setExportRequest(null)}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

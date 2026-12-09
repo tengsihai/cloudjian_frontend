@@ -6,7 +6,8 @@
 
 | 来源 | 许可证 | 使用位置 | 义务 |
 |-|-|-|-|
-| [Ant Design Icons](https://github.com/ant-design/ant-design-icons) / antd | MIT | 全站图标（导航、工具栏、操作按钮等） | 保留版权与许可声明 |
+| [Ant Design Icons](https://github.com/ant-design/ant-design-icons) / antd | MIT | 部分图标（表格操作、菜单、编辑器格式栏、抽屉等） | 保留版权与许可声明 |
+| [Phosphor Icons](https://github.com/phosphor-icons/react) | MIT | 侧栏导航、顶栏、笔记列表、设置与回收站图标 | 保留版权与许可声明 |
 | [IconPark](https://github.com/bytedance/IconPark) `earth` | Apache-2.0（Copyright ByteDance） | `src/components/icons.tsx` 的 `PublicIcon`（公开状态地球线稿） | 保留版权 / 许可声明，附许可证副本 |
 | 自有品牌图形（favicon、品牌「云」字） | 本项目所有 | `public/favicon.svg`、侧栏品牌区 | 无 |
 
@@ -21,7 +22,7 @@
 | [DOMPurify](https://github.com/cure53/DOMPurify) | MPL-2.0 OR Apache-2.0（本项目按 Apache-2.0 使用） | Markdown / SVG 清洗 |
 | CodeMirror 6 / Lezer（`@codemirror/*`、`@lezer/*`、`@uiw/react-codemirror`） | MIT | 源码编辑器与代码块高亮 |
 | [amazon-cognito-identity-js](https://github.com/amazon-archives/amazon-cognito-identity-js) / AWS SDK 相关包 | Apache-2.0 | SRP 登录 |
-| [marked](https://github.com/markedjs/marked) / React / antd | MIT | Markdown 渲染与界面 |
+| [marked](https://github.com/markedjs/marked) / React / antd / Phosphor Icons | MIT | Markdown 渲染与界面 |
 
 ## 字体
 

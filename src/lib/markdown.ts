@@ -1,7 +1,6 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
-import { mindmapShapeFromLanguage, renderMindmapSvg } from './mindmap';
 
 marked.setOptions({ gfm: true, breaks: false });
 
@@ -138,6 +137,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'input',
     'span',
     'figure',
+    'div',
     ...SVG_TAGS,
   ],
   ALLOWED_ATTR: [
@@ -151,6 +151,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'checked',
     'disabled',
     'data-asset-id',
+    'data-mindmap',
     ...SVG_ATTRS,
   ],
   ADD_ATTR: ['target', 'rel'],
@@ -189,15 +190,12 @@ svgRenderer.code = ({ text, lang }) => {
   const normalizedLanguage = language.toLowerCase();
 
   if (normalizedLanguage === 'mindmap') {
-    const svg = renderMindmapSvg(text, mindmapShapeFromLanguage(fullLanguage));
-    if (svg) {
-      return [
-        '<figure class="md-mindmap">',
-        `<pre><code class="language-mindmap">${escapeHtml(text)}</code></pre>`,
-        `<div class="md-mindmap-preview" role="img" aria-label="思维导图">${svg}</div>`,
-        '</figure>',
-      ].join('');
-    }
+    return [
+      '<figure class="md-mindmap">',
+      `<pre><code class="language-mindmap">${escapeHtml(text)}</code></pre>`,
+      `<div class="md-mindmap-preview" role="img" aria-label="思维导图" data-mindmap="${escapeHtml(encodeURIComponent(text))}"></div>`,
+      '</figure>',
+    ].join('');
   }
 
   if (normalizedLanguage === 'svg' || normalizedLanguage === 'image/svg+xml') {
@@ -226,7 +224,7 @@ svgRenderer.image = ({ href, title, text }) => {
   const label = title ? ` title="${escapeHtml(title)}"` : '';
 
   if (assetId) {
-    return `<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="${alt}" data-asset-id="${escapeHtml(assetId)}"${label} loading="lazy" />`;
+    return `<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="${alt}" data-asset-id="${escapeHtml(assetId)}"${label} />`;
   }
 
   return `<img src="${escapeHtml(href ?? '')}" alt="${alt}"${label} />`;
@@ -234,6 +232,17 @@ svgRenderer.image = ({ href, title, text }) => {
 
 export function sanitizeSvg(source: string) {
   return DOMPurify.sanitize(source, SVG_SANITIZE_CONFIG);
+}
+
+/** 所见即所得里渲染内联 HTML 时使用：只放行常见排版标签与安全属性。 */
+export function sanitizeInlineHtml(html: string) {
+  return DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: [
+      'a', 'b', 'strong', 'i', 'em', 'u', 's', 'del', 'mark', 'sub', 'sup',
+      'kbd', 'code', 'br', 'span', 'small', 'abbr', 'cite', 'q',
+    ],
+    ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'class', 'style', 'aria-label'],
+  });
 }
 
 export function renderMarkdown(source: string) {

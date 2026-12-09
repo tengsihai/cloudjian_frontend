@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { PictureOutlined, UploadOutlined } from '@ant-design/icons';
+import { Image, UploadSimple } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import {
   MAX_IMAGE_BATCH,
@@ -81,7 +81,7 @@ export function ImageDrawer({
     const failures: string[] = [];
     for (const file of files) {
       try {
-        const result = await uploadImage(file, { note_id: noteId, visibility: 'public' });
+        const result = await uploadImage(file, { note_id: noteId });
         uploaded.push(result.markdown);
         setUrls((current) => ({ ...current, [result.asset_id]: result.preview_url }));
       } catch (err) {
@@ -118,7 +118,7 @@ export function ImageDrawer({
       size="wide"
       title={
         <span>
-          <PictureOutlined /> {t('图片')}
+          <Image size={15} /> {t('图片')}
         </span>
       }
       onClose={onClose}
@@ -147,7 +147,7 @@ export function ImageDrawer({
             if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click();
           }}
         >
-          <UploadOutlined />
+          <UploadSimple size={15} />
           <strong>{uploading ? t('上传中 {done}/{total}', { done: progress.done, total: progress.total }) : t('选择或拖拽图片到这里')}</strong>
           <span className="caption">{t('支持多选，上传后自动插入正文')}</span>
           <input
@@ -185,13 +185,13 @@ export function ImageDrawer({
                 {urls[item.asset_id] ? (
                   <img src={urls[item.asset_id]} alt={item.filename} />
                 ) : (
-                  <PictureOutlined />
+                  <Image size={15} />
                 )}
               </div>
               <div className="asset-info">
                 <strong title={item.filename}>{item.filename}</strong>
                 <span className="caption">
-                  {formatBytes(item.size)} · {formatDateTime(item.created_at)} · {item.visibility === 'public' ? t('公开') : t('私有')} · {t('被 {refs} 篇引用，其中 {pub} 篇公开', { refs: item.ref_count, pub: item.public_ref_count })}
+                  {formatBytes(item.size)} · {formatDateTime(item.created_at)} · {t('被 {refs} 篇引用', { refs: item.ref_count })}
                 </span>
               </div>
               <span className="sp" />
@@ -223,7 +223,7 @@ export function ImageDrawer({
         </div>
       ) : (
         <div className="empty-state" style={{ marginTop: 20 }}>
-          <PictureOutlined style={{ fontSize: 36, color: 'var(--accent)' }} />
+          <Image size={36} style={{ color: 'var(--accent)' }} />
           <strong>{t('当前笔记还没有图片')}</strong>
           <span className="caption">{t('选择或拖拽 PNG、JPG、GIF、WebP、SVG 上传')}</span>
         </div>

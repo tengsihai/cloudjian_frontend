@@ -4,36 +4,34 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
-  BookOutlined,
-  BulbOutlined,
-  DatabaseOutlined,
-  DeleteOutlined,
-  FileAddOutlined,
-  FileTextOutlined,
-  LogoutOutlined,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-  PlusOutlined,
-  SafetyCertificateOutlined,
-  SearchOutlined,
-  SettingOutlined,
-  ShareAltOutlined,
-  TeamOutlined,
-  TranslationOutlined,
-} from '@ant-design/icons';
+  CircleHalf,
+  Database,
+  FileText,
+  MagnifyingGlass,
+  Notebook,
+  NotePencil,
+  Plus,
+  GearSix as SettingsGlyph,
+  ShareNetwork,
+  ShieldCheck,
+  SidebarSimple,
+  SignOut,
+  Translate,
+  Trash,
+  UsersThree,
+} from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
 import { LANG_LABEL } from '../lib/i18n';
-import { baseName } from '../lib/paths';
-import type { UiLang } from '../lib/types';
+import type { Theme, UiLang } from '../lib/types';
 import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
 import { TaskCenterProvider } from '../app/TaskCenter';
 import { useToast } from '../app/ToastContext';
-import { MineTree, SharedTree, TrashTree } from './SidebarTree';
+import { MineTree, SharedTree } from './SidebarTree';
 import { SearchPalette } from './SearchPalette';
 import { MenuLabel } from './MenuLabel';
 
@@ -45,6 +43,8 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const sideWidth = usePaneWidth(
     'cloudjian.layout.side',
     localStorage.getItem('cloudjian.sidebar.collapsed') === '1' ? 76 : 216,
@@ -90,23 +90,10 @@ export function AppShell() {
   const currentDir = treeParams.get('dir') ?? '';
   const currentShare = treeParams.get('share') ?? '';
 
-  const crumb = useMemo(() => {
-    const dir = new URLSearchParams(location.search).get('dir') ?? '';
-    const map: Record<string, string> = {
-      notes: t('笔记'),
-      shared: t('共享给我'),
-      trash: t('回收站'),
-      settings: t('个人设置'),
-      admin: location.pathname.endsWith('/team')
-        ? t('管理后台 · 团队设置')
-        : location.pathname.endsWith('/index')
-          ? t('管理后台 · 索引重建')
-          : t('管理后台 · 用户管理'),
-    };
-    const root = map[section];
-    if (dir && section !== 'trash') return { root, leaf: baseName(dir) };
-    return { root, leaf: '' };
-  }, [section, location.pathname, location.search, t]);
+  const hasSplitter =
+    (section === 'notes' || section === 'shared') &&
+    Boolean(new URLSearchParams(location.search).get('dir'));
+  const hasList = hasSplitter || section === 'trash';
 
   const langMenu: MenuProps = {
     items: (Object.keys(LANG_LABEL) as UiLang[]).map((key) => ({
@@ -127,6 +114,26 @@ export function AppShell() {
     },
   };
 
+  const themeMenu: MenuProps = {
+    items: (['system', 'light', 'dark'] as Theme[]).map((key) => ({
+      key,
+      label: (
+        <MenuLabel active={theme === key}>
+          {key === 'system' ? t('跟随系统') : key === 'light' ? t('浅色') : t('暗色')}
+        </MenuLabel>
+      ),
+    })),
+    onClick: async ({ key }) => {
+      const next = key as Theme;
+      applyTheme(next);
+      try {
+        await saveProfile({ theme: next });
+      } catch {
+        toast(t('主题偏好保存失败，本次仅在本机生效'), 'error');
+      }
+    },
+  };
+
   const displayName = profile.nickname?.trim() || session?.user.username || '';
   const userMenu: MenuProps = {
     items: [
@@ -141,8 +148,8 @@ export function AppShell() {
         disabled: true,
       },
       { type: 'divider' },
-      { key: 'settings', icon: <SettingOutlined />, label: t('个人设置') },
-      { key: 'logout', icon: <LogoutOutlined />, label: t('退出登录') },
+      { key: 'settings', icon: <SettingsGlyph size={15} />, label: t('个人设置') },
+      { key: 'logout', icon: <SignOut size={15} />, label: t('退出登录') },
     ],
     onClick: ({ key }) => {
       if (key === 'settings') navigate('/settings');
@@ -182,15 +189,15 @@ export function AppShell() {
       title={rail ? t('展开侧边栏') : t('收起侧边栏')}
       onClick={toggleSidebar}
     >
-      {rail ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+      {rail ? <SidebarSimple size={18} /> : <SidebarSimple size={18} style={{ transform: 'scaleX(-1)' }} />}
     </button>
   );
 
   const createMenu: MenuProps = {
     items: [
-      { key: 'note', icon: <FileAddOutlined />, label: t('新建笔记') },
+      { key: 'note', icon: <NotePencil size={15} />, label: t('新建笔记') },
       ...(section === 'notes'
-        ? [{ key: 'notebook', icon: <BookOutlined />, label: t('新建笔记本') }]
+        ? [{ key: 'notebook', icon: <Notebook size={15} />, label: t('新建笔记本') }]
         : []),
     ],
     onClick: ({ key }) => {
@@ -221,11 +228,11 @@ export function AppShell() {
         <div className="side-tools">
           {rail ? (
             <button type="button" className="icon-btn" aria-label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
-              <SearchOutlined />
+              <MagnifyingGlass size={15} />
             </button>
           ) : (
             <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
-              <SearchOutlined />
+              <MagnifyingGlass size={15} />
               <span>{t('搜索笔记')}</span>
               <span className="kbd">Ctrl K</span>
             </button>
@@ -233,7 +240,7 @@ export function AppShell() {
           {(section === 'notes' || section === 'shared') && (
             <Dropdown menu={createMenu} trigger={['click']} placement="bottomRight">
               <button type="button" className="icon-btn side-plus" aria-label={t('新建')}>
-                <PlusOutlined />
+                <Plus size={15} weight="bold" />
               </button>
             </Dropdown>
           )}
@@ -247,7 +254,7 @@ export function AppShell() {
               if (!canNavigate()) event.preventDefault();
             }}
           >
-            <FileTextOutlined />
+            <FileText size={15} />
             <span className="nav-label">{t('笔记')}</span>
           </Link>
           <Link
@@ -257,8 +264,19 @@ export function AppShell() {
               if (!canNavigate()) event.preventDefault();
             }}
           >
-            <ShareAltOutlined />
+            <ShareNetwork size={15} />
             <span className="nav-label">{t('共享给我')}</span>
+          </Link>
+          <Link
+            to="/trash"
+            className={section === 'trash' ? 'on' : ''}
+            onClick={(event) => {
+              if (!canNavigate()) event.preventDefault();
+            }}
+          >
+            <Trash size={15} />
+            <span className="nav-label">{t('回收站')}</span>
+            {!rail && <span className="count">{trashCount}</span>}
           </Link>
           {isAdmin && (
             <Link
@@ -268,49 +286,30 @@ export function AppShell() {
                 if (!canNavigate()) event.preventDefault();
               }}
             >
-              <SafetyCertificateOutlined />
+              <ShieldCheck size={15} />
               <span className="nav-label">{t('管理后台')}</span>
             </Link>
           )}
         </nav>
 
-        {section === 'trash' && <div className="nav-grp">{t('回收站笔记本')}</div>}
         {section === 'admin' && <div className="nav-grp">{t('管理')}</div>}
 
         {section === 'notes' && <MineTree />}
         {section === 'shared' && <SharedTree />}
-        {section === 'trash' && <TrashTree />}
         {section === 'admin' && (
           <div className="tree">
             <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">
               <span className="tree-caret" />
-              <TeamOutlined />
+              <UsersThree size={15} />
               <span className="tree-label">{t('用户管理')}</span>
-            </Link>
-            <Link className={`tree-node${location.pathname === '/admin/team' ? ' on' : ''}`} to="/admin/team">
-              <span className="tree-caret" />
-              <SafetyCertificateOutlined />
-              <span className="tree-label">{t('团队设置')}</span>
             </Link>
             <Link className={`tree-node${location.pathname === '/admin/index' ? ' on' : ''}`} to="/admin/index">
               <span className="tree-caret" />
-              <DatabaseOutlined />
+              <Database size={15} />
               <span className="tree-label">{t('索引重建')}</span>
             </Link>
           </div>
         )}
-
-        <Link
-          to="/trash"
-          className={`side-trash${section === 'trash' ? ' on' : ''}`}
-          onClick={(event) => {
-            if (!canNavigate()) event.preventDefault();
-          }}
-        >
-          <DeleteOutlined />
-          <span className="nav-label">{t('回收站')}</span>
-          {!rail && <span className="count">{trashCount}</span>}
-        </Link>
 
         {rail && <div className="side-user-rail">{userAvatar}</div>}
       </aside>
@@ -323,45 +322,40 @@ export function AppShell() {
         onPointerDown={sideWidth.startDrag}
       />
 
-      <div className="main">
+      <div className={`main${hasList ? ' has-list' : ''}${hasSplitter ? ' has-splitter' : ''}`}>
         <SessionBar />
         <header className="topbar">
-          <div className="crumb">
-            {crumb.root}
-            {crumb.leaf && (
-              <>
-                {' / '}
-                <b>{crumb.leaf}</b>
-              </>
-            )}
-          </div>
           <span className="sp" />
           <div className="top-actions">
-            <Dropdown menu={langMenu} trigger={['click']} placement="bottomRight">
-              <Tooltip title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}>
+            <Dropdown
+              menu={langMenu}
+              trigger={['click']}
+              placement="bottomRight"
+              open={langMenuOpen}
+              onOpenChange={setLangMenuOpen}
+            >
+              <Tooltip
+                title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
+                open={langMenuOpen ? false : undefined}
+              >
                 <button type="button" className="icon-btn" aria-label={t('界面语言')}>
-                  <TranslationOutlined />
+                  <Translate size={16} />
                 </button>
               </Tooltip>
             </Dropdown>
-            <Tooltip title={theme === 'light' ? t('切换到暗色') : t('切换到浅色')}>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={t('切换主题')}
-                onClick={async () => {
-                  const next = theme === 'light' ? 'dark' : 'light';
-                  applyTheme(next);
-                  try {
-                    await saveProfile({ theme: next });
-                  } catch {
-                    toast(t('主题偏好保存失败，本次仅在本机生效'), 'error');
-                  }
-                }}
-              >
-                <BulbOutlined />
-              </button>
-            </Tooltip>
+            <Dropdown
+              menu={themeMenu}
+              trigger={['click']}
+              placement="bottomRight"
+              open={themeMenuOpen}
+              onOpenChange={setThemeMenuOpen}
+            >
+              <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
+                <button type="button" className="icon-btn" aria-label={t('切换主题')}>
+                  <CircleHalf size={17} />
+                </button>
+              </Tooltip>
+            </Dropdown>
             <span className="caption" style={{ marginLeft: 6 }}>
               {formatTime(Date.now(), uiLang)}
             </span>

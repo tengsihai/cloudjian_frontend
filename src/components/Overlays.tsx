@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../app/useI18n';
 
 interface ModalProps {
@@ -6,7 +7,8 @@ interface ModalProps {
   title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  width?: number;
+  width?: number | string;
+  className?: string;
   layer?: number;
   onClose?: () => void;
   dismissible?: boolean;
@@ -18,6 +20,7 @@ export function Modal({
   children,
   footer,
   width = 460,
+  className,
   layer = 41,
   onClose,
   dismissible = true,
@@ -33,10 +36,15 @@ export function Modal({
   }, [open, dismissible, onClose]);
 
   if (!open) return null;
-  return (
+  return createPortal(
     <>
       <div className="scrim" style={{ zIndex: layer - 1 }} onClick={dismissible ? onClose : undefined} />
-      <div className="modal" style={{ width, zIndex: layer }} role="dialog" aria-modal="true">
+      <div
+        className={className ? `modal ${className}` : 'modal'}
+        style={{ width, zIndex: layer }}
+        role="dialog"
+        aria-modal="true"
+      >
         <div className="modal-head">
           <h2>{title}</h2>
           <span className="sp" />
@@ -49,7 +57,8 @@ export function Modal({
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 
@@ -75,7 +84,7 @@ export function Drawer({ open, title, children, footer, size = 'normal', onClose
 
   if (!open) return null;
   const cls = size === 'narrow' ? 'drawer narrow' : size === 'wide' ? 'drawer wide' : 'drawer';
-  return (
+  return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
       <aside className={cls} role="dialog" aria-modal="true">
@@ -89,7 +98,8 @@ export function Drawer({ open, title, children, footer, size = 'normal', onClose
         <div className="drawer-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }
 

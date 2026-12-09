@@ -19,8 +19,8 @@ export const DEFAULT_PROFILE: Profile = {
   nickname: null,
   avatar: null,
   tz: 'Asia/Shanghai',
-  theme: 'light',
-  editor_mode: 'ir',
+  theme: 'system',
+  editor_mode: 'wysiwyg',
   list_sort: 'updated',
   page_size: 20,
 };
@@ -29,7 +29,10 @@ interface PreferencesContextValue {
   profile: Profile;
   loaded: boolean;
   uiLang: UiLang;
+  /** 用户选择的外观偏好（可能是 system）。 */
   theme: Theme;
+  /** 实际渲染的浅色 / 暗色，system 已按系统外观解析。 */
+  resolvedTheme: 'light' | 'dark';
   applyTheme: (theme: Theme) => void;
   /** 语言即时预览：设置页改语言、顶栏切换都先走这里，落库仍由保存动作完成。 */
   applyLanguage: (lang: UiLang) => void;
@@ -40,7 +43,17 @@ interface PreferencesContextValue {
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 
 function readStoredTheme(): Theme {
-  return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+  const stored = localStorage.getItem(THEME_KEY);
+  return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+}
+
+function systemPrefersDark(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function resolveTheme(theme: Theme, systemDark: boolean): 'light' | 'dark' {
+  if (theme === 'system') return systemDark ? 'dark' : 'light';
+  return theme;
 }
 
 /** 旧版本曾把分屏存成 split；后端只认 sv，读到旧值时归一化，避免设置页下拉空白。 */
@@ -53,11 +66,11 @@ function normalizeProfile(profile: Profile): Profile {
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const [profile, setProfile] = useState<Profile>(() => ({ ...DEFAULT_PROFILE, theme: readStoredTheme() }));
+  const [systemDark, setSystemDark] = useState(systemPrefersDark);
   const [loaded, setLoaded] = useState(false);
   const [previewLang, setPreviewLang] = useState<UiLang | null>(null);
 
   const applyTheme = useCallback((theme: Theme) => {
-    document.documentElement.dataset.theme = theme;
     localStorage.setItem(THEME_KEY, theme);
     setProfile((prev) => (prev.theme === theme ? prev : { ...prev, theme }));
   }, []);
@@ -72,7 +85,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       const next = normalizeProfile(await api.getProfile());
       setProfile(next);
       setPreviewLang(null);
-      document.documentElement.dataset.theme = next.theme;
       document.documentElement.lang = next.ui_lang;
       localStorage.setItem(THEME_KEY, next.theme);
     } catch {
@@ -82,9 +94,20 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const resolvedTheme = resolveTheme(profile.theme, systemDark);
+
+  // system 偏好要跟随系统外观实时变化；显式选择 light / dark 时不受影响。
   useEffect(() => {
-    applyTheme(readStoredTheme());
-  }, [applyTheme]);
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    setSystemDark(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+  }, [resolvedTheme]);
 
   useEffect(() => {
     if (session) {
@@ -125,12 +148,13 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       loaded,
       uiLang,
       theme: profile.theme,
+      resolvedTheme,
       applyTheme,
       applyLanguage,
       saveProfile,
       refreshProfile: load,
     }),
-    [profile, loaded, uiLang, applyTheme, applyLanguage, saveProfile, load],
+    [profile, loaded, uiLang, resolvedTheme, applyTheme, applyLanguage, saveProfile, load],
   );
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;

@@ -1,23 +1,25 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Dropdown, Table, Tooltip } from 'antd';
-import type { MenuProps, TableColumnsType } from 'antd';
+import { Dropdown, Tooltip } from 'antd';
+import type { MenuProps } from 'antd';
 import {
-  AppstoreOutlined,
-  BookOutlined,
-  FileAddOutlined,
-  FolderOutlined,
-  MoreOutlined,
-  UnorderedListOutlined,
-} from '@ant-design/icons';
+  DotsThree,
+  FileText,
+  ListBullets,
+  Notebook,
+  Plus,
+  SquaresFour,
+} from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
+import { listLocalNotes } from '../../lib/localNotes';
 import { errorText } from '../../app/ToastContext';
+import { EmptyState } from '../../components/EmptyState';
 import { TransferNoteModal } from './TransferNoteModal';
 
 type HomeTab = 'recent' | 'shared';
@@ -25,18 +27,20 @@ type HomeView = 'card' | 'list';
 
 const VIEW_KEY = 'cloudjian.home.view';
 
+/** 桌面端默认进入列表：Apple Notes 的打开方式，而不是仪表盘卡片墙。 */
 function readView(): HomeView {
-  return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'card';
+  return localStorage.getItem(VIEW_KEY) === 'card' ? 'card' : 'list';
 }
 
-/** 初始页：新建入口 + 最近 / 共享给我的 两个 Tab，支持卡片与列表两种视图。 */
-export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; dir: string; shareId: string }) {
+/** 初始页：最近 / 共享给我的，列表与画廊两种视图。 */
+export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: string }) {
   const navigate = useNavigate();
   const { uiLang } = usePreferences();
   const { t } = useI18n();
   const [tab, setTab] = useState<HomeTab>(scope === 'shared' ? 'shared' : 'recent');
   const [view, setView] = useState<HomeView>(readView);
   const [transfer, setTransfer] = useState<{ mode: 'move' | 'copy'; note: NoteSummary } | null>(null);
+  const localDrafts = scope === 'mine' ? listLocalNotes() : [];
 
   const recent = useQuery({
     queryKey: ['notes', 'home', 'recent'],
@@ -51,7 +55,7 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
   });
 
   const active = tab === 'recent' ? recent : shared;
-  const items = (active.data?.items ?? []).slice(0, view === 'card' ? 12 : 50);
+  const items = (active.data?.items ?? []).slice(0, view === 'card' ? 24 : 50);
 
   function changeView(next: HomeView) {
     localStorage.setItem(VIEW_KEY, next);
@@ -72,93 +76,85 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
   }
 
   function rowMenu(item: NoteSummary): MenuProps {
-    const items: MenuProps['items'] = [{ key: 'open', label: t('打开') }];
+    const menuItems: MenuProps['items'] = [{ key: 'open', label: t('打开') }];
     if (item.level === 'owner') {
-      items.push(
+      menuItems.push(
         { type: 'divider' },
         { key: 'move', label: t('移动到其他笔记本') },
         { key: 'copy', label: t('复制到其他笔记本') },
       );
     }
     return {
-      items,
-      onClick: ({ key }) => {
+      items: menuItems,
+      onClick: ({ key, domEvent }) => {
+        domEvent.stopPropagation();
         if (key === 'open') open(item);
         if (key === 'move' || key === 'copy') setTransfer({ mode: key, note: item });
       },
     };
   }
 
-  const columns: TableColumnsType<NoteSummary> = [
-    {
-      title: t('笔记名'),
-      dataIndex: 'title',
-      render: (_value, item) => (
-        <b style={{ fontWeight: 500 }}>{item.title || t('未命名笔记')}</b>
-      ),
-    },
-    {
-      title: t('笔记本名'),
-      dataIndex: 'category_path',
-      width: 220,
-      render: (_value, item) => (
-        <span className="caption">
-          {item.category_path || t('未分类')}
-          {item.level !== 'owner' && item.owner_name ? ` · ${item.owner_name}` : ''}
-        </span>
-      ),
-    },
-    {
-      title: t('更新时间'),
-      dataIndex: 'updated_at',
-      width: 180,
-      render: (value: number) => <span className="caption">{formatDateTime(value, uiLang)}</span>,
-    },
-    {
-      title: '',
-      key: 'actions',
-      width: 56,
-      render: (_value, item) => (
-        <Dropdown menu={rowMenu(item)} trigger={['click']} placement="bottomRight">
+  return (
+    <div className="library">
+      <header className="library-head">
+        <div className="library-title">
+          <h1>{scope === 'shared' ? t('共享给我') : t('笔记')}</h1>
+        </div>
+      </header>
+
+      {scope === 'mine' && (
+        <div className="quick-actions">
           <button
             type="button"
-            className="icon-btn"
-            aria-label={t('更多操作')}
-            onClick={(event) => event.stopPropagation()}
+            className="quick-action"
+            onClick={() => requestNewNote({ dir })}
           >
-            <MoreOutlined />
-          </button>
-        </Dropdown>
-      ),
-    },
-  ];
-
-  return (
-    <div className="notes-home">
-      <div className="home-actions">
-        <button
-          type="button"
-          className="home-action-card"
-          onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
-        >
-          <FileAddOutlined />
-          <span className="home-action-body">
-            <span className="home-action-title">{t('新建笔记')}</span>
-            <span className="home-action-desc">{t('随时记录灵感')}</span>
-          </span>
-        </button>
-        {scope === 'mine' && (
-          <button type="button" className="home-action-card" onClick={() => requestNewNotebook()}>
-            <BookOutlined />
-            <span className="home-action-body">
-              <span className="home-action-title">{t('新建笔记本')}</span>
-              <span className="home-action-desc">{t('使用笔记本整理知识')}</span>
+            <span className="quick-action-icon">
+              <Plus size={18} weight="bold" />
+            </span>
+            <span className="quick-action-text">
+              <b>{t('新建笔记')}</b>
+              <small>{t('随时记录灵感')}</small>
             </span>
           </button>
-        )}
-      </div>
+          <button type="button" className="quick-action" onClick={() => requestNewNotebook()}>
+            <span className="quick-action-icon">
+              <Notebook size={18} />
+            </span>
+            <span className="quick-action-text">
+              <b>{t('新建笔记本')}</b>
+              <small>{t('使用笔记本整理知识')}</small>
+            </span>
+          </button>
+        </div>
+      )}
 
-      <div className="home-tabbar">
+      {localDrafts.length > 0 && (
+        <div className="local-drafts">
+          <span className="caption">{t('本地草稿')}</span>
+          <div className="local-draft-list">
+            {localDrafts.slice(0, 5).map((draft) => (
+              <button
+                key={draft.note_id}
+                type="button"
+                className="local-draft-item"
+                onClick={() => {
+                  const query = new URLSearchParams();
+                  if (draft.share_id) query.set('share', draft.share_id);
+                  if (draft.category_path) query.set('dir', draft.category_path);
+                  const suffix = query.toString();
+                  navigate(`/${draft.share_id ? 'shared' : 'notes'}/${draft.note_id}${suffix ? `?${suffix}` : ''}`);
+                }}
+              >
+                <b>{draft.title.trim() || t('无标题文档')}</b>
+                <span>{formatDateTime(draft.updated_at, uiLang)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="library-bar">
         <div className="home-tabs" role="tablist">
           <button
             type="button"
@@ -180,19 +176,22 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
           </button>
         </div>
         <span className="sp" />
+        {!active.isLoading && !active.isError && (
+          <span className="caption num">{t('{count} 篇', { count: items.length })}</span>
+        )}
         <div className="seg view-seg" role="group" aria-label={t('显示方式')}>
-          <Tooltip title={t('卡片显示')}>
+          <Tooltip title={t('画廊显示')} placement="bottom">
             <button
               type="button"
               className={view === 'card' ? 'on' : ''}
-              aria-label={t('卡片显示')}
+              aria-label={t('画廊显示')}
               aria-pressed={view === 'card'}
               onClick={() => changeView('card')}
             >
-              <AppstoreOutlined />
+              <SquaresFour size={15} />
             </button>
           </Tooltip>
-          <Tooltip title={t('列表显示')}>
+          <Tooltip title={t('列表显示')} placement="bottom">
             <button
               type="button"
               className={view === 'list' ? 'on' : ''}
@@ -200,60 +199,85 @@ export function NotesHome({ scope, dir, shareId }: { scope: 'mine' | 'shared'; d
               aria-pressed={view === 'list'}
               onClick={() => changeView('list')}
             >
-              <UnorderedListOutlined />
+              <ListBullets size={15} />
             </button>
           </Tooltip>
         </div>
       </div>
 
       {active.isLoading ? (
-        <div className="note-cards">
-          {[0, 1, 2, 3].map((key) => (
-            <div key={key} className="note-card">
-              <div className="skeleton" style={{ width: '62%', height: 18 }} />
-              <div className="skeleton" style={{ width: '100%', height: 14, marginTop: 10 }} />
-              <div className="skeleton" style={{ width: '80%', height: 14, marginTop: 6 }} />
+        <div className={view === 'card' ? 'note-gallery' : 'note-rows'}>
+          {[0, 1, 2, 3, 4].map((key) => (
+            <div key={key} className={view === 'card' ? 'note-tile' : 'note-row-lg'}>
+              <div className="skeleton" style={{ width: '46%', height: 16 }} />
+              <div className="skeleton" style={{ width: '100%', height: 12, marginTop: 10 }} />
+              <div className="skeleton" style={{ width: '72%', height: 12, marginTop: 6 }} />
             </div>
           ))}
         </div>
       ) : active.isError ? (
-        <div className="empty-state" style={{ height: 260 }}>
-          <strong>{t('加载失败')}</strong>
-          <span className="caption">{errorText(active.error)}</span>
-        </div>
+        <EmptyState title={t('加载失败')} hint={errorText(active.error)} />
       ) : items.length === 0 ? (
-        <div className="empty-state" style={{ height: 260 }}>
-          <FolderOutlined style={{ fontSize: 40, color: 'var(--accent)' }} />
-          <strong>{tab === 'recent' ? t('还没有笔记') : t('还没有共享给你的笔记')}</strong>
-          <span className="caption">{tab === 'recent' ? t('点右上角「新建笔记」开始。') : t('同事共享后会出现在这里。')}</span>
-        </div>
+        <EmptyState
+          title={tab === 'recent' ? t('还没有笔记') : t('还没有共享给你的笔记')}
+          hint={tab === 'recent' ? t('点右上角「新建笔记」开始。') : undefined}
+        />
       ) : view === 'card' ? (
-        <div className="note-cards">
+        <div className="note-gallery">
           {items.map((item) => (
-            <button key={item.note_id} type="button" className="note-card" onClick={() => open(item)}>
+            <button key={item.note_id} type="button" className="note-tile" onClick={() => open(item)}>
+              <span className="note-tile-icon">
+                <FileText size={18} />
+              </span>
               <b>{item.title || t('未命名笔记')}</b>
               <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
               <span className="meta">
+                <span>{item.category_path || t('未分类')}</span>
                 <span>{formatDateTime(item.updated_at, uiLang)}</span>
-                {item.level !== 'owner' && item.owner_name && <span>· {item.owner_name} {t('共享')}</span>}
               </span>
             </button>
           ))}
         </div>
       ) : (
-        <Table
-          rowKey="note_id"
-          className="note-table"
-          columns={columns}
-          dataSource={items}
-          pagination={false}
-          size="middle"
-          onRow={(item) => ({
-            onClick: () => open(item),
-            style: { cursor: 'pointer' },
-          })}
-          locale={{ emptyText: t('还没有笔记') }}
-        />
+        <div className="note-rows" role="list">
+          {items.map((item) => (
+            <div
+              key={item.note_id}
+              className="note-row-lg"
+              role="button"
+              tabIndex={0}
+              onClick={() => open(item)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  open(item);
+                }
+              }}
+            >
+              <div className="note-row-text">
+                <b>{item.title || t('未命名笔记')}</b>
+                <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
+              </div>
+              <div className="note-row-side">
+                <span>
+                  {item.category_path || t('未分类')}
+                  {item.level !== 'owner' && item.owner_name ? ` · ${item.owner_name}` : ''}
+                </span>
+                <span className="num">{formatDateTime(item.updated_at, uiLang)}</span>
+              </div>
+              <Dropdown menu={rowMenu(item)} trigger={['click']} placement="bottomRight">
+                <button
+                  type="button"
+                  className="icon-btn note-more"
+                  aria-label={t('更多操作')}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <DotsThree size={16} weight="bold" />
+                </button>
+              </Dropdown>
+            </div>
+          ))}
+        </div>
       )}
 
       <TransferNoteModal

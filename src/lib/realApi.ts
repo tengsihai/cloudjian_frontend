@@ -12,8 +12,8 @@ import type {
   PublicNote,
   SearchHit,
   ShareCandidate,
+  ShareDuration,
   ShareItem,
-  TeamConfig,
   TrashPage,
   VersionDetail,
   VersionItem,
@@ -45,7 +45,7 @@ function asSummary(detail: NoteDetail): NoteSummary {
     tags: detail.tags,
     updated_at: detail.updated_at,
     version: detail.version,
-    visibility: detail.visibility,
+    share_link: detail.share_link ?? null,
     own_share: detail.own_share,
   };
 }
@@ -222,6 +222,7 @@ export const realApi = {
 
   async createExport(input: {
     note_id?: string;
+    note_ids?: string[];
     category_path?: string;
     recursive?: boolean;
   }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
@@ -252,13 +253,22 @@ export const realApi = {
     return res.data;
   },
 
-  async setVisibility(noteId: string, visibility: Visibility): Promise<{ job_id: string }> {
-    const res = await request<{ job_id: string }>(
+  async setShareLink(
+    noteId: string,
+    duration: ShareDuration,
+  ): Promise<{ token: string; expires_at: number | null }> {
+    const res = await request<{ token: string; expires_at: number | null }>(
       'POST',
-      `/notes/${encodeURIComponent(noteId)}/visibility`,
-      { body: { visibility } },
+      `/notes/${encodeURIComponent(noteId)}/public-link`,
+      { body: { expires_in: duration } },
     );
     return res.data;
+  },
+
+  async revokeShareLink(noteId: string): Promise<void> {
+    await request<null>('POST', `/notes/${encodeURIComponent(noteId)}/public-link`, {
+      body: { revoke: true },
+    });
   },
 
   async getShares(params: {
@@ -488,22 +498,6 @@ export const realApi = {
     await request<{ password_changed_at: number }>('POST', '/profile/password', {
       body: { previous_password: previous, proposed_password: proposed },
     });
-  },
-
-  async getTeamConfig(): Promise<TeamConfig> {
-    const res = await request<TeamConfig>('GET', '/admin/team-config');
-    return res.data;
-  },
-
-  async updateTeamConfig(patch: Partial<TeamConfig>): Promise<TeamConfig> {
-    // 首次保存时配置对象可能还不存在（GET 404），不能先读再写；PUT 缺失即创建
-    const res = await request<TeamConfig>('PUT', '/admin/team-config', {
-      body: {
-        default_note_visibility: patch.default_note_visibility,
-        force_private: patch.force_private,
-      },
-    });
-    return res.data;
   },
 
   async presignAsset(input: {

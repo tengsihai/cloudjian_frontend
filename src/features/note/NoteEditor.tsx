@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, Tooltip } from 'antd';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
@@ -9,21 +10,21 @@ import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from 'antd';
 import {
-  CloudDownloadOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  FileTextOutlined,
-  InfoCircleOutlined,
-  HistoryOutlined,
-  LockOutlined,
-  MoreOutlined,
-  PictureOutlined,
-  SaveOutlined,
-  ShareAltOutlined,
-  SwapOutlined,
-} from '@ant-design/icons';
+  ArrowsLeftRight,
+  ClockCounterClockwise,
+  CloudArrowDown,
+  Copy,
+  DotsThree,
+  Eye,
+  FileText,
+  FloppyDisk,
+  Image,
+  Info,
+  LinkSimple,
+  PencilSimple,
+  Trash,
+  UsersThree,
+} from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -34,22 +35,23 @@ import {
   removeImageReference,
   uploadImage,
 } from '../../lib/assets';
-import { mindmapBlock, type MindNodeShape } from '../../lib/mindmap';
-import { formatDateTime, titleFromMarkdown } from '../../lib/format';
+import { mindmapBlock } from '../../lib/mindmap';
+import { formatDateTime, stripLeadingTitleHeading, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
+import { mountMindmaps } from '../../lib/markmap';
 import { livePreview } from '../../lib/livePreview';
 import { sharedLocation } from '../../lib/paths';
+import { isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
 import type { EditorMode, NoteDetail } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
-import { useTaskCenter } from '../../app/TaskCenter';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog, Modal } from '../../components/Overlays';
-import { PublicIcon } from '../../components/icons';
 import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
 import { insertBlock } from './editorCommands';
+import { PublicShareDialog } from './PublicShareDialog';
 import { ShareDrawer } from './ShareDrawer';
 import { VersionDrawer } from './VersionDrawer';
 import { ImageDrawer } from './ImageDrawer';
@@ -111,16 +113,26 @@ export function NoteEditor({
   onDeleted?: (categoryPath: string) => void;
 }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { profile, uiLang } = usePreferences();
-  const { track } = useTaskCenter();
   const { toast } = useToast();
   const { t } = useI18n();
+  const isLocalNew = isLocalNoteId(noteId);
   const draftKey = `cloudjian.draft.${noteId}`;
   const previewRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const location = useLocation();
+  // 新建笔记跳转时带 state：直接进编辑态和所见即所得，省掉再点一次「编辑」。
+  const openInEditorRef = useRef(
+    Boolean((location.state as { editNew?: boolean } | null)?.editNew),
+  );
 
   const [loaded, setLoaded] = useState(false);
+  const [localMeta, setLocalMeta] = useState<LocalNewNote | null>(() => (isLocalNoteId(noteId) ? readLocalNote(noteId) : null));
   const [title, setTitle] = useState('');
+  // 标题输入中的实时值；为空时标题仍由正文第一行推导。
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [content, setContent] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [etag, setEtag] = useState<string | null>(null);
@@ -129,8 +141,8 @@ export function NoteEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  // 打开笔记先进入预览；点右上角「编辑」才进入编辑模式。
-  const [mode, setMode] = useState<ViewMode>('preview');
+  // 打开笔记先进入预览；新建笔记首次打开则直接进编辑，点右上角也可切换。
+  const [mode, setMode] = useState<ViewMode>(openInEditorRef.current ? 'wysiwyg' : 'preview');
   const [activeImage, setActiveImage] = useState<{
     src: string;
     alt: string;
@@ -143,22 +155,46 @@ export function NoteEditor({
   const [tagInput, setTagInput] = useState('');
   const [conflict, setConflict] = useState<LoadedNote | null>(null);
   const [draft, setDraft] = useState<DraftPayload | null>(null);
+  // 分屏时预览等输入停顿再更新，避免每敲一个字整块 HTML（含图片）重建造成闪屏。
+  const [previewSource, setPreviewSource] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
   const [mindMapOpen, setMindMapOpen] = useState(false);
   const [transferMode, setTransferMode] = useState<'move' | 'copy' | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [exportConfirm, setExportConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const noteQuery = useQuery({
     queryKey: ['note', noteId],
     queryFn: () => api.getNote(noteId),
     retry: false,
+    enabled: !isLocalNew,
   });
 
   useEffect(() => {
+    if (isLocalNew) {
+      const stored = readLocalNote(noteId);
+      if (!stored) {
+        setLocalMeta(null);
+        setLoaded(true);
+        setMode('wysiwyg');
+        return;
+      }
+      setLocalMeta(stored);
+      setTitle(stored.title);
+      setContent(stored.content);
+      setTags(stored.tags);
+      setEtag('');
+      setUpdatedAt(stored.updated_at);
+      setVersion(1);
+      setMode('wysiwyg');
+      setLoaded(true);
+      return;
+    }
     const data = noteQuery.data;
     if (!data) return;
     if (loaded) {
@@ -166,20 +202,25 @@ export function NoteEditor({
       // 避免一直沿用旧 ETag 导致下次保存误报 412
       if (dirty || !data.etag || data.etag === etag) return;
       setTitle(data.title);
-      setContent(data.content);
+      setContent(stripLeadingTitleHeading(data.content, data.title));
       setTags(data.tags);
       setEtag(data.etag);
       setUpdatedAt(data.updated_at);
       setVersion(data.version);
       return;
     }
-    setTitle(data.title);
-    setContent(data.content);
+    const storedTitle = (data.title || '').trim();
+    const loadedTitle =
+      storedTitle && storedTitle !== t('无标题文档')
+        ? storedTitle
+        : titleFromMarkdown(data.content, storedTitle || t('无标题文档'));
+    setTitle(loadedTitle);
+    setContent(stripLeadingTitleHeading(data.content, loadedTitle));
     setTags(data.tags);
     setEtag(data.etag);
     setUpdatedAt(data.updated_at);
     setVersion(data.version);
-    setMode('preview');
+    setMode(openInEditorRef.current ? 'wysiwyg' : 'preview');
     setLoaded(true);
     try {
       const raw = localStorage.getItem(draftKey);
@@ -191,7 +232,7 @@ export function NoteEditor({
     } catch {
       localStorage.removeItem(draftKey);
     }
-  }, [noteQuery.data, loaded, dirty, etag, draftKey, profile.editor_mode]);
+  }, [isLocalNew, noteId, noteQuery.data, loaded, dirty, etag, draftKey, profile.editor_mode]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -200,6 +241,8 @@ export function NoteEditor({
   useEffect(() => {
     if (!dirty) return undefined;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      persistLocalRef.current();
+      void saveRef.current();
       event.preventDefault();
       event.returnValue = '';
     };
@@ -208,27 +251,84 @@ export function NoteEditor({
   }, [dirty]);
 
   useEffect(() => {
-    if (!dirty || !loaded) return undefined;
+    if (!dirty || !loaded || isLocalNew) return undefined;
     const id = window.setTimeout(() => {
       const payload: DraftPayload = { etag, title, content, tags, at: Date.now() };
       const raw = JSON.stringify(payload);
       if (new Blob([raw]).size <= 256 * 1024) localStorage.setItem(draftKey, raw);
       else localStorage.removeItem(draftKey);
-    }, 5000);
+    }, 300);
     return () => window.clearTimeout(id);
-  }, [dirty, loaded, etag, title, content, tags, draftKey]);
+  }, [dirty, loaded, isLocalNew, etag, title, content, tags, draftKey]);
 
-  const note = noteQuery.data;
-  const canEdit = note?.level !== 'read';
-  const isOwner = note?.level === 'owner';
+  useEffect(() => {
+    if (!isLocalNew || !loaded) return undefined;
+    const id = window.setTimeout(() => persistLocalRef.current(), 300);
+    return () => window.clearTimeout(id);
+  }, [isLocalNew, loaded, title, content, tags, titleDraft]);
+
+  const localNote = useMemo<LoadedNote | null>(() => {
+    if (!isLocalNew || !localMeta) return null;
+    return {
+      note_id: noteId,
+      slug: '',
+      category_path: localMeta.category_path,
+      relative_path: localMeta.category_path,
+      share_root_name: null,
+      share_id: localMeta.share_id,
+      level: 'owner',
+      title,
+      tags,
+      created_at: localMeta.created_at,
+      updated_at: updatedAt,
+      version,
+      share_link: null,
+      owner_name: null,
+      lang: 'zh-CN',
+      content,
+      etag: '',
+      updated_by: null,
+      updated_by_name: null,
+      contributors: [],
+    };
+  }, [isLocalNew, localMeta, noteId, title, tags, updatedAt, version, content]);
+
+  const note = isLocalNew ? localNote : noteQuery.data;
+  const canEdit = isLocalNew || note?.level !== 'read';
+  const isOwner = isLocalNew || note?.level === 'owner';
+
+  // 新建笔记进入编辑器后光标落在标题上，直接输入笔记名。
+  useEffect(() => {
+    if (!loaded || !canEdit || !openInEditorRef.current) return undefined;
+    const id = window.setTimeout(() => {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [loaded, canEdit]);
+
+  useEffect(() => {
+    if (mode !== 'split') {
+      setPreviewSource(content);
+      return undefined;
+    }
+    const id = window.setTimeout(() => setPreviewSource(content), 200);
+    return () => window.clearTimeout(id);
+  }, [content, mode]);
+
+  const previewHtml = useMemo(
+    () => renderMarkdown(previewSource || t('_还没有内容_')),
+    [previewSource, t],
+  );
 
   useEffect(() => {
     if (!previewRef.current) return undefined;
     const id = window.setTimeout(() => {
       if (previewRef.current) void hydrateAssetImages(previewRef.current, noteId);
+      if (previewRef.current) mountMindmaps(previewRef.current);
     }, 0);
     return () => window.clearTimeout(id);
-  }, [content, mode, noteId, canEdit]);
+  }, [previewSource, previewHtml, mode, noteId, canEdit]);
 
   // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
   useEffect(() => {
@@ -355,6 +455,7 @@ export function NoteEditor({
         return false;
       }
       setSaveError(errorText(err));
+      persistDraftNow();
       toast(t('保存失败：{msg}', { msg: errorText(err) }), 'error');
       return false;
     } finally {
@@ -362,18 +463,110 @@ export function NoteEditor({
     }
   }
 
-  /** 标题取正文第一行，去掉 Markdown 标记；正文为空时沿用当前标题。 */
-  function documentTitle(nextContent = content) {
-    return titleFromMarkdown(nextContent, title.trim() || t('无标题文档'));
+  /** 标题优先取标题输入值；旧笔记标题为空时回退正文首行。 */
+  function documentTitle(nextContent?: string) {
+    const typed = (titleDraft ?? title).trim();
+    if (typed) return typed;
+    return nextContent ? titleFromMarkdown(nextContent, t('无标题文档')) : t('无标题文档');
+  }
+
+  /** 标题只改标题字段，不再把 `# 标题` 写进正文。 */
+  function changeTitle(value: string) {
+    setTitleDraft(value);
+    setDirty(true);
+  }
+
+  /** 结束标题输入：去掉首尾空格，空标题回退到「无标题文档」。 */
+  function finishTitleEditing() {
+    if (titleDraft === null) return;
+    const next = titleDraft.trim();
+    setTitle(next || (isLocalNew ? '' : t('无标题文档')));
+    setTitleDraft(null);
+    if (dirty) window.setTimeout(() => void saveRef.current(), 0);
+  }
+
+  function persistLocalDraft() {
+    if (!isLocalNew || !localMeta) return;
+    writeLocalNote({
+      ...localMeta,
+      title: (titleDraft ?? title).trim(),
+      content,
+      tags,
+      updated_at: Date.now(),
+    });
+  }
+
+  /** 关闭/切走前同步落本地缓存；新笔记写本地草稿，已有笔记写 draftKey。 */
+  function persistDraftNow() {
+    if (!loaded) return;
+    if (isLocalNew) {
+      persistLocalDraft();
+      return;
+    }
+    if (!dirty) return;
+    const payload: DraftPayload = { etag, title, content, tags, at: Date.now() };
+    try {
+      const raw = JSON.stringify(payload);
+      if (new Blob([raw]).size <= 256 * 1024) localStorage.setItem(draftKey, raw);
+    } catch {
+      // localStorage 不可用时由后端保存兜底
+    }
+  }
+
+  async function saveLocal() {
+    if (!localMeta || saving) return;
+    const nextTitle = (titleDraft ?? title).trim();
+    persistLocalDraft();
+    // 没有标题：只留在本地，不创建后端笔记。
+    if (!nextTitle) {
+      setDirty(false);
+      setSaveError(null);
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const created = await api.createNote({
+        title: nextTitle,
+        category_path: localMeta.category_path,
+        share_id: localMeta.share_id,
+        content,
+        tags,
+      });
+      removeLocalNote(noteId);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notes'] }),
+        queryClient.invalidateQueries({ queryKey: ['dirs'] }),
+        queryClient.invalidateQueries({ queryKey: ['shares'] }),
+      ]);
+      toast(t('已保存'));
+      const base = location.pathname.split('/').slice(0, -1).join('/');
+      navigate(`${base}/${created.note_id}${location.search}`, {
+        replace: true,
+        state: { editNew: true },
+      });
+    } catch (err) {
+      setSaveError(errorText(err));
+      toast(t('保存失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function saveNow() {
-    if (!etag || !canEdit || saving || !dirty) return;
+    if (saving) return;
+    if (isLocalNew) {
+      await saveLocal();
+      return;
+    }
+    if (!etag || !canEdit || !dirty) return;
     await commit({ title: documentTitle(), content, tags, etag });
   }
 
   const saveRef = useRef(saveNow);
   saveRef.current = saveNow;
+  const persistLocalRef = useRef(persistDraftNow);
+  persistLocalRef.current = persistDraftNow;
 
   useEffect(() => {
     const handler = () => {
@@ -382,6 +575,44 @@ export function NoteEditor({
     window.addEventListener('cloudjian:save', handler);
     return () => window.removeEventListener('cloudjian:save', handler);
   }, []);
+
+  useEffect(() => {
+    if (!loaded || !canEdit) return undefined;
+    const id = window.setInterval(() => {
+      if (dirty) void saveRef.current();
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [loaded, canEdit, dirty]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== 'hidden') return;
+      persistLocalRef.current();
+      if (dirty) void saveRef.current();
+    };
+    const onPageHide = () => {
+      persistLocalRef.current();
+      if (dirty) void saveRef.current();
+    };
+    const onOnline = () => {
+      if (dirty) void saveRef.current();
+    };
+    const onBlur = () => {
+      if (!dirty) return;
+      persistLocalRef.current();
+      void saveRef.current();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [dirty]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -396,7 +627,13 @@ export function NoteEditor({
 
   async function applyMerged(merged: string) {
     if (!conflict) return;
-    const ok = await commit({ title: documentTitle(merged), content: merged, tags, etag: conflict.etag });
+    const mergedTitle = documentTitle(merged);
+    const ok = await commit({
+      title: mergedTitle,
+      content: stripLeadingTitleHeading(merged, mergedTitle),
+      tags,
+      etag: conflict.etag,
+    });
     if (ok) setConflict(null);
   }
 
@@ -409,7 +646,7 @@ export function NoteEditor({
   function discardMine() {
     if (!conflict) return;
     setTitle(conflict.title);
-    setContent(conflict.content);
+    setContent(stripLeadingTitleHeading(conflict.content, conflict.title));
     setTags(conflict.tags);
     setEtag(conflict.etag);
     setDirty(false);
@@ -454,8 +691,8 @@ export function NoteEditor({
     });
   }
 
-  function insertMindmap(outline: string, shape: MindNodeShape) {
-    const block = mindmapBlock(outline, shape);
+  function insertMindmap(outline: string) {
+    const block = mindmapBlock(outline);
     const view = viewRef.current;
     if (view) {
       insertBlock(view, block);
@@ -467,6 +704,10 @@ export function NoteEditor({
 
   async function uploadDroppedImages(files: File[]) {
     if (!canEdit || !files.length) return;
+    if (isLocalNew) {
+      toast(t('请先输入标题保存笔记，再插入图片'), 'error');
+      return;
+    }
     if (files.length > MAX_IMAGE_BATCH) {
       toast(t('一次最多上传 {count} 张图片', { count: MAX_IMAGE_BATCH }), 'error');
       return;
@@ -475,8 +716,8 @@ export function NoteEditor({
     const failures: string[] = [];
     for (const file of files) {
       try {
-        // 图片不分类型，一律公开，正文写 CDN 地址。
-        const result = await uploadImage(file, { note_id: noteId, visibility: 'public' });
+        // 图片一律存公开区，正文写 CDN 地址。
+        const result = await uploadImage(file, { note_id: noteId });
         blocks.push(result.markdown);
       } catch (err) {
         failures.push(errorText(err));
@@ -487,21 +728,6 @@ export function NoteEditor({
       toast(t('已插入 {count} 张图片', { count: blocks.length }));
     }
     if (failures.length) toast(failures[0], 'error');
-  }
-
-  async function toggleVisibility() {
-    if (!note || !isOwner) return;
-    const next = note.visibility === 'public' ? 'private' : 'public';
-    try {
-      const { job_id } = await api.setVisibility(noteId, next);
-      track(job_id, next === 'public' ? t('正在迁移图片可见性…') : t('正在撤回公开链接…'), () => {
-        void queryClient.invalidateQueries({ queryKey: ['note', noteId] });
-        void queryClient.invalidateQueries({ queryKey: ['notes'] });
-      });
-      toast(next === 'public' ? t('已开始设为公开') : t('已开始设为私有'));
-    } catch (err) {
-      toast(t('操作失败：{msg}', { msg: errorText(err) }), 'error');
-    }
   }
 
   async function deleteNote() {
@@ -538,17 +764,17 @@ export function NoteEditor({
     items: [
       ...(isOwner
         ? [
-            { key: 'export', icon: <CloudDownloadOutlined />, label: t('导出 Markdown') },
-            { key: 'move', icon: <SwapOutlined />, label: t('移动到其他笔记本') },
-            { key: 'copy', icon: <CopyOutlined />, label: t('复制到其他笔记本') },
+            { key: 'export', icon: <CloudArrowDown size={15} />, label: t('导出 Markdown') },
+            { key: 'move', icon: <ArrowsLeftRight size={15} />, label: t('移动到其他笔记本') },
+            { key: 'copy', icon: <Copy size={15} />, label: t('复制到其他笔记本') },
           ]
         : []),
-      { key: 'image', icon: <PictureOutlined />, label: t('图片') },
+      { key: 'image', icon: <Image size={15} />, label: t('图片') },
       { type: 'divider' as const },
-      { key: 'stats', icon: <InfoCircleOutlined />, label: t('文档信息') },
+      { key: 'stats', icon: <Info size={15} />, label: t('文档信息') },
     ],
     onClick: ({ key }) => {
-      if (key === 'export') exportMarkdown();
+      if (key === 'export') setExportConfirm(true);
       if (key === 'move') setTransferMode('move');
       if (key === 'copy') setTransferMode('copy');
       if (key === 'image') setImageOpen(true);
@@ -556,7 +782,7 @@ export function NoteEditor({
     },
   };
 
-  if (noteQuery.isLoading) {
+  if (!isLocalNew && noteQuery.isLoading) {
     return (
       <div className="editor-scroll">
         <div className="editor-inner">
@@ -568,11 +794,11 @@ export function NoteEditor({
     );
   }
 
-  if (noteQuery.isError || !note) {
+  if (!note) {
     return (
       <div className="empty-state" style={{ height: '100%' }}>
-        <strong>{t('无法打开这篇笔记')}</strong>
-        <span className="caption">{errorText(noteQuery.error)}</span>
+        <strong>{isLocalNew ? t('本地草稿不存在') : t('无法打开这篇笔记')}</strong>
+        {!isLocalNew && <span className="caption">{errorText(noteQuery.error)}</span>}
       </div>
     );
   }
@@ -582,25 +808,27 @@ export function NoteEditor({
     : sharedLocation(note.relative_path, note.share_root_name, t('共享笔记'));
   const showEdit = mode !== 'preview' && canEdit;
   const showPreview = mode === 'preview' || mode === 'split' || !canEdit;
-  const displayTitle = titleFromMarkdown(content, title.trim() || t('无标题文档'));
-  const saveState = saving ? t('保存中…') : saveError ? t('保存失败') : dirty ? t('有未保存修改') : t('已保存');
+  const derivedTitle = titleDraft ?? (
+    isLocalNew ? title : (title.trim() || titleFromMarkdown(content, t('无标题文档')))
+  );
+  // 正在输入标题时以输入值为准，避免每次按键都被正文推导结果覆盖光标。
+  const displayTitle = titleDraft ?? derivedTitle;
+  const titleEditable = canEdit && mode !== 'preview';
+  const saveState = saving
+    ? t('保存中…')
+    : saveError
+      ? t('保存失败')
+      : dirty
+        ? t('有未保存修改')
+        : isLocalNew
+          ? t('已保存到本地')
+          : t('已保存');
   const saveClass = saving ? '' : saveError ? 'dirty' : dirty ? 'dirty' : 'saved';
 
   return (
     <>
       <div className="editor-scroll">
         <div className="editor-inner">
-          {canEdit && mode === 'preview' && (
-            <div className="editor-corner">
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => setMode(initialMode(profile.editor_mode))}
-              >
-                <EditOutlined /> {t('编辑')}
-              </button>
-            </div>
-          )}
           {draft && (
             <div className="draft-bar" style={{ marginBottom: 12 }}>
               <span>
@@ -613,7 +841,7 @@ export function NoteEditor({
                 className="btn sm"
                 onClick={() => {
                   setTitle(draft.title);
-                  setContent(draft.content);
+                  setContent(stripLeadingTitleHeading(draft.content, draft.title));
                   setTags(draft.tags);
                   setDirty(true);
                   setDraft(null);
@@ -634,22 +862,57 @@ export function NoteEditor({
             </div>
           )}
 
-          <input
-            className="editor-title"
-            value={displayTitle}
-            readOnly
-            title={displayTitle}
-            placeholder={t('无标题文档')}
-          />
+          <div className="editor-title-bar">
+            <input
+              ref={titleInputRef}
+              className="editor-title"
+              value={displayTitle}
+              readOnly={!titleEditable}
+              title={displayTitle}
+              placeholder={t('无标题文档')}
+              onChange={(event) => {
+                if (!titleEditable) return;
+                changeTitle(event.target.value);
+              }}
+              onBlur={finishTitleEditing}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                finishTitleEditing();
+                // 标题输完后光标落到正文末尾，接着写内容。
+                window.requestAnimationFrame(() => {
+                  const view = viewRef.current;
+                  if (!view) return;
+                  view.focus();
+                  view.dispatch({ selection: { anchor: view.state.doc.length } });
+                });
+              }}
+            />
+            {canEdit && (
+              <div className="editor-corner">
+                {mode === 'preview' ? (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => setMode(initialMode(profile.editor_mode))}
+                  >
+                    <PencilSimple size={14} /> {t('编辑')}
+                  </button>
+                ) : (
+                  <button type="button" className="btn sm" onClick={() => setMode('preview')}>
+                    <Eye size={14} /> {t('预览')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="editor-meta">
             <span className="chip">
-              <FileTextOutlined /> {locationText}
+              <FileText size={15} /> {locationText}
             </span>
-            {note.level === 'owner' && (
-              <span className={`badge ${note.visibility === 'public' ? 'info' : 'neutral'}`}>
-                {note.visibility === 'public' ? t('公开') : t('私有')}
-              </span>
+            {note.level === 'owner' && note.share_link && (
+              <span className="badge info">{t('已分享')}</span>
             )}
             {note.level === 'read' && <span className="badge warn">{t('只读')}</span>}
             {note.level === 'edit' && <span className="badge ok">{t('可编辑')}</span>}
@@ -712,76 +975,74 @@ export function NoteEditor({
             </div>
           )}
 
-          <div className="editor-toolbar" style={{ marginTop: 14 }}>
-            {canEdit ? (
-              mode === 'preview' ? (
-                <span className="badge info">{t('预览')}</span>
+          <div className="editor-sticky">
+            <div className="editor-toolbar">
+              {canEdit ? (
+                mode === 'preview' ? (
+                  <span className="badge info">{t('预览')}</span>
+                ) : (
+                  <div className="seg">
+                    <button
+                      type="button"
+                      className={mode === 'wysiwyg' ? 'on' : ''}
+                      onClick={() => setMode('wysiwyg')}
+                    >
+                      {t('所见即所得')}
+                    </button>
+                    <button type="button" className={mode === 'split' ? 'on' : ''} onClick={() => setMode('split')}>
+                      {t('分屏')}
+                    </button>
+                    <button type="button" className={mode === 'code' ? 'on' : ''} onClick={() => setMode('code')}>
+                      {t('代码')}
+                    </button>
+                  </div>
+                )
               ) : (
-                <div className="seg">
-                  <button
-                    type="button"
-                    className={mode === 'wysiwyg' ? 'on' : ''}
-                    onClick={() => setMode('wysiwyg')}
-                  >
-                    {t('所见即所得')}
-                  </button>
-                  <button type="button" className={mode === 'split' ? 'on' : ''} onClick={() => setMode('split')}>
-                    {t('分屏')}
-                  </button>
-                  <button type="button" className={mode === 'code' ? 'on' : ''} onClick={() => setMode('code')}>
-                    {t('代码')}
-                  </button>
-                  <button type="button" onClick={() => setMode('preview')}>
-                    <EyeOutlined /> {t('预览')}
-                  </button>
-                </div>
-              )
-            ) : (
-              <span className="badge warn">{t('只读共享 · 仅可阅读')}</span>
-            )}
-            <span className="sp" />
-            <span className={`save-state ${saveClass}`}>{saveState}</span>
-            {canEdit && (
-              <button type="button" className="btn sm primary" onClick={() => void saveNow()} disabled={saving || !dirty}>
-                <SaveOutlined /> {t('保存')}
-                <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: 'inherit' }}>
-                  Ctrl S
-                </span>
-              </button>
-            )}
-            <Tooltip title={t('版本历史')}>
-              <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
-                <HistoryOutlined />
-              </button>
-            </Tooltip>
-            {isOwner && (
-              <Tooltip title={t('分享')}>
-                <button type="button" className="icon-btn" aria-label={t('分享')} onClick={() => setShareOpen(true)}>
-                  <ShareAltOutlined />
+                <span className="badge warn">{t('只读共享 · 仅可阅读')}</span>
+              )}
+              <span className="sp" />
+              <span className={`save-state ${saveClass}`}>{saveState}</span>
+              {canEdit && (
+                <button type="button" className="btn sm primary" onClick={() => void saveNow()} disabled={saving || !dirty}>
+                  <FloppyDisk size={14} /> {t('保存')}
+                  <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: 'inherit' }}>
+                    Ctrl S
+                  </span>
                 </button>
-              </Tooltip>
-            )}
-            <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
-              <span>
-                <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-                  <button type="button" className="icon-btn" aria-label={t('更多操作')}>
-                    <MoreOutlined />
-                  </button>
-                </Dropdown>
-              </span>
-            </Tooltip>
-            {isOwner && (
-              <>
-                <Tooltip title={note.visibility === 'public' ? t('设为私有') : t('设为公开')}>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={note.visibility === 'public' ? t('设为私有') : t('设为公开')}
-                    onClick={() => void toggleVisibility()}
-                  >
-                    {note.visibility === 'public' ? <PublicIcon label={t('公开')} /> : <LockOutlined />}
+              )}
+              {!isLocalNew && (
+                <Tooltip title={t('版本历史')}>
+                  <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
+                    <ClockCounterClockwise size={16} />
                   </button>
                 </Tooltip>
+              )}
+              {isOwner && !isLocalNew && (
+                <>
+                  <Tooltip title={t('分享链接')}>
+                    <button type="button" className="icon-btn" aria-label={t('分享链接')} onClick={() => setLinkOpen(true)}>
+                      <LinkSimple size={16} />
+                    </button>
+                  </Tooltip>
+                  <Tooltip title={t('共享给内部成员')}>
+                    <button type="button" className="icon-btn" aria-label={t('共享给内部成员')} onClick={() => setShareOpen(true)}>
+                      <UsersThree size={16} />
+                    </button>
+                  </Tooltip>
+                </>
+              )}
+              {!isLocalNew && (
+                <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
+                  <span>
+                    <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
+                      <button type="button" className="icon-btn" aria-label={t('更多操作')}>
+                        <DotsThree size={17} weight="bold" />
+                      </button>
+                    </Dropdown>
+                  </span>
+                </Tooltip>
+              )}
+              {isOwner && !isLocalNew && (
                 <Tooltip title={t('删除（移入回收站）')}>
                   <button
                     type="button"
@@ -789,20 +1050,26 @@ export function NoteEditor({
                     aria-label={t('删除笔记')}
                     onClick={() => setConfirmDelete(true)}
                   >
-                    <DeleteOutlined />
+                    <Trash size={15} />
                   </button>
                 </Tooltip>
-              </>
+              )}
+            </div>
+
+            {showEdit && (
+              <EditorToolbar
+                getView={() => viewRef.current}
+                onImage={() => {
+                  if (isLocalNew) {
+                    toast(t('请先输入标题保存笔记，再插入图片'), 'error');
+                    return;
+                  }
+                  setImageOpen(true);
+                }}
+                onMindmap={() => setMindMapOpen(true)}
+              />
             )}
           </div>
-
-          {showEdit && (
-            <EditorToolbar
-              getView={() => viewRef.current}
-              onImage={() => setImageOpen(true)}
-              onMindmap={() => setMindMapOpen(true)}
-            />
-          )}
           {statsOpen && <DocStats note={note} content={content} />}
 
           <div
@@ -828,7 +1095,6 @@ export function NoteEditor({
                 <CodeMirror
                   value={content}
                   height="100%"
-                  minHeight="520px"
                   theme="none"
                   basicSetup={{
                     lineNumbers: mode !== 'wysiwyg',
@@ -867,9 +1133,7 @@ export function NoteEditor({
               <div
                 ref={previewRef}
                 className="md-preview"
-                dangerouslySetInnerHTML={{
-                  __html: renderMarkdown(content || t('_还没有内容_')),
-                }}
+                dangerouslySetInnerHTML={{ __html: previewHtml }}
               />
             )}
           </div>
@@ -915,7 +1179,8 @@ export function NoteEditor({
       <Modal
         open={lightbox !== null}
         title={lightbox?.alt || t('图片')}
-        width={960}
+        className="lightbox-modal"
+        width="min(1600px, 96vw)"
         onClose={() => setLightbox(null)}
       >
         {lightbox && <img className="image-lightbox" src={lightbox.src} alt={lightbox.alt} />}
@@ -929,6 +1194,18 @@ export function NoteEditor({
         onApply={(merged) => void applyMerged(merged)}
         onOverwrite={() => void overwriteServer()}
         onDiscard={discardMine}
+      />
+
+      <PublicShareDialog
+        open={linkOpen}
+        noteId={noteId}
+        title={displayTitle}
+        shareLink={note.share_link ?? null}
+        onClose={() => setLinkOpen(false)}
+        onChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: ['note', noteId] });
+          void queryClient.invalidateQueries({ queryKey: ['notes'] });
+        }}
       />
 
       <ShareDrawer
@@ -972,6 +1249,19 @@ export function NoteEditor({
         onClose={() => {
           setTransferMode(null);
           void queryClient.invalidateQueries({ queryKey: ['note', noteId] });
+        }}
+      />
+
+      <ConfirmDialog
+        open={exportConfirm}
+        title={t('导出 Markdown')}
+        body={t('将把「{title}」导出为 Markdown 文件，是否继续？', { title: displayTitle })}
+        confirmText={t('导出')}
+        danger={false}
+        onClose={() => setExportConfirm(false)}
+        onConfirm={() => {
+          setExportConfirm(false);
+          exportMarkdown();
         }}
       />
 

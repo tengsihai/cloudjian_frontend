@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Table, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { QuestionCircleOutlined } from '@ant-design/icons';
+import { GearSix, LockKey, Question, TextAa } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { AccessLogItem, EditorMode, ListSort, Profile, Theme, UiLang } from '../lib/types';
@@ -131,45 +131,55 @@ export function SettingsPage() {
       <div className="settings-layout">
         <nav className="settings-nav">
           <button type="button" className={tab === 'general' ? 'on' : ''} onClick={() => setTab('general')}>
-            {t('通用')}
+            <GearSix size={16} />
+            <span>{t('通用')}</span>
           </button>
           <button type="button" className={tab === 'editor' ? 'on' : ''} onClick={() => setTab('editor')}>
-            {t('编辑器')}
+            <TextAa size={16} />
+            <span>{t('编辑器')}</span>
           </button>
           <button type="button" className={tab === 'security' ? 'on' : ''} onClick={() => setTab('security')}>
-            {t('安全设置')}
+            <LockKey size={16} />
+            <span>{t('安全设置')}</span>
           </button>
         </nav>
 
-        <div>
+        <div className="settings-pane">
           {tab === 'general' && (
             <>
-              <div className="card">
-                <div className="card-title">{t('头像')}</div>
-                <div className="row" style={{ gap: 16, alignItems: 'center' }}>
-                  <span className="avatar avatar-lg">
-                    {draft.avatar ? (
-                      <img src={draft.avatar} alt={t('头像')} />
-                    ) : (
-                      session?.user.username.slice(0, 1).toUpperCase()
-                    )}
-                  </span>
-                  <div className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
-                    <div className="row" style={{ gap: 8 }}>
-                      <button type="button" className="btn sm" onClick={() => avatarInputRef.current?.click()}>
-                        {t('上传头像')}
-                      </button>
-                      {draft.avatar && (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          onClick={() => setDraft({ ...draft, avatar: null })}
-                        >
-                          {t('移除')}
-                        </button>
+              <section className="settings-group">
+                <h2>{t('账户')}</h2>
+                <div className="settings-card">
+                  <SettingRow label={t('头像')}>
+                    <span className="avatar avatar-lg">
+                      {draft.avatar ? (
+                        <img src={draft.avatar} alt={t('头像')} />
+                      ) : (
+                        session?.user.username.slice(0, 1).toUpperCase()
                       )}
-                    </div>
-                  </div>
+                    </span>
+                    <button type="button" className="btn sm" onClick={() => avatarInputRef.current?.click()}>
+                      {t('上传头像')}
+                    </button>
+                    {draft.avatar && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => setDraft({ ...draft, avatar: null })}
+                      >
+                        {t('移除')}
+                      </button>
+                    )}
+                  </SettingRow>
+                  <SettingRow label={t('昵称')}>
+                    <input
+                      className="field setting-input"
+                      value={draft.nickname ?? ''}
+                      maxLength={24}
+                      placeholder={session?.user.username ?? ''}
+                      onChange={(event) => setDraft({ ...draft, nickname: event.target.value })}
+                    />
+                  </SettingRow>
                 </div>
                 <input
                   ref={avatarInputRef}
@@ -178,26 +188,14 @@ export function SettingsPage() {
                   hidden
                   onChange={(event) => void pickAvatar(event)}
                 />
-              </div>
-              <div className="card">
-                <div className="card-title">{t('昵称')}</div>
-                <div>
-                  <input
-                    className="field"
-                    value={draft.nickname ?? ''}
-                    maxLength={24}
-                    placeholder={session?.user.username ?? ''}
-                    onChange={(event) => setDraft({ ...draft, nickname: event.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="card">
-                <div className="card-title">{t('界面')}</div>
-                <div style={{ display: 'grid', gap: 18 }}>
-                  <div>
-                    <span className="label">{t('界面语言')}</span>
+              </section>
+
+              <section className="settings-group">
+                <h2>{t('外观与语言')}</h2>
+                <div className="settings-card">
+                  <SettingRow label={t('界面语言')}>
                     <select
-                      className="field"
+                      className="field setting-select"
                       value={draft.ui_lang}
                       onChange={(event) => {
                         const lang = event.target.value as UiLang;
@@ -209,11 +207,10 @@ export function SettingsPage() {
                         <option key={option.value} value={option.value}>{option.label}</option>
                       ))}
                     </select>
-                  </div>
-                  <div>
-                    <span className="label">{t('时区')}</span>
+                  </SettingRow>
+                  <SettingRow label={t('时区')}>
                     <select
-                      className="field"
+                      className="field setting-select"
                       value={draft.tz}
                       onChange={(event) => setDraft({ ...draft, tz: event.target.value })}
                     >
@@ -221,39 +218,37 @@ export function SettingsPage() {
                         <option key={option} value={option}>{option}</option>
                       ))}
                     </select>
-                  </div>
-                  <div>
-                    <span className="label">{t('主题')}</span>
-                    <div className="row" style={{ gap: 20 }}>
-                      {(['light', 'dark'] as Theme[]).map((value) => (
-                        <label key={value} className="row" style={{ gap: 6, cursor: 'pointer' }}>
-                          <input
-                            type="radio"
-                            name="theme"
-                            checked={draft.theme === value}
-                            onChange={() => {
-                              setDraft({ ...draft, theme: value });
-                              applyTheme(value);
-                            }}
-                          />
-                          {value === 'light' ? t('浅色（默认）') : t('暗色')}
-                        </label>
+                  </SettingRow>
+                  <SettingRow label={t('主题')}>
+                    <div className="seg theme-seg" role="group" aria-label={t('主题')}>
+                      {(['system', 'light', 'dark'] as Theme[]).map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className={draft.theme === value ? 'on' : ''}
+                          aria-pressed={draft.theme === value}
+                          onClick={() => {
+                            setDraft({ ...draft, theme: value });
+                            applyTheme(value);
+                          }}
+                        >
+                          {value === 'system' ? t('跟随系统') : value === 'light' ? t('浅色') : t('暗色')}
+                        </button>
                       ))}
                     </div>
-                  </div>
+                  </SettingRow>
                 </div>
-              </div>
+              </section>
             </>
           )}
 
           {tab === 'editor' && (
-            <div className="card">
-              <div className="card-title">{t('编辑器与列表')}</div>
-              <div style={{ display: 'grid', gap: 18 }}>
-                <div>
-                  <span className="label">{t('默认编辑模式')}</span>
+            <section className="settings-group">
+              <h2>{t('编辑器与列表')}</h2>
+              <div className="settings-card">
+                <SettingRow label={t('默认编辑模式')}>
                   <select
-                    className="field"
+                    className="field setting-select"
                     value={draft.editor_mode}
                     onChange={(event) => setDraft({ ...draft, editor_mode: event.target.value as EditorMode })}
                   >
@@ -261,11 +256,10 @@ export function SettingsPage() {
                     <option value="sv">{t('分屏')}</option>
                     <option value="ir">{t('代码编辑')}</option>
                   </select>
-                </div>
-                <div>
-                  <span className="label">{t('列表默认排序')}</span>
+                </SettingRow>
+                <SettingRow label={t('列表默认排序')}>
                   <select
-                    className="field"
+                    className="field setting-select"
                     value={draft.list_sort}
                     onChange={(event) => setDraft({ ...draft, list_sort: event.target.value as ListSort })}
                   >
@@ -273,14 +267,10 @@ export function SettingsPage() {
                     <option value="created">{t('创建时间')}</option>
                     <option value="title">{t('标题')}</option>
                   </select>
-                  <p className="caption" style={{ marginTop: 5 }}>
-                    {t('标题排序由服务端使用 Intl.Collator 定序，前端不二次排序。')}
-                  </p>
-                </div>
-                <div>
-                  <span className="label">{t('每页条数')}</span>
+                </SettingRow>
+                <SettingRow label={t('每页条数')}>
                   <select
-                    className="field"
+                    className="field setting-select"
                     value={draft.page_size}
                     onChange={(event) =>
                       setDraft({ ...draft, page_size: Number(event.target.value) as 20 | 50 | 100 })
@@ -290,9 +280,9 @@ export function SettingsPage() {
                     <option value={50}>50</option>
                     <option value={100}>100</option>
                   </select>
-                </div>
+                </SettingRow>
               </div>
-            </div>
+            </section>
           )}
 
           {tab === 'security' && (
@@ -306,6 +296,26 @@ export function SettingsPage() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function SettingRow({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="setting-row">
+      <div className="setting-label">
+        <span>{label}</span>
+        {hint && <small>{hint}</small>}
+      </div>
+      <div className="setting-control">{children}</div>
     </div>
   );
 }
@@ -374,7 +384,7 @@ function AccessLogPanel() {
           <Tooltip
             title={t('访问地点是基于反向IP地理位置查询进行的，无法保证百分之百精确。')}
           >
-            <QuestionCircleOutlined aria-label={t('关于访问地点的说明')} />
+            <Question size={14} aria-label={t('关于访问地点的说明')} />
           </Tooltip>
         </span>
       ),
@@ -406,9 +416,6 @@ function AccessLogPanel() {
           locale={{ emptyText: t('暂无访问记录') }}
         />
       )}
-      <p className="caption" style={{ marginTop: 12 }}>
-        {t('访问地点由 IP 反查得到，仅供安全参考。')}
-      </p>
     </div>
   );
 }
@@ -446,9 +453,6 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
   return (
     <form className="card" onSubmit={submit}>
       <div className="card-title">{t('修改密码')}</div>
-      <p className="caption" style={{ marginBottom: 16 }}>
-        {t('修改成功后所有设备会退出登录，旧凭证最长 60 秒内失效。')}
-      </p>
       <div style={{ display: 'grid', gap: 14 }}>
         <div>
           <label className="label" htmlFor="prev-password">{t('当前密码')}</label>

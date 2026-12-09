@@ -1,11 +1,22 @@
 export type Role = 'admin' | 'user';
 export type Level = 'owner' | 'read' | 'edit';
-export type Theme = 'light' | 'dark';
+/** system = 跟随操作系统外观，由前端解析成 light / dark；三值均会落库。 */
+export type Theme = 'system' | 'light' | 'dark';
 export type UiLang = 'zh-CN' | 'en' | 'ja';
 /** 后端 /profile 只接受 ir / wysiwyg / sv（见存储 Schema），不要传 split。 */
 export type EditorMode = 'ir' | 'wysiwyg' | 'sv';
 export type ListSort = 'updated' | 'created' | 'title';
+/** 图片存储区；图片一律存公开区，保留该类型仅用于接口字段兼容。 */
 export type Visibility = 'private' | 'public';
+/** 公开分享链接的有效期。 */
+export type ShareDuration = '24h' | '7d' | '30d' | 'never';
+
+/** 笔记所有者可见的公开分享链接状态。 */
+export interface ShareLink {
+  token: string;
+  /** null 表示永不过期。 */
+  expires_at: number | null;
+}
 
 export interface Profile {
   ui_lang: UiLang;
@@ -59,7 +70,8 @@ export interface NoteSummary {
   created_at?: number;
   updated_at: number;
   version: number;
-  visibility: Visibility;
+  /** 仅 owner 返回；链接失效或不存在时为 null。 */
+  share_link?: ShareLink | null;
   own_share?: boolean;
   owner_name?: string | null;
   snippet?: string;
@@ -176,13 +188,6 @@ export interface AccessLogPage {
   items: AccessLogItem[];
 }
 
-export interface TeamConfig {
-  default_note_visibility: Visibility;
-  force_private: boolean;
-  version: number;
-  updated_at?: number;
-}
-
 export interface Job {
   job_id: string;
   type: string;
@@ -208,6 +213,8 @@ export interface PublicNote {
   token: string;
   title: string;
   updated_at: number;
+  /** null 表示永不过期。 */
+  expires_at: number | null;
   content: string;
 }
 
