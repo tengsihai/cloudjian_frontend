@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button, Dropdown, Tooltip } from '../../ui';
+import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
+import { Input } from 'vitrea-ui/form';
 import type { MenuProps } from '../../ui';
 import { ArrowUpDown, SquareCheck, CloudDownload, Ellipsis, Notebook, NotebookPen, X } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -314,45 +315,39 @@ export function NoteListPane({
         <span className="sp" />
         <Tooltip title={t('笔记排序')}>
           <Dropdown menu={sortMenu} trigger={['click']} placement="bottomRight">
-            <button type="button" className="icon-btn" aria-label={t('笔记排序')}>
+            <IconButton label={t('笔记排序')}>
               <ArrowUpDown size={15} />
-            </button>
+            </IconButton>
           </Dropdown>
         </Tooltip>
         {scope === 'mine' && items.length > 0 && (
           <Tooltip title={selecting ? t('取消选择') : t('导出笔记')}>
-            <button
-              type="button"
-              className={`icon-btn${selecting ? ' on' : ''}`}
-              aria-label={selecting ? t('取消选择') : t('导出笔记')}
+            <IconButton
+              label={selecting ? t('取消选择') : t('导出笔记')}
+              className={selecting ? 'on' : undefined}
               onClick={() => (selecting ? exitSelecting() : enterSelecting())}
             >
               <SquareCheck size={15} />
-            </button>
+            </IconButton>
           </Tooltip>
         )}
         {scope === 'mine' && (
           <Tooltip title={t('导出笔记本')}>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t('导出笔记本')}
+            <IconButton
+              label={t('导出笔记本')}
               disabled={exporting || selecting}
               onClick={() => setExportRequest({ kind: 'notebook' })}
             >
               <CloudDownload size={15} />
-            </button>
+            </IconButton>
           </Tooltip>
         )}
-        <button
-          type="button"
-          className="icon-btn"
-          title={t('在当前笔记本新建笔记')}
-          aria-label={t('在当前笔记本新建笔记')}
+        <IconButton
+          label={t('在当前笔记本新建笔记')}
           onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
         >
           <NotebookPen size={15} />
-        </button>
+        </IconButton>
       </div>
 
       {selecting && (
@@ -368,18 +363,16 @@ export function NoteListPane({
             {exportingSelected ? t('导出中…') : `${t('导出所选')} (${selectedIds.length})`}
           </Button>
           <span className="sp" />
-          <button type="button" className="btn sm text" onClick={toggleSelectAll}>
+          <Button type="button" variant="ghost" size="sm" onClick={toggleSelectAll}>
             {allSelected ? t('取消全选') : t('全选')}
-          </button>
-          <button
-            type="button"
-            className="icon-btn note-select-close"
-            aria-label={t('取消选择')}
-            title={t('取消选择')}
+          </Button>
+          <IconButton
+            label={t('取消选择')}
+            className="note-select-close"
             onClick={exitSelecting}
           >
             <X size={15} />
-          </button>
+          </IconButton>
         </div>
       )}
 
@@ -481,24 +474,24 @@ export function NoteListPane({
         onClose={() => setRenameTarget(null)}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
+            <Button type="button" variant="secondary" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
               {t('取消')}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn primary"
+              variant="primary"
               disabled={renameBusy || !renameDraft.trim()}
               onClick={() => void submitRename()}
             >
               {renameBusy ? t('保存中…') : t('保存')}
-            </button>
+            </Button>
           </>
         }
       >
         <label className="label" htmlFor="rename-note-title">{t('标题')}</label>
-        <input
+        <Input
           id="rename-note-title"
-          className="field"
+          className="w-full"
           autoFocus
           value={renameDraft}
           maxLength={120}
