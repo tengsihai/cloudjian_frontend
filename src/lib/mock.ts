@@ -1053,14 +1053,13 @@ export const mockApi = {
     if (!path) throw new ApiError(400, '笔记本路径不合法', 'DIR_PATH_INVALID');
     if (!ownDirPaths(db).has(path)) throw new ApiError(404, '笔记本不存在', 'DIR_NOT_FOUND');
 
-    const trashed = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, path));
+    const removed = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, path));
     db.notes = db.notes.filter((item) => !(item.owner_uuid === db.me.user_uuid && under(item.category_path, path)));
-    db.trashedNotes.push(...trashed);
-    db.trashedDirs = [...(db.trashedDirs ?? []), { path, name: basename(path), deleted_at: Date.now() }];
     db.dirs = (db.dirs ?? []).filter((dir) => !under(dir, path));
+    if (db.dirIcons) delete db.dirIcons[path];
 
     const jobId = uid('job');
-    db.jobs.push({ job_id: jobId, type: 'trash_dir', status: 'done', progress: 1, total: trashed.length });
+    db.jobs.push({ job_id: jobId, type: 'delete_dir', status: 'done', progress: 1, total: removed.length });
     saveDb(db);
     return { job_id: jobId };
   },
@@ -1647,7 +1646,8 @@ export const mockApi = {
       type: 'note',
       note_id: item.note_id,
       deleted_at: item.updated_at,
-      days_left: 30,
+      operator_name: db.me.username,
+      days_left: 14,
       has_children: false,
     }));
     const dirItems: TrashItem[] = db.trashedDirs.map((item) => ({
@@ -1656,7 +1656,8 @@ export const mockApi = {
       type: 'dir',
       note_id: null,
       deleted_at: item.deleted_at,
-      days_left: 30,
+      operator_name: db.me.username,
+      days_left: 14,
       has_children: true,
     }));
     const total = noteItems.length;
