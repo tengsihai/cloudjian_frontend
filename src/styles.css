@@ -2741,14 +2741,10 @@ body.pane-resizing {
 
 .setting-select {
   width: 190px;
-  min-height: 26px;
-  padding: 2px 26px 2px 8px;
-  font-size: var(--text-body);
 }
 
 .setting-input {
   width: 220px;
-  min-height: 26px;
 }
 
 .avatar-lg {
@@ -2784,12 +2780,12 @@ body.pane-resizing {
   min-width: 240px;
   padding: 0 10px;
   border: 1px solid var(--subtle);
-  border-radius: var(--r-sm);
+  border-radius: 10px;
   background: var(--surface);
   color: var(--ink-3);
 }
 
-.trash-search .field {
+.trash-search input {
   flex: 1;
   min-width: 0;
   border: 0;

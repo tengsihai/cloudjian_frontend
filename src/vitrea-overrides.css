@@ -86,9 +86,9 @@
 /* Native controls that carry lq-field still need the field's box metrics;
  * lq-field itself only paints the surface. */
 .lq-field {
-  min-height: 30px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
   font-family: var(--font-text);
   font-size: var(--text-body);
   line-height: 1.45;
