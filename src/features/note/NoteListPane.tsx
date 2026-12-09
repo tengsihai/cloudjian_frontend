@@ -14,7 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { requestNewNote } from '../../lib/events';
-import { downloadUrl, formatDateTime, stripLeadingTitleHeading } from '../../lib/format';
+import { downloadUrl, formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -169,7 +169,7 @@ export function NoteListPane({
       const detail = await api.getNote(renameTarget.note_id);
       await api.saveNote(renameTarget.note_id, {
         title,
-        content: stripLeadingTitleHeading(detail.content, renameTarget.title || ''),
+        content: detail.content,
         tags: detail.tags,
         etag: detail.etag,
       });

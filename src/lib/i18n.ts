@@ -37,13 +37,11 @@ const en: Dict = {
   '回收站': 'Trash',
   '管理后台': 'Admin',
   '个人设置': 'Settings',
-  '管理后台 · 团队设置': 'Admin · Team settings',
   '管理后台 · 索引重建': 'Admin · Rebuild index',
   '管理后台 · 用户管理': 'Admin · Users',
   '管理': 'Admin',
   '回收站笔记本': 'Trash notebooks',
   '用户管理': 'Users',
-  '团队设置': 'Team settings',
   '索引重建': 'Rebuild index',
   '搜索笔记': 'Search notes',
   '新建': 'New',
@@ -297,13 +295,11 @@ const ja: Dict = {
   '回收站': 'ゴミ箱',
   '管理后台': '管理',
   '个人设置': '個人設定',
-  '管理后台 · 团队设置': '管理 · チーム設定',
   '管理后台 · 索引重建': '管理 · インデックス再構築',
   '管理后台 · 用户管理': '管理 · ユーザー管理',
   '管理': '管理',
   '回收站笔记本': 'ゴミ箱のノートブック',
   '用户管理': 'ユーザー管理',
-  '团队设置': 'チーム設定',
   '索引重建': 'インデックス再構築',
   '搜索笔记': 'ノートを検索',
   '新建': '新規',
@@ -662,32 +658,6 @@ const enExtra: Dict = {
     'Notes can be read and written during the rebuild; the result is the authoritative full set.',
   '完成后刷新列表与搜索即可，正文与历史版本不变。':
     'Refresh the list and search after completion; content and version history are unchanged.',
-  '团队设置加载失败': 'Failed to load team settings',
-  '重试': 'Retry',
-  '团队设置已保存，生效可能有几分钟延迟':
-    'Team settings saved; changes may take a few minutes to apply',
-  '配置新建笔记的默认可见性与公开限制。':
-    'Configure default visibility and public-sharing limits for new notes.',
-  '团队内生效可能有几分钟延迟。已有内容不会被静默迁移。':
-    'Changes may take a few minutes to apply team-wide. Existing content is not silently migrated.',
-  '团队配置尚未初始化，保存后会按当前选项创建（版本 v1）。':
-    'Team config is not initialized; saving will create it with the current options (version v1).',
-  '新建笔记默认可见性': 'Default visibility for new notes',
-  '只影响之后新建的笔记，不迁移存量内容。':
-    'Only affects new notes; existing content is not migrated.',
-  '私有（仅自己可见）': 'Private (visible only to you)',
-  '公开（拿到链接即可访问）': 'Public (anyone with the link)',
-  '禁止公开': 'Disable public sharing',
-  '开启后只禁止新的公开操作，不迁移、不删除已经公开的内容。':
-    'When on, only new public sharing is blocked; existing public content is not migrated or deleted.',
-  '已禁止新的公开操作；已公开的链接仍然有效，需要 owner 手动设为私有。':
-    'New public sharing is disabled; existing public links remain valid until the owner sets them private.',
-  '当前配置': 'Current configuration',
-  '默认可见性': 'Default visibility',
-  '开启': 'On',
-  '版本号': 'Version',
-  '未初始化': 'Not initialized',
-  '最近更新': 'Last updated',
   '用户已更新': 'User updated',
   '更新失败：{msg}': 'Update failed: {msg}',
   '重置失败：{msg}': 'Reset failed: {msg}',
@@ -1108,32 +1078,6 @@ const jaExtra: Dict = {
     '再構築中もノートの読み書きは可能です。結果が正式な全量データになります。',
   '完成后刷新列表与搜索即可，正文与历史版本不变。':
     '完了後に一覧と検索を更新してください。本文と履歴バージョンは変わりません。',
-  '团队设置加载失败': 'チーム設定の読み込みに失敗しました',
-  '重试': '再試行',
-  '团队设置已保存，生效可能有几分钟延迟':
-    'チーム設定を保存しました。反映まで数分かかる場合があります',
-  '配置新建笔记的默认可见性与公开限制。':
-    '新規ノートの既定の公開範囲と公開制限を設定します。',
-  '团队内生效可能有几分钟延迟。已有内容不会被静默迁移。':
-    'チーム内への反映には数分かかる場合があります。既存の内容は黙って移行されません。',
-  '团队配置尚未初始化，保存后会按当前选项创建（版本 v1）。':
-    'チーム設定は未初期化です。保存すると現在の選択内容で作成されます（バージョン v1）。',
-  '新建笔记默认可见性': '新規ノートの既定の公開範囲',
-  '只影响之后新建的笔记，不迁移存量内容。':
-    '以降に作成するノートにのみ適用され、既存の内容は移行されません。',
-  '私有（仅自己可见）': '非公開（自分のみ）',
-  '公开（拿到链接即可访问）': '公開（リンクを知っている人はアクセス可）',
-  '禁止公开': '公開を禁止',
-  '开启后只禁止新的公开操作，不迁移、不删除已经公开的内容。':
-    'オンにすると新規の公開操作のみ禁止され、既存の公開内容は移行・削除されません。',
-  '已禁止新的公开操作；已公开的链接仍然有效，需要 owner 手动设为私有。':
-    '新規の公開操作は禁止されています。既存の公開リンクは有効なままで、所有者が手動で非公開にする必要があります。',
-  '当前配置': '現在の設定',
-  '默认可见性': '既定の公開範囲',
-  '开启': 'オン',
-  '版本号': 'バージョン',
-  '未初始化': '未初期化',
-  '最近更新': '最終更新',
   '用户已更新': 'ユーザーを更新しました',
   '更新失败：{msg}': '更新に失敗しました：{msg}',
   '重置失败：{msg}': 'リセットに失敗しました：{msg}',

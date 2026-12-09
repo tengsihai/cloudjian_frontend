@@ -21,7 +21,6 @@ import type {
   TrashPage,
   VersionDetail,
   VersionItem,
-  Visibility,
 } from './types';
 
 const HOUR = 3_600_000;
@@ -79,7 +78,6 @@ interface MockAsset {
   content_type: string;
   size: number;
   preview_url: string;
-  visibility: Visibility;
   created_at: number;
   ref_count: number;
   public_ref_count: number;
@@ -460,9 +458,7 @@ function loadDb(): MockDb {
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) {
-      const db = JSON.parse(raw) as MockDb & { team?: unknown };
-      // 旧版 mock 的团队可见性配置已移除；存量笔记的分享链接默认不过期。
-      delete db.team;
+      const db = JSON.parse(raw) as MockDb;
       db.assets ??= {};
       db.dirs ??= [];
       for (const note of db.notes ?? []) {
@@ -1870,7 +1866,6 @@ export const mockApi = {
     key: string;
     asset_id: string;
     expires_in: number;
-    asset_visibility: Visibility;
   }> {
     await delay(100);
     const db = loadDb();
@@ -1884,8 +1879,6 @@ export const mockApi = {
       key: `${db.me.user_uuid}/${input.note_id}/${assetId}/${safeName}`,
       asset_id: assetId,
       expires_in: 300,
-      // 图片一律存公开区。
-      asset_visibility: 'public',
     };
   },
 
@@ -1907,7 +1900,6 @@ export const mockApi = {
   }): Promise<{
     asset_id: string;
     url: string;
-    visibility: Visibility;
     preview_url: string;
   }> {
     await delay(180);
@@ -1919,7 +1911,6 @@ export const mockApi = {
       return {
         asset_id: existing.asset_id,
         url: existing.url ?? `asset://${existing.asset_id}`,
-        visibility: existing.visibility,
         preview_url: preview,
       };
     }
@@ -1931,7 +1922,6 @@ export const mockApi = {
       content_type: input.content_type,
       size: input.size,
       preview_url: input.preview_url,
-      visibility: 'public',
       created_at: Date.now(),
       ref_count: 0,
       public_ref_count: 0,
@@ -1943,7 +1933,6 @@ export const mockApi = {
     return {
       asset_id: asset.asset_id,
       url: asset.url ?? `asset://${asset.asset_id}`,
-      visibility: asset.visibility,
       preview_url: assetUrl(asset) ?? input.preview_url,
     };
   },
@@ -1988,7 +1977,6 @@ export const mockApi = {
       filename: asset.filename,
       size: asset.size,
       created_at: asset.created_at,
-      visibility: asset.visibility,
       ref_count: asset.ref_count,
       public_ref_count: asset.public_ref_count,
       url: assetUrl(asset),

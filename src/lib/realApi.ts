@@ -17,7 +17,6 @@ import type {
   TrashPage,
   VersionDetail,
   VersionItem,
-  Visibility,
 } from './types';
 
 interface PresignResult {
@@ -27,7 +26,6 @@ interface PresignResult {
   key: string;
   asset_id: string;
   expires_in: number;
-  asset_visibility: Visibility;
 }
 
 const pendingUploads = new Map<string, PresignResult>();
@@ -534,11 +532,10 @@ export const realApi = {
     size: number;
     content_type: string;
     preview_url: string;
-  }): Promise<{ asset_id: string; url: string; visibility: Visibility; preview_url: string }> {
+  }): Promise<{ asset_id: string; url: string; preview_url: string }> {
     const res = await request<{
       asset_id: string;
       url: string;
-      visibility: Visibility;
       preview_url: string;
     }>('POST', '/assets/register', {
       body: {

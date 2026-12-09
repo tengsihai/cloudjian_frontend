@@ -36,7 +36,7 @@ import {
   uploadImage,
 } from '../../lib/assets';
 import { mindmapBlock } from '../../lib/mindmap';
-import { formatDateTime, stripLeadingTitleHeading, titleFromMarkdown } from '../../lib/format';
+import { formatDateTime, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { mountMindmaps } from '../../lib/markmap';
 import { livePreview } from '../../lib/livePreview';
@@ -198,11 +198,11 @@ export function NoteEditor({
     const data = noteQuery.data;
     if (!data) return;
     if (loaded) {
-      // 已载入后服务端数据变化（重新拉取、可见性任务等）：本地没有未保存修改时跟随最新，
+      // 已载入后服务端数据变化（重新拉取、分享链接变更等）：本地没有未保存修改时跟随最新，
       // 避免一直沿用旧 ETag 导致下次保存误报 412
       if (dirty || !data.etag || data.etag === etag) return;
       setTitle(data.title);
-      setContent(stripLeadingTitleHeading(data.content, data.title));
+      setContent(data.content);
       setTags(data.tags);
       setEtag(data.etag);
       setUpdatedAt(data.updated_at);
@@ -215,7 +215,7 @@ export function NoteEditor({
         ? storedTitle
         : titleFromMarkdown(data.content, storedTitle || t('无标题文档'));
     setTitle(loadedTitle);
-    setContent(stripLeadingTitleHeading(data.content, loadedTitle));
+    setContent(data.content);
     setTags(data.tags);
     setEtag(data.etag);
     setUpdatedAt(data.updated_at);
@@ -463,7 +463,7 @@ export function NoteEditor({
     }
   }
 
-  /** 标题优先取标题输入值；旧笔记标题为空时回退正文首行。 */
+  /** 标题优先取标题输入值；为空时回退正文首行。 */
   function documentTitle(nextContent?: string) {
     const typed = (titleDraft ?? title).trim();
     if (typed) return typed;
@@ -630,7 +630,7 @@ export function NoteEditor({
     const mergedTitle = documentTitle(merged);
     const ok = await commit({
       title: mergedTitle,
-      content: stripLeadingTitleHeading(merged, mergedTitle),
+      content: merged,
       tags,
       etag: conflict.etag,
     });
@@ -646,7 +646,7 @@ export function NoteEditor({
   function discardMine() {
     if (!conflict) return;
     setTitle(conflict.title);
-    setContent(stripLeadingTitleHeading(conflict.content, conflict.title));
+    setContent(conflict.content);
     setTags(conflict.tags);
     setEtag(conflict.etag);
     setDirty(false);
@@ -841,7 +841,7 @@ export function NoteEditor({
                 className="btn sm"
                 onClick={() => {
                   setTitle(draft.title);
-                  setContent(stripLeadingTitleHeading(draft.content, draft.title));
+                  setContent(draft.content);
                   setTags(draft.tags);
                   setDirty(true);
                   setDraft(null);
