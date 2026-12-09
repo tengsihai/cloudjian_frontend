@@ -1,5 +1,5 @@
 import type { EditorView } from '@codemirror/view';
-import { Tooltip } from '../../ui';
+import { Button, Tooltip } from '../../ui';
 import { Code, SquareCode, Image, Link, List, ListOrdered, Quote, Table, Bold, Heading1, Heading2, Italic, Strikethrough, Network } from 'lucide-react';
 import { insertCodeBlock, insertLink, insertTable, toggleHeading, toggleLinePrefix, wrapInline } from './editorCommands';
 import { useI18n } from '../../app/useI18n';
@@ -69,15 +69,17 @@ export function EditorToolbar({
           <span key={button.key} className="fmt-sep" aria-hidden="true" />
         ) : (
           <Tooltip key={button.key} title={button.title} mouseEnterDelay={0.4}>
-            <button
+            <Button
               type="button"
-              className="fmt-btn"
+              variant="ghost"
+              size="xs"
+              className="!h-6 !w-6 !p-0"
               aria-label={button.title}
               onMouseDown={(event) => event.preventDefault()}
               onClick={button.action}
             >
               {'icon' in button ? button.icon : null}
-            </button>
+            </Button>
           </Tooltip>
         ),
       )}

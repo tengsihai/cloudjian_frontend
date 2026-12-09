@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from '../../ui';
+import { Button, Dropdown, Tooltip } from '../../ui';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
@@ -986,12 +986,16 @@ export function NoteEditor({
               <span className="sp" />
               <span className={`save-state ${saveClass}`}>{saveState}</span>
               {canEdit && (
-                <button type="button" className="btn sm primary" onClick={() => void saveNow()} disabled={saving || !dirty}>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void saveNow()}
+                  disabled={saving || !dirty}
+                >
                   <Save size={14} /> {t('保存')}
-                  <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: 'inherit' }}>
-                    Ctrl S
-                  </span>
-                </button>
+                  <span className="kbd">Ctrl S</span>
+                </Button>
               )}
               {!isLocalNew && (
                 <Tooltip title={t('版本历史')}>

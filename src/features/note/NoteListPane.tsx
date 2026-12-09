@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from '../../ui';
+import { Button, Dropdown, Tooltip } from '../../ui';
 import type { MenuProps } from '../../ui';
 import { ArrowUpDown, SquareCheck, CloudDownload, Ellipsis, Notebook, NotebookPen, X } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -357,15 +357,16 @@ export function NoteListPane({
 
       {selecting && (
         <div className="note-select-bar">
-          <button
+          <Button
             type="button"
-            className="btn sm primary"
+            variant="primary"
+            size="sm"
             disabled={!selectedIds.length || exportingSelected}
             onClick={() => setExportRequest({ kind: 'selected' })}
           >
             <CloudDownload size={15} />{' '}
             {exportingSelected ? t('导出中…') : `${t('导出所选')} (${selectedIds.length})`}
-          </button>
+          </Button>
           <span className="sp" />
           <button type="button" className="btn sm text" onClick={toggleSelectAll}>
             {allSelected ? t('取消全选') : t('全选')}
