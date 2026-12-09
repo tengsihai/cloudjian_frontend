@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from '../../ui';
+import { Dropdown, IconButton, Tooltip } from '../../ui';
 import type { MenuProps } from '../../ui';
 import { Ellipsis, FileText, List, Notebook, Plus, LayoutGrid } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -259,14 +259,13 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
                 <span className="num">{formatDateTime(item.updated_at, uiLang)}</span>
               </div>
               <Dropdown menu={rowMenu(item)} trigger={['click']} placement="bottomRight">
-                <button
-                  type="button"
-                  className="icon-btn note-more"
-                  aria-label={t('更多操作')}
+                <IconButton
+                  label={t('更多操作')}
+                  className="note-more"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <Ellipsis size={16} />
-                </button>
+                </IconButton>
               </Dropdown>
             </div>
           ))}

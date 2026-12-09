@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import type { Job } from '../lib/types';
 import { useToast } from './ToastContext';
 import { useI18n } from './useI18n';
+import { Button } from '../ui';
 
 export interface TrackedJob {
   jobId: string;
@@ -103,9 +104,9 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
           <div className="row" style={{ marginBottom: 6 }}>
             <b style={{ fontSize: 14 }}>{t('任务中心')}</b>
             <span className="sp" />
-            <button type="button" className="btn text sm" onClick={() => setJobs([])}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setJobs([])}>
               {t('清空记录')}
-            </button>
+            </Button>
           </div>
           {jobs.length === 0 && <p className="muted caption">{t('暂无进行中的任务')}</p>}
           {jobs.map((job) => (

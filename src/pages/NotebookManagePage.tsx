@@ -276,10 +276,10 @@ export function NotebookManagePage() {
             <h2>{t('导出迁移')}</h2>
             <p className="caption">{t('把整个笔记本导出为 ZIP，包含正文与图片。')}</p>
             <div className="manage-actions">
-              <button type="button" className="btn primary" onClick={() => void exportNotebook()}>
+              <Button type="button" variant="primary" onClick={() => void exportNotebook()}>
                 <CloudDownload size={15} />
                 {t('导出整个笔记本')}
-              </button>
+              </Button>
             </div>
           </div>
         )}

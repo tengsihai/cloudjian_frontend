@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
+import { Button } from '../ui';
 import { useAuth } from '../app/AuthContext';
 import { useTaskCenter } from '../app/TaskCenter';
 import { useI18n } from '../app/useI18n';
@@ -37,9 +38,9 @@ export function AdminIndexPage() {
           <p>{t('从正文重新生成列表、搜索、引用等辅助索引，不修改笔记正文。')}</p>
         </div>
         <span className="sp" />
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void submit()}>
+        <Button type="button" variant="primary" disabled={busy} onClick={() => void submit()}>
           {busy ? t('提交中…') : t('开始重建')}
-        </button>
+        </Button>
       </div>
 
       <div className="banner index-banner" style={{ borderRadius: 'var(--r-sm)', border: 0, marginBottom: 14 }}>
