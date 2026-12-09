@@ -1,30 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from 'antd';
+import { Dropdown, Tooltip } from '../../ui';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
-import type { MenuProps } from 'antd';
-import {
-  ArrowsLeftRight,
-  ClockCounterClockwise,
-  CloudArrowDown,
-  Copy,
-  DotsThree,
-  Eye,
-  FileText,
-  FloppyDisk,
-  Image,
-  Info,
-  LinkSimple,
-  PencilSimple,
-  Trash,
-  UsersThree,
-} from '@phosphor-icons/react';
+import type { MenuProps } from '../../ui';
+import { ArrowLeftRight, History, CloudDownload, Copy, Ellipsis, Eye, FileText, Save, Image, Info, Link, Pencil, Trash2, Users } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -762,8 +747,8 @@ export function NoteEditor({
     items: [
       ...(isOwner
         ? [
-            { key: 'export', icon: <CloudArrowDown size={15} />, label: t('导出 Markdown') },
-            { key: 'move', icon: <ArrowsLeftRight size={15} />, label: t('移动到其他笔记本') },
+            { key: 'export', icon: <CloudDownload size={15} />, label: t('导出 Markdown') },
+            { key: 'move', icon: <ArrowLeftRight size={15} />, label: t('移动到其他笔记本') },
             { key: 'copy', icon: <Copy size={15} />, label: t('复制到其他笔记本') },
           ]
         : []),
@@ -894,7 +879,7 @@ export function NoteEditor({
                     className="btn primary"
                     onClick={() => setMode(initialMode(profile.editor_mode))}
                   >
-                    <PencilSimple size={14} /> {t('编辑')}
+                    <Pencil size={14} /> {t('编辑')}
                   </button>
                 ) : (
                   <button type="button" className="btn sm" onClick={() => setMode('preview')}>
@@ -1002,7 +987,7 @@ export function NoteEditor({
               <span className={`save-state ${saveClass}`}>{saveState}</span>
               {canEdit && (
                 <button type="button" className="btn sm primary" onClick={() => void saveNow()} disabled={saving || !dirty}>
-                  <FloppyDisk size={14} /> {t('保存')}
+                  <Save size={14} /> {t('保存')}
                   <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: 'inherit' }}>
                     Ctrl S
                   </span>
@@ -1011,7 +996,7 @@ export function NoteEditor({
               {!isLocalNew && (
                 <Tooltip title={t('版本历史')}>
                   <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
-                    <ClockCounterClockwise size={16} />
+                    <History size={16} />
                   </button>
                 </Tooltip>
               )}
@@ -1019,12 +1004,12 @@ export function NoteEditor({
                 <>
                   <Tooltip title={t('分享链接')}>
                     <button type="button" className="icon-btn" aria-label={t('分享链接')} onClick={() => setLinkOpen(true)}>
-                      <LinkSimple size={16} />
+                      <Link size={16} />
                     </button>
                   </Tooltip>
                   <Tooltip title={t('共享给内部成员')}>
                     <button type="button" className="icon-btn" aria-label={t('共享给内部成员')} onClick={() => setShareOpen(true)}>
-                      <UsersThree size={16} />
+                      <Users size={16} />
                     </button>
                   </Tooltip>
                 </>
@@ -1034,7 +1019,7 @@ export function NoteEditor({
                   <span>
                     <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
                       <button type="button" className="icon-btn" aria-label={t('更多操作')}>
-                        <DotsThree size={17} weight="bold" />
+                        <Ellipsis size={17} />
                       </button>
                     </Dropdown>
                   </span>
@@ -1048,7 +1033,7 @@ export function NoteEditor({
                     aria-label={t('删除笔记')}
                     onClick={() => setConfirmDelete(true)}
                   >
-                    <Trash size={15} />
+                    <Trash2 size={15} />
                   </button>
                 </Tooltip>
               )}

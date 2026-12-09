@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Tooltip } from 'antd';
-import {
-  ArrowsIn,
-  ArrowLeft,
-  ArrowRight,
-  GitBranch,
-  Plus,
-  Trash,
-} from '@phosphor-icons/react';
+import { Tooltip } from '../../ui';
+import { Minimize2, ArrowLeft, ArrowRight, GitBranch, Plus, Trash2 } from 'lucide-react';
 import type { Markmap } from 'markmap-view';
 import { Modal } from '../../components/Overlays';
 import { DEFAULT_MINDMAP } from '../../lib/mindmap';
@@ -203,7 +196,7 @@ export function MindMapModal({
           <div className="mindmap-float-toolbar" role="toolbar" aria-label={t('编辑导图')}>
             <Tooltip title={t('新增子节点')}>
               <button type="button" className="mindmap-tool" aria-label={t('新增子节点')} onClick={addChild}>
-                <Plus size={15} weight="bold" />
+                <Plus size={15} />
               </button>
             </Tooltip>
             <Tooltip title={t('新增同级分支')}>
@@ -225,7 +218,7 @@ export function MindMapModal({
             <span className="mindmap-tool-sep" />
             <Tooltip title={t('删除节点')}>
               <button type="button" className="mindmap-tool" aria-label={t('删除节点')} onClick={removeNode}>
-                <Trash size={15} />
+                <Trash2 size={15} />
               </button>
             </Tooltip>
           </div>
@@ -237,7 +230,7 @@ export function MindMapModal({
               title={t('适应画布')}
               onClick={() => void mapRef.current?.fit()}
             >
-              <ArrowsIn size={15} />
+              <Minimize2 size={15} />
             </button>
           </div>
           <div className="mindmap-preview" onClick={selectCanvasNode}>

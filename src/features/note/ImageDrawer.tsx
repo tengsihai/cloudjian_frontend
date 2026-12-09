@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image, UploadSimple } from '@phosphor-icons/react';
+import { Image, Upload } from 'lucide-react';
 import { api } from '../../lib/api';
 import {
   MAX_IMAGE_BATCH,
@@ -147,7 +147,7 @@ export function ImageDrawer({
             if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click();
           }}
         >
-          <UploadSimple size={15} />
+          <Upload size={15} />
           <strong>{uploading ? t('上传中 {done}/{total}', { done: progress.done, total: progress.total }) : t('选择或拖拽图片到这里')}</strong>
           <span className="caption">{t('支持多选，上传后自动插入正文')}</span>
           <input

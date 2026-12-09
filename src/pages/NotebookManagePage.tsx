@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CaretLeft, CloudArrowDown, FileText, Notebook, ShareNetwork, Trash } from '@phosphor-icons/react';
+import { ChevronLeft, CloudDownload, FileText, Notebook, Share2, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { downloadUrl, formatDateTime } from '../lib/format';
 import type { DirItem, ShareItem, TrashItem } from '../lib/types';
@@ -170,9 +170,9 @@ export function NotebookManagePage() {
 
   const navItems: Array<{ key: Tab; label: string; icon: ReactNode }> = [
     { key: 'info', label: t('笔记本信息'), icon: <Notebook size={15} /> },
-    { key: 'share', label: t('共享权限'), icon: <ShareNetwork size={15} /> },
-    { key: 'export', label: t('导出迁移'), icon: <CloudArrowDown size={15} /> },
-    { key: 'trash', label: t('回收站'), icon: <Trash size={15} /> },
+    { key: 'share', label: t('共享权限'), icon: <Share2 size={15} /> },
+    { key: 'export', label: t('导出迁移'), icon: <CloudDownload size={15} /> },
+    { key: 'trash', label: t('回收站'), icon: <Trash2 size={15} /> },
   ];
 
   if (!path) return <EmptyState title={t('未选择笔记本')} hint={t('请从左侧笔记本菜单进入管理。')} />;
@@ -181,7 +181,7 @@ export function NotebookManagePage() {
     <div className="notebook-manage">
       <aside className="manage-side">
         <button type="button" className="manage-back" onClick={goBack}>
-          <CaretLeft size={15} />
+          <ChevronLeft size={15} />
           <span className="manage-back-icon">{icon ?? <Notebook size={16} />}</span>
           <span className="manage-back-name">{draftName || name}</span>
         </button>
@@ -275,7 +275,7 @@ export function NotebookManagePage() {
             <p className="caption">{t('把整个笔记本导出为 ZIP，包含正文与图片。')}</p>
             <div className="manage-actions">
               <button type="button" className="btn primary" onClick={() => void exportNotebook()}>
-                <CloudArrowDown size={15} />
+                <CloudDownload size={15} />
                 {t('导出整个笔记本')}
               </button>
             </div>

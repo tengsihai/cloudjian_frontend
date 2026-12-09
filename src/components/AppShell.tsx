@@ -1,25 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  CircleHalf,
-  Database,
-  FileText,
-  MagnifyingGlass,
-  Notebook,
-  NotePencil,
-  Plus,
-  GearSix as SettingsGlyph,
-  ShareNetwork,
-  ShieldCheck,
-  SidebarSimple,
-  SignOut,
-  Translate,
-  Trash,
-  UsersThree,
-} from '@phosphor-icons/react';
+import { Dropdown, Tooltip } from '../ui';
+import type { MenuProps } from '../ui';
+import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Trash2, Users } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
@@ -149,7 +133,7 @@ export function AppShell() {
       },
       { type: 'divider' },
       { key: 'settings', icon: <SettingsGlyph size={15} />, label: t('个人设置') },
-      { key: 'logout', icon: <SignOut size={15} />, label: t('退出登录') },
+      { key: 'logout', icon: <LogOut size={15} />, label: t('退出登录') },
     ],
     onClick: ({ key }) => {
       if (key === 'settings') navigate('/settings');
@@ -189,13 +173,13 @@ export function AppShell() {
       title={rail ? t('展开侧边栏') : t('收起侧边栏')}
       onClick={toggleSidebar}
     >
-      {rail ? <SidebarSimple size={18} /> : <SidebarSimple size={18} style={{ transform: 'scaleX(-1)' }} />}
+      {rail ? <PanelLeft size={18} /> : <PanelLeft size={18} style={{ transform: 'scaleX(-1)' }} />}
     </button>
   );
 
   const createMenu: MenuProps = {
     items: [
-      { key: 'note', icon: <NotePencil size={15} />, label: t('新建笔记') },
+      { key: 'note', icon: <NotebookPen size={15} />, label: t('新建笔记') },
       ...(section === 'notes'
         ? [{ key: 'notebook', icon: <Notebook size={15} />, label: t('新建笔记本') }]
         : []),
@@ -228,11 +212,11 @@ export function AppShell() {
         <div className="side-tools">
           {rail ? (
             <button type="button" className="icon-btn" aria-label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
-              <MagnifyingGlass size={15} />
+              <Search size={15} />
             </button>
           ) : (
             <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
-              <MagnifyingGlass size={15} />
+              <Search size={15} />
               <span>{t('搜索笔记')}</span>
               <span className="kbd">Ctrl K</span>
             </button>
@@ -240,7 +224,7 @@ export function AppShell() {
           {(section === 'notes' || section === 'shared') && (
             <Dropdown menu={createMenu} trigger={['click']} placement="bottomRight">
               <button type="button" className="icon-btn side-plus" aria-label={t('新建')}>
-                <Plus size={15} weight="bold" />
+                <Plus size={15} />
               </button>
             </Dropdown>
           )}
@@ -264,7 +248,7 @@ export function AppShell() {
               if (!canNavigate()) event.preventDefault();
             }}
           >
-            <ShareNetwork size={15} />
+            <Share2 size={15} />
             <span className="nav-label">{t('共享给我')}</span>
           </Link>
           <Link
@@ -274,7 +258,7 @@ export function AppShell() {
               if (!canNavigate()) event.preventDefault();
             }}
           >
-            <Trash size={15} />
+            <Trash2 size={15} />
             <span className="nav-label">{t('回收站')}</span>
             {!rail && <span className="count">{trashCount}</span>}
           </Link>
@@ -300,7 +284,7 @@ export function AppShell() {
           <div className="tree">
             <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">
               <span className="tree-caret" />
-              <UsersThree size={15} />
+              <Users size={15} />
               <span className="tree-label">{t('用户管理')}</span>
             </Link>
             <Link className={`tree-node${location.pathname === '/admin/index' ? ' on' : ''}`} to="/admin/index">
@@ -338,7 +322,7 @@ export function AppShell() {
                 open={langMenuOpen ? false : undefined}
               >
                 <button type="button" className="icon-btn" aria-label={t('界面语言')}>
-                  <Translate size={16} />
+                  <Languages size={16} />
                 </button>
               </Tooltip>
             </Dropdown>
@@ -351,7 +335,7 @@ export function AppShell() {
             >
               <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
                 <button type="button" className="icon-btn" aria-label={t('切换主题')}>
-                  <CircleHalf size={17} />
+                  <Contrast size={17} />
                 </button>
               </Tooltip>
             </Dropdown>

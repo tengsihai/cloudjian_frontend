@@ -1,17 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  ArrowsDownUp,
-  CheckSquare,
-  CloudArrowDown,
-  DotsThree,
-  Notebook,
-  NotePencil,
-  X,
-} from '@phosphor-icons/react';
+import { Dropdown, Tooltip } from '../../ui';
+import type { MenuProps } from '../../ui';
+import { ArrowUpDown, SquareCheck, CloudDownload, Ellipsis, Notebook, NotebookPen, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { requestNewNote } from '../../lib/events';
 import { downloadUrl, formatDateTime } from '../../lib/format';
@@ -323,7 +315,7 @@ export function NoteListPane({
         <Tooltip title={t('笔记排序')}>
           <Dropdown menu={sortMenu} trigger={['click']} placement="bottomRight">
             <button type="button" className="icon-btn" aria-label={t('笔记排序')}>
-              <ArrowsDownUp size={15} />
+              <ArrowUpDown size={15} />
             </button>
           </Dropdown>
         </Tooltip>
@@ -335,7 +327,7 @@ export function NoteListPane({
               aria-label={selecting ? t('取消选择') : t('导出笔记')}
               onClick={() => (selecting ? exitSelecting() : enterSelecting())}
             >
-              <CheckSquare size={15} />
+              <SquareCheck size={15} />
             </button>
           </Tooltip>
         )}
@@ -348,7 +340,7 @@ export function NoteListPane({
               disabled={exporting || selecting}
               onClick={() => setExportRequest({ kind: 'notebook' })}
             >
-              <CloudArrowDown size={15} />
+              <CloudDownload size={15} />
             </button>
           </Tooltip>
         )}
@@ -359,7 +351,7 @@ export function NoteListPane({
           aria-label={t('在当前笔记本新建笔记')}
           onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
         >
-          <NotePencil size={15} />
+          <NotebookPen size={15} />
         </button>
       </div>
 
@@ -371,7 +363,7 @@ export function NoteListPane({
             disabled={!selectedIds.length || exportingSelected}
             onClick={() => setExportRequest({ kind: 'selected' })}
           >
-            <CloudArrowDown size={15} />{' '}
+            <CloudDownload size={15} />{' '}
             {exportingSelected ? t('导出中…') : `${t('导出所选')} (${selectedIds.length})`}
           </button>
           <span className="sp" />
@@ -462,7 +454,7 @@ export function NoteListPane({
                       aria-label={t('更多操作')}
                       onClick={(event) => event.stopPropagation()}
                     >
-                      <DotsThree size={15} weight="bold" />
+                      <Ellipsis size={15} />
                     </button>
                   </Dropdown>
                 )}

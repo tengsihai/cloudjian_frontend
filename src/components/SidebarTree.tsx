@@ -1,20 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { Dropdown } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  ArrowsDownUp,
-  DotsThree,
-  FileText,
-  GearSix,
-  Notebook,
-  PencilSimple,
-  Plus,
-  ShareNetwork,
-  Trash,
-  Tray,
-} from '@phosphor-icons/react';
+import { Dropdown } from '../ui';
+import type { MenuProps } from '../ui';
+import { ArrowUpDown, Ellipsis, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox } from 'lucide-react';
 import { api } from '../lib/api';
 import { MenuLabel } from './MenuLabel';
 import { useAuth } from '../app/AuthContext';
@@ -66,7 +55,7 @@ function TreeAddButton({ label, onClick }: { label: string; onClick: () => void 
         onClick();
       }}
     >
-      <Plus size={13} weight="bold" />
+      <Plus size={13} />
     </button>
   );
 }
@@ -170,7 +159,7 @@ export function MineTree() {
             aria-label={t('笔记本排序')}
             onClick={(event) => event.stopPropagation()}
           >
-            <ArrowsDownUp size={14} />
+            <ArrowUpDown size={14} />
           </button>
         </Dropdown>
       </div>
@@ -299,11 +288,11 @@ function MineDirNode({
   /** 笔记本行的次要操作收进「更多」菜单，避免侧栏每行挂一排按钮。 */
   const moreMenu: MenuProps = {
     items: [
-      { key: 'manage', icon: <GearSix size={14} />, label: t('笔记本管理') },
-      { key: 'rename', icon: <PencilSimple size={14} />, label: t('重命名') },
-      { key: 'share', icon: <ShareNetwork size={14} />, label: t('分享') },
+      { key: 'manage', icon: <Settings size={14} />, label: t('笔记本管理') },
+      { key: 'rename', icon: <Pencil size={14} />, label: t('重命名') },
+      { key: 'share', icon: <Share2 size={14} />, label: t('分享') },
       { type: 'divider' },
-      { key: 'delete', icon: <Trash size={14} />, label: t('删除'), danger: true },
+      { key: 'delete', icon: <Trash2 size={14} />, label: t('删除'), danger: true },
     ],
     onClick: ({ key, domEvent }) => {
       domEvent.stopPropagation();
@@ -383,7 +372,7 @@ function MineDirNode({
                 aria-label={t('更多操作')}
                 onClick={(event) => event.stopPropagation()}
               >
-                <DotsThree size={15} weight="bold" />
+                <Ellipsis size={15} />
               </button>
             </Dropdown>
           </>
@@ -487,7 +476,7 @@ export function SharedTree() {
         onClick={() => go('/shared')}
       >
         <span className="tree-caret" />
-        <Tray size={14} />
+        <Inbox size={14} />
         <span className="tree-label">{t('共享收件箱')}</span>
       </button>
       {items.filter((share) => share.target_type === 'dir').map((share) =>
@@ -715,7 +704,7 @@ export function TrashTree() {
         onClick={() => navigate('/trash')}
       >
         <span className="tree-caret" />
-        <Trash size={14} />
+        <Trash2 size={14} />
         <span className="tree-label">{t('全部内容')}</span>
         <span className="count">{trash.data?.total ?? 0}</span>
       </button>

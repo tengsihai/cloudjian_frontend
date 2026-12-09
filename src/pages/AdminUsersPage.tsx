@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Dropdown, Table } from 'antd';
-import type { MenuProps, TableColumnsType } from 'antd';
-import { DotsThree, MagnifyingGlass, Plus } from '@phosphor-icons/react';
+import { Dropdown, Table } from '../ui';
+import type { MenuProps, TableColumnsType } from '../ui';
+import { Ellipsis, Search, Plus } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatDateTime, percent } from '../lib/format';
 import { regionOfIp } from '../lib/ipLocation';
@@ -197,13 +197,13 @@ export function AdminUsersPage() {
         </div>
         <span className="sp" />
         <button type="button" className="btn primary" onClick={() => setCreateOpen(true)}>
-          <Plus size={15} weight="bold" /> {t('新建用户')}
+          <Plus size={15} /> {t('新建用户')}
         </button>
       </div>
 
       <div className="toolbar">
         <div style={{ position: 'relative', width: 280 }}>
-          <MagnifyingGlass size={15} style={{ position: 'absolute', left: 10, top: 8, color: 'var(--ink-3)' }} />
+          <Search size={15} style={{ position: 'absolute', left: 10, top: 8, color: 'var(--ink-3)' }} />
           <input
             className="field"
             style={{ paddingLeft: 32 }}
@@ -340,7 +340,7 @@ function RowActions({
       }}
     >
       <button type="button" className="icon-btn" aria-label={t('更多操作')}>
-        <DotsThree size={16} weight="bold" />
+        <Ellipsis size={16} />
       </button>
     </Dropdown>
   );

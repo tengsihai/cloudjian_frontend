@@ -1,21 +1,6 @@
 import type { EditorView } from '@codemirror/view';
-import { Tooltip } from 'antd';
-import {
-  Code,
-  CodeBlock,
-  Image,
-  LinkSimple,
-  ListBullets,
-  ListNumbers,
-  Quotes,
-  Table,
-  TextB,
-  TextHOne,
-  TextHTwo,
-  TextItalic,
-  TextStrikethrough,
-  TreeStructure,
-} from '@phosphor-icons/react';
+import { Tooltip } from '../../ui';
+import { Code, SquareCode, Image, Link, List, ListOrdered, Quote, Table, Bold, Heading1, Heading2, Italic, Strikethrough, Network } from 'lucide-react';
 import { insertCodeBlock, insertLink, insertTable, toggleHeading, toggleLinePrefix, wrapInline } from './editorCommands';
 import { useI18n } from '../../app/useI18n';
 
@@ -38,43 +23,43 @@ export function EditorToolbar({
   }
 
   const buttons = [
-    { key: 'bold', title: t('粗体'), icon: <TextB size={15} weight="bold" />, action: run((view) => wrapInline(view, '**', '**', t('文本'))) },
-    { key: 'italic', title: t('斜体'), icon: <TextItalic size={15} />, action: run((view) => wrapInline(view, '_', '_', t('文本'))) },
+    { key: 'bold', title: t('粗体'), icon: <Bold size={15} />, action: run((view) => wrapInline(view, '**', '**', t('文本'))) },
+    { key: 'italic', title: t('斜体'), icon: <Italic size={15} />, action: run((view) => wrapInline(view, '_', '_', t('文本'))) },
     {
       key: 'strike',
       title: t('删除线'),
-      icon: <TextStrikethrough size={15} />,
+      icon: <Strikethrough size={15} />,
       action: run((view) => wrapInline(view, '~~', '~~', t('文本'))),
     },
     { key: 'sep1', separator: true },
-    { key: 'h1', title: t('一级标题'), icon: <TextHOne size={15} />, action: run((view) => toggleHeading(view, 1)) },
-    { key: 'h2', title: t('二级标题'), icon: <TextHTwo size={15} />, action: run((view) => toggleHeading(view, 2)) },
-    { key: 'quote', title: t('引用'), icon: <Quotes size={15} />, action: run((view) => toggleLinePrefix(view, '> ')) },
+    { key: 'h1', title: t('一级标题'), icon: <Heading1 size={15} />, action: run((view) => toggleHeading(view, 1)) },
+    { key: 'h2', title: t('二级标题'), icon: <Heading2 size={15} />, action: run((view) => toggleHeading(view, 2)) },
+    { key: 'quote', title: t('引用'), icon: <Quote size={15} />, action: run((view) => toggleLinePrefix(view, '> ')) },
     { key: 'sep2', separator: true },
     {
       key: 'ul',
       title: t('无序列表'),
-      icon: <ListBullets size={15} />,
+      icon: <List size={15} />,
       action: run((view) => toggleLinePrefix(view, '- ')),
     },
     {
       key: 'ol',
       title: t('有序列表'),
-      icon: <ListNumbers size={15} />,
+      icon: <ListOrdered size={15} />,
       action: run((view) => toggleLinePrefix(view, '1. ')),
     },
     { key: 'code', title: t('行内代码'), icon: <Code size={15} />, action: run((view) => wrapInline(view, '`', '`', t('文本'))) },
     {
       key: 'codeblock',
       title: t('代码块'),
-      icon: <CodeBlock size={15} />,
+      icon: <SquareCode size={15} />,
       action: run((view) => insertCodeBlock(view)),
     },
     { key: 'sep3', separator: true },
-    { key: 'link', title: t('链接'), icon: <LinkSimple size={15} />, action: run((view) => insertLink(view, t('链接文字'))) },
+    { key: 'link', title: t('链接'), icon: <Link size={15} />, action: run((view) => insertLink(view, t('链接文字'))) },
     { key: 'table', title: t('插入表格'), icon: <Table size={15} />, action: run((view) => insertTable(view)) },
     { key: 'image', title: t('插入图片'), icon: <Image size={15} />, action: onImage },
-    { key: 'mindmap', title: t('插入思维导图'), icon: <TreeStructure size={15} />, action: onMindmap },
+    { key: 'mindmap', title: t('插入思维导图'), icon: <Network size={15} />, action: onMindmap },
   ];
 
   return (

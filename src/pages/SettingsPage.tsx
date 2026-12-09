@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Table, Tooltip } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { GearSix, LockKey, Question, TextAa } from '@phosphor-icons/react';
+import { Table, Tooltip } from '../ui';
+import type { TableColumnsType } from '../ui';
+import { Settings, LockKeyhole, CircleHelp, Type } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { AccessLogItem, EditorMode, ListSort, Profile, Theme, UiLang } from '../lib/types';
@@ -131,15 +131,15 @@ export function SettingsPage() {
       <div className="settings-layout">
         <nav className="settings-nav">
           <button type="button" className={tab === 'general' ? 'on' : ''} onClick={() => setTab('general')}>
-            <GearSix size={16} />
+            <Settings size={16} />
             <span>{t('通用')}</span>
           </button>
           <button type="button" className={tab === 'editor' ? 'on' : ''} onClick={() => setTab('editor')}>
-            <TextAa size={16} />
+            <Type size={16} />
             <span>{t('编辑器')}</span>
           </button>
           <button type="button" className={tab === 'security' ? 'on' : ''} onClick={() => setTab('security')}>
-            <LockKey size={16} />
+            <LockKeyhole size={16} />
             <span>{t('安全设置')}</span>
           </button>
         </nav>
@@ -384,7 +384,7 @@ function AccessLogPanel() {
           <Tooltip
             title={t('访问地点是基于反向IP地理位置查询进行的，无法保证百分之百精确。')}
           >
-            <Question size={14} aria-label={t('关于访问地点的说明')} />
+            <CircleHelp size={14} aria-label={t('关于访问地点的说明')} />
           </Tooltip>
         </span>
       ),

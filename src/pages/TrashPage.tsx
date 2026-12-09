@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, FileText, Folder, MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowDown, ArrowUp, FileText, Folder, Search } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { TrashItem } from '../lib/types';
@@ -66,7 +66,7 @@ export function TrashPage() {
 
   function sortMark(key: SortKey) {
     if (sort?.key !== key) return '↕';
-    return sort.dir === 'asc' ? <ArrowUp size={12} weight="bold" /> : <ArrowDown size={12} weight="bold" />;
+    return sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />;
   }
 
   function refresh() {
@@ -137,7 +137,7 @@ export function TrashPage() {
           </div>
           <div className="list-tools">
             <label className="trash-search">
-              <MagnifyingGlass size={15} />
+              <Search size={15} />
               <input
                 className="field"
                 value={query}
