@@ -152,7 +152,6 @@ export function AppShell() {
         type="button"
         className="user-avatar"
         aria-label={displayName}
-        title={displayName}
       >
         <span className="avatar">
           {profile.avatar ? (

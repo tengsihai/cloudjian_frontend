@@ -308,7 +308,7 @@ export function NoteListPane({
   return (
     <div className="note-list-pane">
       <div className="note-list-head">
-        <div className="note-list-title" title={dir}>
+        <div className="note-list-title">
           <Notebook size={14} />
           <b>{baseName(dir) || t('共享笔记本')}</b>
         </div>

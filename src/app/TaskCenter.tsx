@@ -92,7 +92,6 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       <button
         type="button"
         className="task-fab"
-        title={t('任务中心')}
         aria-label={t('任务中心')}
         onClick={() => setOpen((prev) => !prev)}
       >

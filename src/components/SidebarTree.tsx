@@ -50,7 +50,6 @@ function TreeAddButton({ label, onClick }: { label: string; onClick: () => void 
       variant="ghost"
       size="xs"
       className="tree-add !h-6 !w-6 !p-0"
-      title={label}
       aria-label={label}
       onClick={(event) => {
         event.stopPropagation();
@@ -159,7 +158,6 @@ export function MineTree() {
             variant="ghost"
             size="xs"
             className="tree-add tree-sort !h-6 !w-6 !p-0"
-            title={t('笔记本排序')}
             aria-label={t('笔记本排序')}
             onClick={(event) => event.stopPropagation()}
           >
@@ -360,7 +358,7 @@ function MineDirNode({
             onBlur={() => setRenaming(false)}
           />
         ) : (
-          <span className="tree-label" title={item.path}>{item.name}</span>
+          <span className="tree-label">{item.name}</span>
         )}
         {!renaming && (
           <>
@@ -374,7 +372,6 @@ function MineDirNode({
                 variant="ghost"
                 size="xs"
                 className="tree-add !h-6 !w-6 !p-0"
-                title={t('更多操作')}
                 aria-label={t('更多操作')}
                 onClick={(event) => event.stopPropagation()}
               >
@@ -435,7 +432,6 @@ function MineNoteNode({ item, depth, activeNote }: { item: DirItem; depth: numbe
       type="button"
       className={`tree-node lq-interactive${activeNote === item.note_id ? ' on' : ''}`}
       style={{ paddingLeft: 8 + depth * 16 }}
-      title={item.path}
       onClick={() => {
         if (activeNote === item.note_id) return;
         go(`/notes/${item.note_id}?dir=${encodeURIComponent(dirName(item.path))}`);
@@ -719,7 +715,6 @@ export function TrashTree() {
           key={dir.path}
           type="button"
           className={`tree-node lq-interactive${current === dir.path ? ' on' : ''}`}
-          title={dir.path}
           onClick={() => navigate(`/trash?path=${encodeURIComponent(dir.path)}`)}
         >
           <span className="tree-caret" />
@@ -732,7 +727,6 @@ export function TrashTree() {
           key={note.note_id ?? note.path}
           type="button"
           className={`tree-node lq-interactive${current === note.path ? ' on' : ''}`}
-          title={note.path}
           onClick={() => navigate(`/trash?path=${encodeURIComponent(note.path)}`)}
         >
           <span className="tree-caret" />

@@ -854,7 +854,6 @@ export function NoteEditor({
               className="editor-title"
               value={displayTitle}
               readOnly={!titleEditable}
-              title={displayTitle}
               placeholder={t('无标题文档')}
               onChange={(event) => {
                 if (!titleEditable) return;
@@ -1141,7 +1140,6 @@ export function NoteEditor({
           <button
             type="button"
             aria-label={t('全屏预览')}
-            title={t('全屏预览')}
             onClick={() => {
               setLightbox({ src: activeImage.src, alt: activeImage.alt });
               setActiveImage(null);
@@ -1152,7 +1150,6 @@ export function NoteEditor({
           <button
             type="button"
             aria-label={t('删除图片')}
-            title={t('删除图片')}
             disabled={imageBusy}
             onClick={() => void deleteImageReference(activeImage.src, activeImage.assetId)}
           >

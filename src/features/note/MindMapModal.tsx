@@ -229,7 +229,6 @@ export function MindMapModal({
               type="button"
               className="mindmap-tool"
               aria-label={t('适应画布')}
-              title={t('适应画布')}
               onClick={() => void mapRef.current?.fit()}
             >
               <Minimize2 size={15} />

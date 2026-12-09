@@ -190,7 +190,7 @@ export function ImageDrawer({
                 )}
               </div>
               <div className="asset-info">
-                <strong title={item.filename}>{item.filename}</strong>
+                <strong>{item.filename}</strong>
                 <span className="caption">
                   {formatBytes(item.size)} · {formatDateTime(item.created_at)} · {t('被 {refs} 篇引用', { refs: item.ref_count })}
                 </span>
@@ -215,7 +215,6 @@ export function ImageDrawer({
                   variant="ghost"
                   size="sm"
                   disabled={item.ref_count > 0}
-                  title={item.ref_count > 0 ? t('仍被引用的图片不能删除') : t('删除未引用图片')}
                   onClick={() => void removeAsset(item)}
                 >
                   {t('删除')}

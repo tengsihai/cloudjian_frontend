@@ -16,7 +16,6 @@ export const IconButton = forwardRef<
       variant="ghost"
       size={size}
       aria-label={label}
-      title={label}
       className={`!h-7 !w-7 !p-0 ${className ?? ''}`}
       {...props}
     >
