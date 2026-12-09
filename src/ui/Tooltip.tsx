@@ -21,7 +21,9 @@ export function Tooltip({
     <TooltipProvider delayDuration={mouseEnterDelay * 1000}>
       <Root open={open} onOpenChange={onOpenChange}>
         <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent>{title}</TooltipContent>
+        <TooltipContent sideOffset={6} className="lq-glass rounded-[10px] px-3 py-1.5 text-sm z-50">
+          {title}
+        </TooltipContent>
       </Root>
     </TooltipProvider>
   );
