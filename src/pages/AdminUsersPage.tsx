@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, Table } from '../ui';
+import { Button, Dropdown, IconButton, Table } from '../ui';
 import { Input } from 'vitrea-ui/form';
 import type { MenuProps, TableColumnsType } from '../ui';
 import { Ellipsis, Search, Plus } from 'lucide-react';
@@ -340,9 +340,9 @@ function RowActions({
         },
       }}
     >
-      <button type="button" className="icon-btn" aria-label={t('更多操作')}>
+      <IconButton label={t('更多操作')}>
         <Ellipsis size={16} />
-      </button>
+      </IconButton>
     </Dropdown>
   );
 }
@@ -547,8 +547,8 @@ function ResetPasswordModal({
           </label>
           {mode === 'custom' && (
             <div>
-              <input
-                className="field"
+              <Input
+                className="w-full"
                 type="text"
                 value={password}
                 placeholder={t('8–20 位，含大写、小写和数字')}

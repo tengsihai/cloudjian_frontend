@@ -5,6 +5,7 @@ import type { NoteSummary } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { Modal } from '../../components/Overlays';
+import { Button } from '../../ui';
 
 /** 递归拉取当前用户的全部笔记本路径（mock/真实接口都只按层返回目录）。 */
 async function collectNotebooks(path = '', depth = 0): Promise<string[]> {
@@ -97,12 +98,12 @@ export function TransferNoteModal({
       dismissible={!busy}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
             {t('取消')}
-          </button>
-          <button type="button" className="btn primary" disabled={disabled} onClick={() => void submit()}>
+          </Button>
+          <Button type="button" variant="primary" disabled={disabled} onClick={() => void submit()}>
             {busy ? t('处理中…') : mode === 'move' ? t('移动') : t('复制')}
-          </button>
+          </Button>
         </>
       }
     >
@@ -120,7 +121,7 @@ export function TransferNoteModal({
           <label className="label" htmlFor="transfer-target">{t('目标笔记本')}</label>
           <select
             id="transfer-target"
-            className="field"
+            className="lq-field"
             value={target}
             disabled={loading}
             onChange={(event) => setTarget(event.target.value)}

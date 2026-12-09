@@ -13,6 +13,7 @@ import type { AssetItem } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { Drawer } from '../../components/Overlays';
+import { Button } from '../../ui';
 
 export function ImageDrawer({
   open,
@@ -195,9 +196,10 @@ export function ImageDrawer({
                 </span>
               </div>
               <span className="sp" />
-              <button
+              <Button
                 type="button"
-                className="btn sm text"
+                variant="ghost"
+                size="sm"
                 disabled={!canEdit}
                 onClick={() =>
                   onInsert(
@@ -206,17 +208,18 @@ export function ImageDrawer({
                 }
               >
                 {t('插入')}
-              </button>
+              </Button>
               {isOwner && (
-                <button
+                <Button
                   type="button"
-                  className="btn sm text"
+                  variant="ghost"
+                  size="sm"
                   disabled={item.ref_count > 0}
                   title={item.ref_count > 0 ? t('仍被引用的图片不能删除') : t('删除未引用图片')}
                   onClick={() => void removeAsset(item)}
                 >
                   {t('删除')}
-                </button>
+                </Button>
               )}
             </div>
           ))}

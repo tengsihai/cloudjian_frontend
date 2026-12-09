@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { NoteDetail } from '../../lib/types';
 import { ConfirmDialog } from '../../components/Overlays';
+import { Button } from '../../ui';
 import { useI18n } from '../../app/useI18n';
 
 export function ConflictPanel({
@@ -58,15 +59,15 @@ export function ConflictPanel({
         <div className="conflict-foot">
           <span className="caption">{t('默认以「我的版本」为底，请确认最终内容后再保存。')}</span>
           <span className="sp" />
-          <button type="button" className="btn" disabled={busy} onClick={() => setConfirm('discard')}>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirm('discard')}>
             {t('放弃我的修改')}
-          </button>
-          <button type="button" className="btn danger" disabled={busy} onClick={() => setConfirm('overwrite')}>
+          </Button>
+          <Button type="button" variant="danger" disabled={busy} onClick={() => setConfirm('overwrite')}>
             {t('覆盖服务端')}
-          </button>
-          <button type="button" className="btn primary" disabled={busy} onClick={() => onApply(merged)}>
+          </Button>
+          <Button type="button" variant="primary" disabled={busy} onClick={() => onApply(merged)}>
             {busy ? t('保存中…') : t('应用合并结果')}
-          </button>
+          </Button>
         </div>
       </div>
 

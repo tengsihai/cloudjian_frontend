@@ -3,6 +3,8 @@ import { Tooltip } from '../../ui';
 import { Minimize2, ArrowLeft, ArrowRight, GitBranch, Plus, Trash2 } from 'lucide-react';
 import type { Markmap } from 'markmap-view';
 import { Modal } from '../../components/Overlays';
+import { Button } from '../../ui';
+import { Textarea } from 'vitrea-ui/form';
 import { DEFAULT_MINDMAP } from '../../lib/mindmap';
 import { createMarkmap, markmapData } from '../../lib/markmap';
 import { useI18n } from '../../app/useI18n';
@@ -159,10 +161,10 @@ export function MindMapModal({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose}>{t('取消')}</button>
-          <button
+          <Button type="button" variant="secondary" onClick={onClose}>{t('取消')}</Button>
+          <Button
             type="button"
-            className="btn primary"
+            variant="primary"
             disabled={!outline.trim()}
             onClick={() => {
               onInsert(outline);
@@ -170,15 +172,15 @@ export function MindMapModal({
             }}
           >
             {t('插入')}
-          </button>
+          </Button>
         </>
       }
     >
       <div className="mindmap-editor">
         <div className="mindmap-source-wrap">
-          <textarea
+          <Textarea
             ref={textRef}
-            className="field mindmap-source"
+            className="mindmap-source w-full"
             aria-label={t('思维导图大纲')}
             spellCheck={false}
             value={outline}
