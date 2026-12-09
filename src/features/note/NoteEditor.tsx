@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
+import { Input } from 'vitrea-ui/form';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
@@ -819,9 +820,10 @@ export function NoteEditor({
                 {draft.etag && draft.etag !== etag ? t('（服务端版本已变化，保存时会进入冲突处理）') : ''}
               </span>
               <span className="sp" />
-              <button
+              <Button
                 type="button"
-                className="btn sm"
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   setTitle(draft.title);
                   setContent(draft.content);
@@ -831,17 +833,18 @@ export function NoteEditor({
                 }}
               >
                 {t('恢复')}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn sm text"
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   localStorage.removeItem(draftKey);
                   setDraft(null);
                 }}
               >
                 {t('丢弃')}
-              </button>
+              </Button>
             </div>
           )}
 
@@ -874,17 +877,17 @@ export function NoteEditor({
             {canEdit && (
               <div className="editor-corner">
                 {mode === 'preview' ? (
-                  <button
+                  <Button
                     type="button"
-                    className="btn primary"
+                    variant="primary"
                     onClick={() => setMode(initialMode(profile.editor_mode))}
                   >
                     <Pencil size={14} /> {t('编辑')}
-                  </button>
+                  </Button>
                 ) : (
-                  <button type="button" className="btn sm" onClick={() => setMode('preview')}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setMode('preview')}>
                     <Eye size={14} /> {t('预览')}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -923,9 +926,9 @@ export function NoteEditor({
               </span>
             ))}
             {canEdit && (
-              <input
-                className="field"
-                style={{ width: 150, minHeight: 28, padding: '2px 8px', fontSize: 12.5 }}
+              <Input
+                className="w-[150px]"
+                style={{ minHeight: 28, padding: '2px 8px', fontSize: 12.5 }}
                 placeholder={t('添加标签，回车确认')}
                 value={tagInput}
                 onChange={(event) => {
