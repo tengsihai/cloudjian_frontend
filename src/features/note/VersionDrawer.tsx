@@ -114,7 +114,7 @@ export function VersionDrawer({
         {!compareTs && (
           <>
             <p className="caption" style={{ marginBottom: 10 }}>
-              {t('每次保存都会生成历史版本，单篇最多保留 50 条。')}
+              {t('历史版本单篇最多保留 50 条。')}
             </p>
             {versions.isLoading && <p className="caption">{t('加载中…')}</p>}
             {items.map((item) => (

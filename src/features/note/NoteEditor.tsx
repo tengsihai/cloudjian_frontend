@@ -447,7 +447,6 @@ export function NoteEditor({
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['versions', noteId] }),
       ]);
-      toast(t('已保存'));
       return true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 412) {
@@ -539,7 +538,6 @@ export function NoteEditor({
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['shares'] }),
       ]);
-      toast(t('已保存'));
       const base = location.pathname.split('/').slice(0, -1).join('/');
       navigate(`${base}/${created.note_id}${location.search}`, {
         replace: true,

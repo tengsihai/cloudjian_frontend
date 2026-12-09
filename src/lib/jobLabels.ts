@@ -2,6 +2,7 @@
 export const JOB_TYPE_LABELS: Record<string, string> = {
   move_dir: '正在移动笔记本…',
   trash_dir: '正在将笔记本移入回收站…',
+  delete_dir: '正在删除笔记本…',
   restore_dir: '正在恢复…',
   purge_note: '正在彻底删除笔记…',
   purge_notes: '正在批量彻底删除…',

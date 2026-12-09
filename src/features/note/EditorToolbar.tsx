@@ -8,6 +8,7 @@ import {
   ListBullets,
   ListNumbers,
   Quotes,
+  Table,
   TextB,
   TextHOne,
   TextHTwo,
@@ -15,7 +16,7 @@ import {
   TextStrikethrough,
   TreeStructure,
 } from '@phosphor-icons/react';
-import { insertCodeBlock, insertLink, toggleHeading, toggleLinePrefix, wrapInline } from './editorCommands';
+import { insertCodeBlock, insertLink, insertTable, toggleHeading, toggleLinePrefix, wrapInline } from './editorCommands';
 import { useI18n } from '../../app/useI18n';
 
 /** 源码视图格式工具栏：所有操作作用于 CodeMirror 当前选区。 */
@@ -71,6 +72,7 @@ export function EditorToolbar({
     },
     { key: 'sep3', separator: true },
     { key: 'link', title: t('链接'), icon: <LinkSimple size={15} />, action: run((view) => insertLink(view, t('链接文字'))) },
+    { key: 'table', title: t('插入表格'), icon: <Table size={15} />, action: run((view) => insertTable(view)) },
     { key: 'image', title: t('插入图片'), icon: <Image size={15} />, action: onImage },
     { key: 'mindmap', title: t('插入思维导图'), icon: <TreeStructure size={15} />, action: onMindmap },
   ];

@@ -63,6 +63,8 @@ interface MockDb {
   trashedDirs: TrashedDir[];
   /** 显式创建的空笔记本（真实后端靠 .dir_meta.json 存在，mock 用这份列表兜住）。 */
   dirs: string[];
+  /** 笔记本图标（path → emoji）。 */
+  dirIcons?: Record<string, string>;
   shares: ShareItem[];
   versions: Record<string, VersionDetail[]>;
   jobs: Job[];
@@ -461,6 +463,7 @@ function loadDb(): MockDb {
       const db = JSON.parse(raw) as MockDb;
       db.assets ??= {};
       db.dirs ??= [];
+      db.dirIcons ??= {};
       for (const note of db.notes ?? []) {
         note.public_expires_at ??= null;
       }
@@ -801,6 +804,7 @@ export const mockApi = {
           owner_name: null,
           level: 'owner',
           name: basename(dir),
+          icon: db.dirIcons?.[dir] ?? null,
           type: 'dir',
           note_id: null,
           updated_at: dirNotes.reduce((latest, item) => Math.max(latest, item.updated_at), T),
@@ -1059,6 +1063,17 @@ export const mockApi = {
     db.jobs.push({ job_id: jobId, type: 'trash_dir', status: 'done', progress: 1, total: trashed.length });
     saveDb(db);
     return { job_id: jobId };
+  },
+
+  async updateDir(input: { path: string; icon?: string | null }): Promise<{ path: string; icon: string | null }> {
+    await delay(80);
+    const db = loadDb();
+    db.dirIcons ??= {};
+    const icon = (input.icon ?? '').trim().slice(0, 8);
+    if (icon) db.dirIcons[input.path] = icon;
+    else delete db.dirIcons[input.path];
+    saveDb(db);
+    return { path: input.path, icon: icon || null };
   },
 
   async createNote(input: {

@@ -5,9 +5,9 @@ import { Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   ArrowsDownUp,
-  CloudArrowDown,
   DotsThree,
   FileText,
+  GearSix,
   Notebook,
   PencilSimple,
   Plus,
@@ -16,7 +16,6 @@ import {
   Tray,
 } from '@phosphor-icons/react';
 import { api } from '../lib/api';
-import { downloadUrl } from '../lib/format';
 import { MenuLabel } from './MenuLabel';
 import { useAuth } from '../app/AuthContext';
 import { useTaskCenter } from '../app/TaskCenter';
@@ -225,9 +224,8 @@ function MineDirNode({
   const [draft, setDraft] = useState(item.name);
   const [deleting, setDeleting] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [deleteTyped, setDeleteTyped] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportConfirm, setExportConfirm] = useState(false);
   const children = useQuery({
     queryKey: ['dirs', 'mine', userUuid, item.path, sort, sortDir],
     queryFn: () => api.getDirs({ scope: 'mine', path: item.path, sort, sort_dir: sortDir }),
@@ -268,32 +266,6 @@ function MineDirNode({
     setRenaming(true);
   }
 
-  async function exportDir() {
-    if (exporting) return;
-    setExporting(true);
-    try {
-      const result = await api.createExport({ category_path: item.path, recursive: true });
-      if (result.job_id) {
-        const jobId = result.job_id;
-        track(jobId, t('正在导出「{name}」…', { name: item.name }), () => {
-          void api
-            .getExport(jobId)
-            .then((done) => {
-              if (done.download_url) downloadUrl(done.download_url);
-            })
-            .catch(() => undefined);
-        });
-        toast(t('已开始导出笔记本'));
-      } else if (result.download_url) {
-        downloadUrl(result.download_url);
-      }
-    } catch (err) {
-      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function submitRename() {
     if (!renaming) return;
     const name = draft.trim();
@@ -327,18 +299,21 @@ function MineDirNode({
   /** 笔记本行的次要操作收进「更多」菜单，避免侧栏每行挂一排按钮。 */
   const moreMenu: MenuProps = {
     items: [
+      { key: 'manage', icon: <GearSix size={14} />, label: t('笔记本管理') },
       { key: 'rename', icon: <PencilSimple size={14} />, label: t('重命名') },
       { key: 'share', icon: <ShareNetwork size={14} />, label: t('分享') },
-      { key: 'export', icon: <CloudArrowDown size={14} />, label: t('导出'), disabled: exporting },
       { type: 'divider' },
       { key: 'delete', icon: <Trash size={14} />, label: t('删除'), danger: true },
     ],
     onClick: ({ key, domEvent }) => {
       domEvent.stopPropagation();
+      if (key === 'manage') go(`/notebooks/manage?path=${encodeURIComponent(item.path)}`);
       if (key === 'rename') startRename();
       if (key === 'share') setShareOpen(true);
-      if (key === 'export') setExportConfirm(true);
-      if (key === 'delete') setConfirming(true);
+      if (key === 'delete') {
+        setDeleteTyped('');
+        setConfirming(true);
+      }
     },
   };
 
@@ -352,7 +327,7 @@ function MineDirNode({
         refreshTree();
         if (currentDir === oldPath || currentDir.startsWith(`${oldPath}/`)) go('/notes');
       });
-      toast(t('笔记本已移入回收站'));
+      toast(t('笔记本已删除'));
     } catch (err) {
       toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
@@ -374,7 +349,7 @@ function MineDirNode({
           }
         }}
       >
-        <Notebook size={14} />
+        {item.icon ? <span className="tree-icon" aria-hidden="true">{item.icon}</span> : <Notebook size={14} />}
         {renaming ? (
           <input
             className="tree-rename"
@@ -434,28 +409,21 @@ function MineDirNode({
           <MineNoteNode key={child.path} item={child} depth={depth + 1} activeNote={activeNote} />
         ),
       )}
-      <ConfirmDialog
-        open={exportConfirm}
-        title={t('导出')}
-        body={t('确定要导出吗？')}
-        confirmText={t('导出')}
-        danger={false}
-        onConfirm={() => {
-          setExportConfirm(false);
-          void exportDir();
-        }}
-        onClose={() => setExportConfirm(false)}
-      />
-
-      <ConfirmDialog
-        open={confirming}
-        title={t('删除笔记本')}
-        body={t('「{name}」及其中的全部笔记会移入回收站，30 天内可恢复。', { name: item.name })}
-        confirmText={t('删除')}
-        busy={deleting}
-        onConfirm={() => void removeDir()}
-        onClose={() => setConfirming(false)}
-      />
+        <ConfirmDialog
+          open={confirming}
+          title={t('删除笔记本')}
+          body={t('「{name}」及其中的全部笔记会被永久删除，不会进入回收站。请输入笔记本名称确认。', { name: item.name })}
+          confirmText={t('永久删除')}
+          busy={deleting}
+          requireText={item.name}
+          typed={deleteTyped}
+          onTyped={setDeleteTyped}
+          onConfirm={() => void removeDir()}
+          onClose={() => {
+            setConfirming(false);
+            setDeleteTyped('');
+          }}
+        />
       <ShareDrawer
         open={shareOpen}
         target={{ type: 'dir', dir: item.path, title: item.name }}

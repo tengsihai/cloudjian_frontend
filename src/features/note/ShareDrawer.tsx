@@ -99,12 +99,6 @@ export function ShareDrawer({
         }
         onClose={onClose}
       >
-        <p className="caption" style={{ marginBottom: 12 }}>
-          {target.type === 'dir'
-            ? t('共享给团队成员后，对方会在「共享给我」中看到这个笔记本。')
-            : t('共享给团队成员后，对方会在「共享给我」中看到这篇笔记。')}
-        </p>
-
         <label className="label" htmlFor="share-search">{t('添加成员')}</label>
         <div className="inline-form">
           <input

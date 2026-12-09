@@ -116,6 +116,13 @@ export const realApi = {
     return res.data;
   },
 
+  async updateDir(input: { path: string; icon?: string | null }): Promise<{ path: string; icon: string | null }> {
+    const res = await request<{ path: string; icon: string | null }>('PATCH', '/dirs', {
+      body: { path: input.path, icon: input.icon ?? null },
+    });
+    return res.data;
+  },
+
   async getNotes(params: {
     category_path?: string;
     scope?: 'mine' | 'shared';
