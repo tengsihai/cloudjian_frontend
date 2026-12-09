@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from '../ui';
+import { Dropdown, IconButton, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
 import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Trash2, Users } from 'lucide-react';
 import { api } from '../lib/api';
@@ -166,15 +166,13 @@ export function AppShell() {
   );
 
   const sideToggle = (
-    <button
-      type="button"
-      className="icon-btn side-toggle"
-      aria-label={rail ? t('展开侧边栏') : t('收起侧边栏')}
-      title={rail ? t('展开侧边栏') : t('收起侧边栏')}
+    <IconButton
+      label={rail ? t('展开侧边栏') : t('收起侧边栏')}
+      className="side-toggle"
       onClick={toggleSidebar}
     >
       {rail ? <PanelLeft size={18} /> : <PanelLeft size={18} style={{ transform: 'scaleX(-1)' }} />}
-    </button>
+    </IconButton>
   );
 
   const createMenu: MenuProps = {
@@ -211,9 +209,9 @@ export function AppShell() {
 
         <div className="side-tools">
           {rail ? (
-            <button type="button" className="icon-btn" aria-label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
+            <IconButton label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
               <Search size={15} />
-            </button>
+            </IconButton>
           ) : (
             <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
               <Search size={15} />
@@ -223,9 +221,9 @@ export function AppShell() {
           )}
           {(section === 'notes' || section === 'shared') && (
             <Dropdown menu={createMenu} trigger={['click']} placement="bottomRight">
-              <button type="button" className="icon-btn side-plus" aria-label={t('新建')}>
+              <IconButton label={t('新建')} className="side-plus">
                 <Plus size={15} />
-              </button>
+              </IconButton>
             </Dropdown>
           )}
         </div>
@@ -321,9 +319,9 @@ export function AppShell() {
                 title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
                 open={langMenuOpen ? false : undefined}
               >
-                <button type="button" className="icon-btn" aria-label={t('界面语言')}>
+                <IconButton label={t('界面语言')}>
                   <Languages size={16} />
-                </button>
+                </IconButton>
               </Tooltip>
             </Dropdown>
             <Dropdown
@@ -334,9 +332,9 @@ export function AppShell() {
               onOpenChange={setThemeMenuOpen}
             >
               <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
-                <button type="button" className="icon-btn" aria-label={t('切换主题')}>
+                <IconButton label={t('切换主题')}>
                   <Contrast size={17} />
-                </button>
+                </IconButton>
               </Tooltip>
             </Dropdown>
             <span className="caption" style={{ marginLeft: 6 }}>

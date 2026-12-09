@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Button as VitreaButton } from 'vitrea-ui/button';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'tinted';
@@ -12,20 +12,17 @@ const VARIANT_MAP: Record<ButtonVariant, 'default' | 'secondary' | 'ghost' | 'de
   tinted: 'tinted',
 };
 
-export function Button({
-  variant = 'secondary',
-  size = 'sm',
-  className,
-  children,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  children?: ReactNode;
-}) {
+export const Button = forwardRef<
+  HTMLButtonElement,
+  ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: ButtonVariant;
+    size?: ButtonSize;
+    children?: ReactNode;
+  }
+>(function Button({ variant = 'secondary', size = 'sm', className, children, ...props }, ref) {
   return (
-    <VitreaButton variant={VARIANT_MAP[variant]} size={size} className={className} {...props}>
+    <VitreaButton ref={ref} variant={VARIANT_MAP[variant]} size={size} className={className} {...props}>
       {children}
     </VitreaButton>
   );
-}
+});

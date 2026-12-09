@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Button, Dropdown, Tooltip } from '../../ui';
+import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
@@ -999,22 +999,22 @@ export function NoteEditor({
               )}
               {!isLocalNew && (
                 <Tooltip title={t('版本历史')}>
-                  <button type="button" className="icon-btn" aria-label={t('版本历史')} onClick={() => setVersionOpen(true)}>
+                  <IconButton label={t('版本历史')} onClick={() => setVersionOpen(true)}>
                     <History size={16} />
-                  </button>
+                  </IconButton>
                 </Tooltip>
               )}
               {isOwner && !isLocalNew && (
                 <>
                   <Tooltip title={t('分享链接')}>
-                    <button type="button" className="icon-btn" aria-label={t('分享链接')} onClick={() => setLinkOpen(true)}>
+                    <IconButton label={t('分享链接')} onClick={() => setLinkOpen(true)}>
                       <Link size={16} />
-                    </button>
+                    </IconButton>
                   </Tooltip>
                   <Tooltip title={t('共享给内部成员')}>
-                    <button type="button" className="icon-btn" aria-label={t('共享给内部成员')} onClick={() => setShareOpen(true)}>
+                    <IconButton label={t('共享给内部成员')} onClick={() => setShareOpen(true)}>
                       <Users size={16} />
-                    </button>
+                    </IconButton>
                   </Tooltip>
                 </>
               )}
@@ -1022,23 +1022,18 @@ export function NoteEditor({
                 <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
                   <span>
                     <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-                      <button type="button" className="icon-btn" aria-label={t('更多操作')}>
+                      <IconButton label={t('更多操作')}>
                         <Ellipsis size={17} />
-                      </button>
+                      </IconButton>
                     </Dropdown>
                   </span>
                 </Tooltip>
               )}
               {isOwner && !isLocalNew && (
                 <Tooltip title={t('删除（移入回收站）')}>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={t('删除笔记')}
-                    onClick={() => setConfirmDelete(true)}
-                  >
+                  <IconButton label={t('删除笔记')} onClick={() => setConfirmDelete(true)}>
                     <Trash2 size={15} />
-                  </button>
+                  </IconButton>
                 </Tooltip>
               )}
             </div>
