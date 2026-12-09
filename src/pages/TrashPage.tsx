@@ -131,7 +131,7 @@ export function TrashPage() {
           <div className="row">
             <h2>{t('回收站')}</h2>
             <span className="sp" />
-            <button type="button" className="btn sm danger" onClick={() => setClearOpen(true)} disabled={!items.length || busy}>
+            <button type="button" className="btn sm danger" onClick={() => setClearOpen(true)} disabled={!(trash.data?.items.length) || busy}>
               {t('清空回收站')}
             </button>
           </div>
