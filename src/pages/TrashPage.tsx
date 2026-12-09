@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, FileText, Folder, Search } from 'lucide-react';
+import { Input } from 'vitrea-ui/form';
+import { Button } from '../ui';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { TrashItem } from '../lib/types';
@@ -131,15 +133,15 @@ export function TrashPage() {
           <div className="row">
             <h2>{t('回收站')}</h2>
             <span className="sp" />
-            <button type="button" className="btn sm danger" onClick={() => setClearOpen(true)} disabled={!(trash.data?.items.length) || busy}>
+            <Button type="button" variant="danger" size="sm" onClick={() => setClearOpen(true)} disabled={!(trash.data?.items.length) || busy}>
               {t('清空回收站')}
-            </button>
+            </Button>
           </div>
           <div className="list-tools">
             <label className="trash-search">
               <Search size={15} />
-              <input
-                className="field"
+              <Input
+                className="flex-1 border-0 bg-transparent"
                 value={query}
                 placeholder={t('搜索回收站')}
                 aria-label={t('搜索回收站')}
@@ -173,12 +175,12 @@ export function TrashPage() {
                 <span role="cell" className="caption">{item.operator_name || '—'}</span>
                 <span role="cell" className="caption">{formatDateTime(item.deleted_at, uiLang)}</span>
                 <div className="trash-actions" role="cell">
-                  <button type="button" className="btn sm" disabled={busy} onClick={() => void restore(item)}>
+                  <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void restore(item)}>
                     {t('恢复')}
-                  </button>
-                  <button type="button" className="btn sm danger" disabled={busy} onClick={() => setPurgeTarget(item)}>
+                  </Button>
+                  <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => setPurgeTarget(item)}>
                     {t('彻底删除')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}

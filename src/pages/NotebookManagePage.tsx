@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, CloudDownload, FileText, Notebook, Share2, Trash2 } from 'lucide-react';
+import { Input } from 'vitrea-ui/form';
+import { Button } from '../ui';
 import { api } from '../lib/api';
 import { downloadUrl, formatDateTime } from '../lib/format';
 import type { DirItem, ShareItem, TrashItem } from '../lib/types';
@@ -230,17 +232,17 @@ export function NotebookManagePage() {
               ))}
             </div>
             <label className="label" htmlFor="notebook-name">{t('名称')}</label>
-            <input
+            <Input
               id="notebook-name"
-              className="field setting-input"
+              className="setting-input w-full"
               value={draftName}
               maxLength={64}
               onChange={(event) => setDraftName(event.target.value)}
             />
             <div className="manage-actions">
-              <button type="button" className="btn primary" disabled={saving} onClick={() => void saveInfo()}>
+              <Button type="button" variant="primary" disabled={saving} onClick={() => void saveInfo()}>
                 {saving ? t('保存中…') : t('保存')}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -250,9 +252,9 @@ export function NotebookManagePage() {
             <h2>{t('共享权限')}</h2>
             <p className="caption">{t('共享后成员可在「共享给我」中访问整个笔记本。')}</p>
             <div className="manage-actions">
-              <button type="button" className="btn primary" onClick={() => setShareOpen(true)}>
+              <Button type="button" variant="primary" onClick={() => setShareOpen(true)}>
                 {t('设置共享')}
-              </button>
+              </Button>
             </div>
             {dirShares.length === 0 ? (
               <EmptyState title={t('尚未共享')} hint={t('设置共享后，成员会出现在这里。')} />
@@ -295,12 +297,12 @@ export function NotebookManagePage() {
                     <span className="manage-trash-name"><FileText size={15} />{item.name.replace(/\.md$/, '')}</span>
                     <span className="caption">{formatDateTime(item.deleted_at, uiLang)}</span>
                     <span className="manage-trash-actions">
-                      <button type="button" className="btn sm" disabled={busy} onClick={() => void restore(item)}>
+                      <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void restore(item)}>
                         {t('恢复')}
-                      </button>
-                      <button type="button" className="btn sm danger" disabled={busy} onClick={() => setPurgeTarget(item)}>
+                      </Button>
+                      <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => setPurgeTarget(item)}>
                         {t('彻底删除')}
-                      </button>
+                      </Button>
                     </span>
                   </li>
                 ))}
