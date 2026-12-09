@@ -1,19 +1,17 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Button } from './Button';
 
-export function IconButton({
-  label,
-  children,
-  className,
-  size = 'sm',
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  label: string;
-  children: ReactNode;
-  size?: 'sm' | 'xs' | 'icon';
-}) {
+export const IconButton = forwardRef<
+  HTMLButtonElement,
+  ButtonHTMLAttributes<HTMLButtonElement> & {
+    label: string;
+    children: ReactNode;
+    size?: 'sm' | 'xs' | 'icon';
+  }
+>(function IconButton({ label, children, className, size = 'sm', ...props }, ref) {
   return (
     <Button
+      ref={ref}
       type="button"
       variant="ghost"
       size={size}
@@ -25,4 +23,4 @@ export function IconButton({
       {children}
     </Button>
   );
-}
+});
