@@ -170,6 +170,8 @@ export function Dropdown({
             style={{
               top: position?.top ?? -9999,
               left: position?.left ?? -9999,
+              // Dialog 打开时 body 会被设置 pointer-events:none；菜单挂在 body 上需要自行恢复点击。
+              pointerEvents: 'auto',
               ...(menu.scrollable ? { maxHeight: 'min(70vh, 480px)', overflowY: 'auto' as const } : {}),
               visibility: position ? 'visible' : 'hidden',
             }}
