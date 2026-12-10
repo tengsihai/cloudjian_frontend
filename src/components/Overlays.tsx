@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -27,6 +27,8 @@ interface ModalProps {
   layer?: number;
   onClose?: () => void;
   dismissible?: boolean;
+  /** 允许弹窗忽略来自浮层（下拉菜单、嵌套弹窗）的 outside 交互。 */
+  onInteractOutside?: ComponentProps<typeof DialogContent>['onInteractOutside'];
 }
 
 export function Modal({
@@ -40,6 +42,7 @@ export function Modal({
   layer = 60,
   onClose,
   dismissible = true,
+  onInteractOutside,
 }: ModalProps) {
   return (
     <Dialog
@@ -51,6 +54,8 @@ export function Modal({
       <DialogContent
         hasCloseButton={dismissible ? true : undefined}
         className={className}
+        data-floating-layer="modal"
+        onInteractOutside={onInteractOutside}
         style={{ width, maxWidth: 'calc(100vw - 32px)', zIndex: layer }}
       >
         <DialogHeader>

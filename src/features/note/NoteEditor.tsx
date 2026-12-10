@@ -339,6 +339,11 @@ export function NoteEditor({
         button.className = 'md-mindmap-edit';
         button.dataset.mindmapEdit = String(index);
         button.textContent = t('编辑');
+        button.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          openMindmapRef.current(undefined, index);
+        });
         node.appendChild(button);
       });
     }, 0);
@@ -347,22 +352,6 @@ export function NoteEditor({
       destroyMindMaps(container);
     };
   }, [previewSource, previewHtml, mode, noteId, canEdit, t]);
-
-  // 预览里的「编辑」按钮：按第 N 张导图找回源码区间并打开弹窗。
-  useEffect(() => {
-    const node = previewRef.current;
-    if (!node) return undefined;
-    const onClick = (event: MouseEvent) => {
-      const button = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-mindmap-edit]');
-      if (!button) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const index = Number(button.dataset.mindmapEdit);
-      if (Number.isInteger(index)) openMindmapRef.current(undefined, index);
-    };
-    node.addEventListener('click', onClick);
-    return () => node.removeEventListener('click', onClick);
-  }, []);
 
   // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
   useEffect(() => {
