@@ -36,7 +36,8 @@ export function Modal({
   footer,
   width = 460,
   className,
-  layer = 41,
+  // vitrea 的 scrim 固定 z-50；弹层必须高于它，否则遮罩会盖住内容、无法点击。
+  layer = 60,
   onClose,
   dismissible = true,
 }: ModalProps) {

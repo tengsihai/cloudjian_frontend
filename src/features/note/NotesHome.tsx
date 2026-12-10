@@ -34,20 +34,22 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
   const [view, setView] = useState<HomeView>(readView);
   const [transfer, setTransfer] = useState<{ mode: 'move' | 'copy'; note: NoteSummary } | null>(null);
   const localDrafts = scope === 'mine' ? listLocalNotes() : [];
+  // 「共享给我」只有共享内容，不提供「最近」。
+  const activeTab: HomeTab = scope === 'shared' ? 'shared' : tab;
 
   const recent = useQuery({
     queryKey: ['notes', 'home', 'recent'],
-    queryFn: () => api.getNotes({ all: true, include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
-    enabled: tab === 'recent',
+    queryFn: () => api.getNotes({ all: true, sort: 'updated', sort_dir: 'desc', page_size: 50 }),
+    enabled: activeTab === 'recent',
   });
   const shared = useQuery({
     queryKey: ['notes', 'home', 'shared'],
     queryFn: () =>
-      api.getNotes({ scope: 'shared', include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
-    enabled: tab === 'shared',
+      api.getNotes({ scope: 'shared', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
+    enabled: activeTab === 'shared',
   });
 
-  const active = tab === 'recent' ? recent : shared;
+  const active = activeTab === 'recent' ? recent : shared;
   const items = (active.data?.items ?? []).slice(0, view === 'card' ? 24 : 50);
 
   function changeView(next: HomeView) {
@@ -148,26 +150,28 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
       )}
 
       <div className="library-bar">
-        <div className="home-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'recent'}
-            className={tab === 'recent' ? 'on' : ''}
-            onClick={() => setTab('recent')}
-          >
-            {t('最近')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'shared'}
-            className={tab === 'shared' ? 'on' : ''}
-            onClick={() => setTab('shared')}
-          >
-            {t('共享给我的')}
-          </button>
-        </div>
+        {scope === 'mine' && (
+          <div className="home-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'recent'}
+              className={activeTab === 'recent' ? 'on' : ''}
+              onClick={() => setTab('recent')}
+            >
+              {t('最近')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'shared'}
+              className={activeTab === 'shared' ? 'on' : ''}
+              onClick={() => setTab('shared')}
+            >
+              {t('共享给我的')}
+            </button>
+          </div>
+        )}
         <span className="sp" />
         {!active.isLoading && !active.isError && (
           <span className="caption num">{t('{count} 篇', { count: items.length })}</span>
@@ -212,8 +216,8 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
         <EmptyState title={t('加载失败')} hint={errorText(active.error)} />
       ) : items.length === 0 ? (
         <EmptyState
-          title={tab === 'recent' ? t('还没有笔记') : t('还没有共享给你的笔记')}
-          hint={tab === 'recent' ? t('点右上角「新建笔记」开始。') : undefined}
+          title={activeTab === 'recent' ? t('还没有笔记') : t('还没有共享给你的笔记')}
+          hint={activeTab === 'recent' ? t('点右上角「新建笔记」开始。') : undefined}
         />
       ) : view === 'card' ? (
         <div className="note-gallery">
@@ -223,7 +227,6 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
                 <FileText size={18} />
               </span>
               <b>{item.title || t('未命名笔记')}</b>
-              <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
               <span className="meta">
                 <span>{item.category_path || t('未分类')}</span>
                 <span>{formatDateTime(item.updated_at, uiLang)}</span>
@@ -249,7 +252,6 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
             >
               <div className="note-row-text">
                 <b>{item.title || t('未命名笔记')}</b>
-                <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
               </div>
               <div className="note-row-side">
                 <span>

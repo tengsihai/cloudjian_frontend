@@ -39,7 +39,7 @@
   --r-full: var(--radius-full);
   --topbar: 52px;
   --side: 224px;
-  --list: 340px;
+  --list: 300px;
   --shadow-pop: var(--shadow-menu);
   --shadow-modal: var(--shadow-glass);
   /* 功能层材质：侧栏与工具栏浮在内容之上，用系统材质而不是实色。 */
@@ -836,12 +836,12 @@ body.pane-resizing {
   position: absolute;
   top: 0;
   right: 0;
-  left: max(var(--list), 340px);
+  left: max(var(--list), 260px);
   z-index: 25;
 }
 
 .main.has-list.has-splitter .topbar {
-  left: calc(max(var(--list), 340px) + 6px);
+  left: calc(max(var(--list), 260px) + 6px);
 }
 
 .main.has-list .workbench {
@@ -940,12 +940,12 @@ body.pane-resizing {
 
 .workbench.three {
   /* 中栏给一个硬下限：选择/导出条必须单行放得下，不能靠 JS 里存的旧列宽把栏压窄。 */
-  grid-template-columns: max(var(--list), 340px) 6px minmax(0, 1fr);
+  grid-template-columns: max(var(--list), 260px) 6px minmax(0, 1fr);
 }
 
 /* 回收站是「列表 + 详情」两栏，没有可拖拽的分隔条。 */
 .workbench.two {
-  grid-template-columns: max(var(--list), 340px) minmax(0, 1fr);
+  grid-template-columns: max(var(--list), 260px) minmax(0, 1fr);
 }
 
 .note-list-pane {

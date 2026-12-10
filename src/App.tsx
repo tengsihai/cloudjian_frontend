@@ -10,7 +10,6 @@ import { NotesPage } from './pages/NotesPage';
 import { NotebookManagePage } from './pages/NotebookManagePage';
 import { PublicNotePage } from './pages/PublicNotePage';
 import { SettingsPage } from './pages/SettingsPage';
-import { TrashPage } from './pages/TrashPage';
 
 export default function App() {
   return (
@@ -28,7 +27,6 @@ export default function App() {
           <Route path="/notes/:noteId" element={<NotesPage scope="mine" />} />
           <Route path="/shared" element={<NotesPage scope="shared" />} />
           <Route path="/shared/:noteId" element={<NotesPage scope="shared" />} />
-          <Route path="/trash" element={<TrashPage />} />
           <Route path="/notebooks/manage" element={<NotebookManagePage />} />
           <Route path="/settings" element={<SettingsPage />} />
 

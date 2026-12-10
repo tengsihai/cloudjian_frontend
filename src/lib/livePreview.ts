@@ -434,6 +434,9 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   /** 光标是否落在某个语法片段里；在片段内显示原始标记便于编辑，否则就地渲染。 */
   const cursorIn = (from: number, to: number) =>
     ranges.some((range) => range.from <= to && range.to >= from);
+  /** 光标真正落在标记字符之间；停在标记末尾不算，便于列表符号立即渲染。 */
+  const cursorInside = (from: number, to: number) =>
+    ranges.some((range) => range.from < to && range.to > from);
 
   const addReplace = (from: number, to: number) => {
     if (to > from) entries.push({ from, to, decoration: Decoration.replace({}) });
@@ -665,7 +668,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       if (task) {
         const checkFrom = markerStart + task[2].length + 1;
         const checkTo = checkFrom + 3;
-        if (!cursorIn(markerStart, markerEnd)) {
+        if (!cursorInside(markerStart, markerEnd)) {
           entries.push({
             from: markerStart,
             to: markerEnd,
@@ -674,7 +677,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
             }),
           });
         }
-      } else if (/^[-*+]$/.test(list[2]) && !cursorIn(markerStart, markerEnd)) {
+      } else if (/^[-*+]$/.test(list[2]) && !cursorInside(markerStart, markerEnd)) {
         entries.push({
           from: markerStart,
           to: markerEnd,

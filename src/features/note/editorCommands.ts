@@ -1,3 +1,4 @@
+import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 /** 选区包裹：选中文本加前后标记；无选区时插入占位文本并选中。 */
@@ -25,13 +26,19 @@ function selectedLines(view: EditorView) {
 export function toggleLinePrefix(view: EditorView, prefix: string) {
   const lines = selectedLines(view);
   const allPrefixed = lines.every((line) => line.text.startsWith(prefix));
-  view.dispatch({
-    changes: lines.map((line) =>
-      allPrefixed
-        ? { from: line.from, to: line.from + prefix.length, insert: '' }
-        : { from: line.from, insert: prefix },
-    ),
-  });
+  const changes = lines.map((line) =>
+    allPrefixed
+      ? { from: line.from, to: line.from + prefix.length, insert: '' }
+      : { from: line.from, insert: prefix },
+  );
+  // 插入前缀后把光标映射到标记之后，否则光标停在前缀内部，所见即所得会继续
+  // 显示原始标记（`- `），看起来像列表没渲染。
+  const mapped = view.state.changes(changes);
+  const selection = EditorSelection.create(
+    view.state.selection.ranges.map((range) => range.map(mapped, 1)),
+    view.state.selection.mainIndex,
+  );
+  view.dispatch({ changes, selection });
   view.focus();
 }
 

@@ -73,7 +73,7 @@ export function ConflictPanel({
 
       <ConfirmDialog
         open={confirm === 'overwrite'}
-        layer={44}
+        layer={60}
         title={t('覆盖服务端')}
         body={t('服务端上其他窗口保存的内容会被你的版本覆盖，且不会保留为版本历史。确定继续吗？')}
         confirmText={t('覆盖服务端')}
@@ -83,7 +83,7 @@ export function ConflictPanel({
       />
       <ConfirmDialog
         open={confirm === 'discard'}
-        layer={44}
+        layer={60}
         title={t('放弃我的修改')}
         body={t('当前未保存的修改会被丢弃，编辑器将载入服务端最新内容。此操作无法撤销。')}
         confirmText={t('放弃我的修改')}

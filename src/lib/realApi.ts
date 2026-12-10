@@ -177,7 +177,7 @@ export const realApi = {
     share_id?: string | null;
     content?: string;
     tags?: string[];
-  }): Promise<NoteSummary & { share_id: string | null }> {
+  }): Promise<NoteSummary & { share_id: string | null; detail: NoteDetail & { etag: string } }> {
     const created = await request<{ note_id: string; share_id: string | null }>('POST', '/notes', {
       body: {
         title: input.title,
@@ -188,7 +188,7 @@ export const realApi = {
       },
     });
     const detail = await this.getNote(created.data.note_id);
-    return { ...asSummary(detail), share_id: created.data.share_id };
+    return { ...asSummary(detail), share_id: created.data.share_id, detail };
   },
 
   async saveNote(

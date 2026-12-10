@@ -153,7 +153,7 @@ export function PublicShareDialog({
 
       <ConfirmDialog
         open={revoking}
-        layer={46}
+        layer={60}
         title={t('停止分享')}
         body={t('停止后链接立即失效，已经打开页面的人刷新后将无法继续查看。')}
         confirmText={t('停止分享')}
