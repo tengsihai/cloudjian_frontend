@@ -807,6 +807,9 @@ export function NoteEditor({
     }
     if (view) {
       insertBlock(view, block);
+    } else if (mindMapEdit) {
+      // 预览模式没有 CodeMirror 实例，直接按原区间替换正文。
+      setContent((prev) => `${prev.slice(0, mindMapEdit.from)}${block}${prev.slice(mindMapEdit.to)}`);
     } else {
       setContent((prev) => `${prev}${prev ? '\n\n' : ''}${block}\n`);
     }
