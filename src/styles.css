@@ -3567,7 +3567,7 @@ input[type="checkbox"] {
 }
 
 .mindmap-select {
-  min-width: 96px;
+  min-width: 84px;
   height: 30px;
   font-size: 12px;
 }
@@ -3585,7 +3585,7 @@ input[type="checkbox"] {
 }
 
 .mindmap-search input {
-  width: 120px;
+  width: 96px;
   border: 0;
   outline: 0;
   background: transparent;
