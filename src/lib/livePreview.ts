@@ -14,11 +14,37 @@ import { sanitizeInlineHtml } from './markdown';
 import { parseMindMapDoc, sanitizeMindMapDoc } from './mindmap';
 import { createMindMap } from './mindmapView';
 import type MindMap from 'simple-mind-map';
+import { __iconNode as maximizeIconNode } from 'lucide-react/dist/esm/icons/maximize-2.js';
+import { __iconNode as xIconNode } from 'lucide-react/dist/esm/icons/x.js';
 
 export interface LivePreviewHandlers {
   noteId: string;
   onFullscreen: (src: string, alt: string) => void;
   onDelete: (src: string, alt: string, assetId: string | null) => void;
+}
+
+type IconNode = ReadonlyArray<readonly [string, Record<string, string>]>;
+
+/** 把 lucide 的 iconNode 渲染成独立 SVG，供 CodeMirror widget 这类非 React DOM 使用。 */
+function iconSvg(node: IconNode, size = 14) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  node.forEach(([tag, attrs]) => {
+    const child = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attrs).forEach(([key, value]) => {
+      if (key !== 'key') child.setAttribute(key, value);
+    });
+    svg.appendChild(child);
+  });
+  return svg;
 }
 
 interface Entry {
@@ -308,7 +334,7 @@ class ImageWidget extends WidgetType {
     actions.className = 'cm-lp-image-actions';
     const full = document.createElement('button');
     full.type = 'button';
-    full.textContent = '⤢';
+    full.replaceChildren(iconSvg(maximizeIconNode));
     full.title = localize('全屏预览');
     full.setAttribute('aria-label', localize('全屏预览'));
     full.addEventListener('mousedown', (event) => event.preventDefault());
@@ -319,7 +345,7 @@ class ImageWidget extends WidgetType {
     });
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.textContent = '✕';
+    remove.replaceChildren(iconSvg(xIconNode));
     remove.title = localize('删除图片');
     remove.setAttribute('aria-label', localize('删除图片'));
     remove.addEventListener('mousedown', (event) => event.preventDefault());

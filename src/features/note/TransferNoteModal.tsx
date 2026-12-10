@@ -5,7 +5,7 @@ import type { NoteSummary } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { Modal } from '../../components/Overlays';
-import { Button } from '../../ui';
+import { Button, SelectField } from '../../ui';
 
 /** 递归拉取当前用户的全部笔记本路径（mock/真实接口都只按层返回目录）。 */
 async function collectNotebooks(path = '', depth = 0): Promise<string[]> {
@@ -119,7 +119,7 @@ export function TransferNoteModal({
         </div>
         <div>
           <label className="label" htmlFor="transfer-target">{t('目标笔记本')}</label>
-          <select
+          <SelectField
             id="transfer-target"
             className="lq-field"
             value={target}
@@ -130,7 +130,7 @@ export function TransferNoteModal({
             {notebooks.map((path) => (
               <option key={path} value={path}>{path}</option>
             ))}
-          </select>
+          </SelectField>
           <p className="caption" style={{ marginTop: 5 }}>
             {mode === 'move'
               ? t('移动后原位置的这篇笔记会被移走，分享链接保持不变。')

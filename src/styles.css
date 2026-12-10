@@ -393,6 +393,12 @@ body {
   line-height: 19px;
 }
 
+.chip > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .field {
   width: 100%;
   min-height: 30px;
@@ -414,20 +420,31 @@ body {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-/* 下拉统一成系统 chevron，去掉各浏览器自带的箭头。 */
+/* 原生 select 统一外观；箭头由 SelectField 里的 lucide ChevronDown 提供。 */
 select.field,
 select.select {
   padding-right: 28px;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236e6e73' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  background-size: 10px 6px;
 }
 
-[data-theme="dark"] select.field,
-[data-theme="dark"] select.select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23aeaeb2' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+.select-field {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+}
+
+.select-field > select {
+  appearance: none;
+  padding-right: 28px;
+}
+
+.select-field-chevron {
+  position: absolute;
+  right: 9px;
+  color: var(--ink-3);
+  pointer-events: none;
 }
 
 textarea.field {
@@ -715,7 +732,10 @@ body.pane-resizing {
 }
 
 .tree-caret {
+  display: inline-flex;
   width: 14px;
+  align-items: center;
+  justify-content: center;
   color: var(--ink-3);
   font-size: 11px;
 }
@@ -2173,6 +2193,11 @@ body.pane-resizing {
   border-bottom: 1px solid var(--subtle);
 }
 
+.palette-input > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
 .palette-input input {
   flex: 1;
   border: 0;
@@ -3555,12 +3580,13 @@ input[type="checkbox"] {
 }
 
 .menu-check {
+  display: inline-flex;
   flex: 0 0 14px;
   width: 14px;
+  align-items: center;
   color: var(--accent);
   font-size: 12px;
   line-height: 1;
-  text-align: left;
 }
 
 .menu-text {
@@ -3609,8 +3635,11 @@ input[type="checkbox"] {
 }
 
 .new-note-dir-check {
+  display: inline-flex;
   flex: 0 0 14px;
   width: 14px;
+  align-items: center;
+  justify-content: center;
   color: var(--accent);
 }
 
@@ -3618,6 +3647,12 @@ input[type="checkbox"] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* ── 编辑器：右上角编辑入口 ── */
@@ -3833,8 +3868,11 @@ input[type="checkbox"] {
 }
 
 .cm-lp-image-actions button {
+  display: inline-flex;
   width: 24px;
   height: 24px;
+  align-items: center;
+  justify-content: center;
   border-radius: 6px;
   background: rgba(20, 24, 30, 0.72);
   color: var(--on-accent);
@@ -3859,8 +3897,11 @@ input[type="checkbox"] {
 }
 
 .md-image-actions button {
+  display: inline-flex;
   width: 28px;
   height: 28px;
+  align-items: center;
+  justify-content: center;
   border-radius: 6px;
   color: var(--ink-2);
   font-size: var(--text-body);

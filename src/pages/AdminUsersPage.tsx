@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, IconButton, Table } from '../ui';
+import { Button, Dropdown, IconButton, SelectField, Table } from '../ui';
 import { Input } from 'vitrea-ui/form';
 import type { MenuProps, TableColumnsType } from '../ui';
 import { Ellipsis, Search, Plus } from 'lucide-react';
@@ -212,13 +212,13 @@ export function AdminUsersPage() {
             onChange={(event) => setQ(event.target.value)}
           />
         </div>
-        <select className="select" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+        <SelectField className="select" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
           <option value="">{t('全部状态')}</option>
           <option value="active">{t('正常')}</option>
           <option value="disabled">{t('已禁用')}</option>
           <option value="FORCE_CHANGE_PASSWORD">{t('待改密')}</option>
           <option value="deleting">{t('删除中')}</option>
-        </select>
+        </SelectField>
         <span className="sp" />
         <span className="caption">{t('第 {page} 页', { page })}</span>
         <Button type="button" variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((prev) => prev - 1)}>
@@ -452,10 +452,10 @@ function CreateUserModal({
         </div>
         <div>
           <span className="label">{t('角色')}</span>
-          <select className="lq-field" value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'user')}>
+          <SelectField className="lq-field" value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'user')}>
             <option value="user">{t('成员')}</option>
             <option value="admin">{t('管理员')}</option>
-          </select>
+          </SelectField>
         </div>
       </div>
     </Modal>

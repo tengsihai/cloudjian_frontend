@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Table, Tooltip } from '../ui';
+import { Button, SelectField, Table, Tooltip } from '../ui';
 import { Input } from 'vitrea-ui/form';
 import type { TableColumnsType } from '../ui';
-import { Settings, LockKeyhole, CircleHelp, Type } from 'lucide-react';
+import { Check, Circle, Settings, LockKeyhole, CircleHelp, Type } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import type { AccessLogItem, EditorMode, ListSort, Profile, Theme, UiLang } from '../lib/types';
@@ -196,7 +196,7 @@ export function SettingsPage() {
                 <h2>{t('外观与语言')}</h2>
                 <div className="settings-card">
                   <SettingRow label={t('界面语言')}>
-                    <select
+                    <SelectField
                       className="lq-field setting-select"
                       value={draft.ui_lang}
                       onChange={(event) => {
@@ -208,10 +208,10 @@ export function SettingsPage() {
                       {LANG_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>{option.label}</option>
                       ))}
-                    </select>
+                    </SelectField>
                   </SettingRow>
                   <SettingRow label={t('时区')}>
-                    <select
+                    <SelectField
                       className="lq-field setting-select"
                       value={draft.tz}
                       onChange={(event) => setDraft({ ...draft, tz: event.target.value })}
@@ -219,7 +219,7 @@ export function SettingsPage() {
                       {TZ_OPTIONS.map((option) => (
                         <option key={option} value={option}>{option}</option>
                       ))}
-                    </select>
+                    </SelectField>
                   </SettingRow>
                   <SettingRow label={t('主题')}>
                     <div className="seg theme-seg" role="group" aria-label={t('主题')}>
@@ -249,7 +249,7 @@ export function SettingsPage() {
               <h2>{t('编辑器与列表')}</h2>
               <div className="settings-card">
                 <SettingRow label={t('默认编辑模式')}>
-                  <select
+                  <SelectField
                     className="lq-field setting-select"
                     value={draft.editor_mode}
                     onChange={(event) => setDraft({ ...draft, editor_mode: event.target.value as EditorMode })}
@@ -257,10 +257,10 @@ export function SettingsPage() {
                     <option value="wysiwyg">{t('所见即所得')}</option>
                     <option value="sv">{t('分屏')}</option>
                     <option value="ir">{t('代码编辑')}</option>
-                  </select>
+                  </SelectField>
                 </SettingRow>
                 <SettingRow label={t('列表默认排序')}>
-                  <select
+                  <SelectField
                     className="lq-field setting-select"
                     value={draft.list_sort}
                     onChange={(event) => setDraft({ ...draft, list_sort: event.target.value as ListSort })}
@@ -268,10 +268,10 @@ export function SettingsPage() {
                     <option value="updated">{t('更新时间')}</option>
                     <option value="created">{t('创建时间')}</option>
                     <option value="title">{t('标题')}</option>
-                  </select>
+                  </SelectField>
                 </SettingRow>
                 <SettingRow label={t('每页条数')}>
-                  <select
+                  <SelectField
                     className="lq-field setting-select"
                     value={draft.page_size}
                     onChange={(event) =>
@@ -281,7 +281,7 @@ export function SettingsPage() {
                     <option value={20}>20</option>
                     <option value={50}>50</option>
                     <option value={100}>100</option>
-                  </select>
+                  </SelectField>
                 </SettingRow>
               </div>
             </section>
@@ -516,8 +516,9 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
 
 function Rule({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
-    <li className="caption" style={{ color: ok ? 'var(--success-ink)' : 'var(--ink-3)' }}>
-      {ok ? '✓' : '○'} {children}
+    <li className="caption rule" style={{ color: ok ? 'var(--success-ink)' : 'var(--ink-3)' }}>
+      {ok ? <Check size={13} aria-hidden /> : <Circle size={13} aria-hidden />}
+      <span>{children}</span>
     </li>
   );
 }

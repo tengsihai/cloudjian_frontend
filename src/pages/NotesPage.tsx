@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/events';
 import { errorText, useToast } from '../app/ToastContext';
@@ -239,7 +240,9 @@ function NewNoteModal({
                 className={`new-note-dir${targetDir === item.path ? ' on' : ''}`}
                 onClick={() => setTargetDir(item.path)}
               >
-                <span className="new-note-dir-check">{targetDir === item.path ? '✓' : ''}</span>
+                <span className="new-note-dir-check">
+                  {targetDir === item.path ? <Check size={14} aria-hidden /> : null}
+                </span>
                 <span className="new-note-dir-text">{item.path}</span>
               </button>
             ))}
@@ -253,7 +256,9 @@ function NewNoteModal({
               className={`new-note-dir${targetDir === '' ? ' on' : ''}`}
               onClick={() => setTargetDir('')}
             >
-              <span className="new-note-dir-check">{targetDir === '' ? '✓' : ''}</span>
+              <span className="new-note-dir-check">
+                {targetDir === '' ? <Check size={14} aria-hidden /> : null}
+              </span>
               <span className="new-note-dir-text">{t('未分类（根层）')}</span>
             </button>
           </div>

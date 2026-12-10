@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate } from '../lib/events';
 import type { SearchHit } from '../lib/types';
@@ -95,7 +96,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
       <div className="scrim" onClick={onClose} />
       <div className="palette" role="dialog" aria-modal="true">
         <div className="palette-input">
-          <span aria-hidden>⌕</span>
+          <Search size={16} aria-hidden />
           <input
             ref={inputRef}
             value={value}

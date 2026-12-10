@@ -10,7 +10,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from '../../ui';
-import { ArrowLeftRight, History, CloudDownload, Copy, Ellipsis, Eye, FileText, Save, Image, Info, Link, Pencil, Trash2, Users } from 'lucide-react';
+import { ArrowLeftRight, History, CloudDownload, Copy, Ellipsis, Eye, FileText, Maximize2, Save, Image, Info, Link, Pencil, Trash2, Users, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -978,7 +978,7 @@ export function NoteEditor({
                       setDirty(true);
                     }}
                   >
-                    ✕
+                    <X size={13} />
                   </button>
                 )}
               </span>
@@ -1206,7 +1206,7 @@ export function NoteEditor({
               setActiveImage(null);
             }}
           >
-            ⤢
+            <Maximize2 size={15} />
           </button>
           <button
             type="button"
@@ -1214,7 +1214,7 @@ export function NoteEditor({
             disabled={imageBusy}
             onClick={() => void deleteImageReference(activeImage.src, activeImage.assetId)}
           >
-            ✕
+            <X size={15} />
           </button>
         </div>
       )}
