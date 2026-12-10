@@ -114,16 +114,20 @@ export function NoteEditor({
     Boolean((location.state as { editNew?: boolean } | null)?.editNew),
   );
 
-  const [loaded, setLoaded] = useState(false);
+  // 本地新笔记保存后会先写入详情缓存再切到真实 id；从列表进入时也可能已有缓存。
+  // 用缓存做初始值，切换 id 时不会先闪一屏空编辑器或骨架屏。
+  const cachedNote = isLocalNew ? undefined : queryClient.getQueryData<LoadedNote>(['note', noteId]);
+
+  const [loaded, setLoaded] = useState(Boolean(cachedNote));
   const [localMeta, setLocalMeta] = useState<LocalNewNote | null>(() => (isLocalNoteId(noteId) ? readLocalNote(noteId) : null));
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(cachedNote?.title ?? '');
   // 标题输入中的实时值；为空时标题仍由正文第一行推导。
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
-  const [content, setContent] = useState('');
-  const [tags, setTags] = useState<string[]>([]);
-  const [etag, setEtag] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState(0);
-  const [version, setVersion] = useState(1);
+  const [content, setContent] = useState(cachedNote?.content ?? '');
+  const [tags, setTags] = useState<string[]>(cachedNote?.tags ?? []);
+  const [etag, setEtag] = useState<string | null>(cachedNote?.etag ?? null);
+  const [updatedAt, setUpdatedAt] = useState(cachedNote?.updated_at ?? 0);
+  const [version, setVersion] = useState(cachedNote?.version ?? 1);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -153,6 +157,12 @@ export function NoteEditor({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [exportConfirm, setExportConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // 保存是异步的：响应回来时若用户已继续输入，不能用旧快照覆盖编辑器。
+  const latestRef = useRef({ title: '', content: '', tags: [] as string[] });
+  latestRef.current = { title: (titleDraft ?? title).trim(), content, tags };
+  // 自动保存只在输入停顿后才触发，避免在连续键入中途发起保存。
+  const lastEditRef = useRef(0);
 
   const noteQuery = useQuery({
     queryKey: ['note', noteId],
@@ -405,15 +415,24 @@ export function NoteEditor({
     setSaveError(null);
     try {
       const result = await api.saveNote(noteId, input);
+      // 保存期间又输入了新内容时，不能把旧快照写回编辑器（会吞字、顶回光标）；
+      // 此时保留最新内容并继续标脏，等下一次保存。
+      const latest = latestRef.current;
+      const unchanged =
+        latest.content === input.content &&
+        latest.title === input.title.trim() &&
+        latest.tags.join('\u0000') === input.tags.join('\u0000');
       setEtag(result.etag);
       setUpdatedAt(result.updated_at);
       setVersion(result.version);
-      setTitle(input.title);
-      setContent(input.content);
-      setTags(input.tags);
-      setDirty(false);
-      setDraft(null);
-      localStorage.removeItem(draftKey);
+      if (unchanged) {
+        setTitle(input.title);
+        setContent(input.content);
+        setTags(input.tags);
+        setDirty(false);
+        setDraft(null);
+        localStorage.removeItem(draftKey);
+      }
       // 保存成功后必须同步笔记详情缓存，否则离开再回来会命中旧的 ETag，下次保存误报 412
       queryClient.setQueryData<LoadedNote>(['note', noteId], (prev) =>
         prev
@@ -457,6 +476,7 @@ export function NoteEditor({
 
   /** 标题只改标题字段，不再把 `# 标题` 写进正文。 */
   function changeTitle(value: string) {
+    lastEditRef.current = Date.now();
     setTitleDraft(value);
     setDirty(true);
   }
@@ -510,20 +530,52 @@ export function NoteEditor({
     }
     setSaving(true);
     setSaveError(null);
+    const snapshot = latestRef.current;
     try {
       const created = await api.createNote({
-        title: nextTitle,
+        title: nextTitle || snapshot.title,
         category_path: localMeta.category_path,
         share_id: localMeta.share_id,
-        content,
-        tags,
+        content: snapshot.content,
+        tags: snapshot.tags,
       });
+      let detail = created.detail;
+      // 创建请求期间可能又输入了内容；补存一次，避免首屏内容落后于编辑器。
+      const after = latestRef.current;
+      if (
+        after.content !== detail.content ||
+        after.title !== detail.title ||
+        after.tags.join('\u0000') !== detail.tags.join('\u0000')
+      ) {
+        const nextTitleAfter = after.title || detail.title;
+        try {
+          const saved = await api.saveNote(created.note_id, {
+            title: nextTitleAfter,
+            content: after.content,
+            tags: after.tags,
+            etag: detail.etag,
+          });
+          detail = {
+            ...detail,
+            title: nextTitleAfter,
+            content: after.content,
+            tags: after.tags,
+            etag: saved.etag,
+            version: saved.version,
+            updated_at: saved.updated_at,
+          };
+        } catch {
+          detail = { ...detail, title: nextTitleAfter, content: after.content, tags: after.tags };
+        }
+      }
       removeLocalNote(noteId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['shares'] }),
       ]);
+      // 先把详情写进缓存：编辑器切到真实 id 时直接渲染，不会闪骨架屏。
+      queryClient.setQueryData(['note', created.note_id], detail);
       const base = location.pathname.split('/').slice(0, -1).join('/');
       navigate(`${base}/${created.note_id}${location.search}`, {
         replace: true,
@@ -563,7 +615,8 @@ export function NoteEditor({
   useEffect(() => {
     if (!loaded || !canEdit) return undefined;
     const id = window.setInterval(() => {
-      if (dirty) void saveRef.current();
+      // 只在停顿 3 秒后自动保存，避免连续输入时被保存响应打断。
+      if (dirty && Date.now() - lastEditRef.current > 3_000) void saveRef.current();
     }, 60_000);
     return () => window.clearInterval(id);
   }, [loaded, canEdit, dirty]);
@@ -655,6 +708,7 @@ export function NoteEditor({
       toast(t('单篇笔记最多 20 个标签'), 'error');
       return;
     }
+    lastEditRef.current = Date.now();
     setTags((prev) => [...prev, value]);
     setDirty(true);
   }
@@ -915,6 +969,7 @@ export function NoteEditor({
                     aria-label={t('删除标签 {tag}', { tag })}
                     style={{ color: 'var(--ink-3)' }}
                     onClick={() => {
+                      lastEditRef.current = Date.now();
                       setTags((prev) => prev.filter((entry) => entry !== tag));
                       setDirty(true);
                     }}
@@ -946,6 +1001,7 @@ export function NoteEditor({
                     setTagInput('');
                   }
                   if (event.key === 'Backspace' && !tagInput && tags.length > 0) {
+                    lastEditRef.current = Date.now();
                     setTags((prev) => prev.slice(0, -1));
                     setDirty(true);
                   }
@@ -1107,6 +1163,7 @@ export function NoteEditor({
                     viewRef.current = view;
                   }}
                   onChange={(value) => {
+                    lastEditRef.current = Date.now();
                     setContent(value);
                     setDirty(true);
                   }}

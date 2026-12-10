@@ -161,7 +161,7 @@ export function ShareDrawer({
 
       <ConfirmDialog
         open={!!revoking}
-        layer={46}
+        layer={60}
         title={t('撤销共享')}
         body={t('撤销后对方将失去访问权限，最长 15 分钟后生效。对方正在编辑的内容会保留。')}
         confirmText={t('撤销共享')}

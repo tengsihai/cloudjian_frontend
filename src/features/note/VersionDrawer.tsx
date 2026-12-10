@@ -164,7 +164,7 @@ export function VersionDrawer({
 
       <ConfirmDialog
         open={rollbackTs !== null}
-        layer={46}
+        layer={60}
         title={t('回滚版本')}
         body={t('回滚前会先自动保存当前内容为新版本。回滚后这篇笔记的版本号会继续增加。')}
         confirmText={t('回滚')}
@@ -174,7 +174,7 @@ export function VersionDrawer({
       />
       <ConfirmDialog
         open={deleteTs !== null}
-        layer={46}
+        layer={60}
         title={t('删除版本')}
         body={t('删除后这个历史版本无法恢复，当前正文不受影响。')}
         confirmText={t('删除版本')}

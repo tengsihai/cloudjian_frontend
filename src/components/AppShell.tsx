@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, IconButton, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
-import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Trash2, Users } from 'lucide-react';
-import { api } from '../lib/api';
+import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
@@ -34,7 +32,7 @@ export function AppShell() {
     localStorage.getItem('cloudjian.sidebar.collapsed') === '1' ? 76 : 216,
     76,
     () => {
-      const list = Number(localStorage.getItem('cloudjian.layout.list')) || 336;
+      const list = Number(localStorage.getItem('cloudjian.layout.list')) || 300;
       return Math.max(76, Math.min(360, window.innerWidth - list - 480 - 12));
     },
   );
@@ -49,8 +47,6 @@ export function AppShell() {
     sideWidth.setWidth(rail ? 216 : 76);
   }
 
-  const trash = useQuery({ queryKey: ['trash', 'count'], queryFn: () => api.getTrash({ depth: 0 }) });
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -64,7 +60,6 @@ export function AppShell() {
 
   const section = useMemo(() => {
     if (location.pathname.startsWith('/shared')) return 'shared';
-    if (location.pathname.startsWith('/trash')) return 'trash';
     if (location.pathname.startsWith('/settings')) return 'settings';
     if (location.pathname.startsWith('/admin')) return 'admin';
     return 'notes';
@@ -77,7 +72,7 @@ export function AppShell() {
   const hasSplitter =
     (section === 'notes' || section === 'shared') &&
     Boolean(new URLSearchParams(location.search).get('dir'));
-  const hasList = hasSplitter || section === 'trash';
+  const hasList = hasSplitter;
 
   const langMenu: MenuProps = {
     items: (Object.keys(LANG_LABEL) as UiLang[]).map((key) => ({
@@ -145,7 +140,6 @@ export function AppShell() {
   };
 
   const isAdmin = session?.user.role === 'admin';
-  const trashCount = trash.data?.total ?? 0;
   const userAvatar = (
     <Dropdown menu={userMenu} trigger={['click']} placement={rail ? 'topLeft' : 'bottomRight'}>
       <button
@@ -247,17 +241,6 @@ export function AppShell() {
           >
             <Share2 size={15} />
             <span className="nav-label">{t('共享给我')}</span>
-          </Link>
-          <Link
-            to="/trash"
-            className={section === 'trash' ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <Trash2 size={15} />
-            <span className="nav-label">{t('回收站')}</span>
-            {!rail && <span className="count">{trashCount}</span>}
           </Link>
           {isAdmin && (
             <Link

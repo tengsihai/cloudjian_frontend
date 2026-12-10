@@ -9,11 +9,13 @@ import { CLIENT_ID, USER_POOL_ID, useCognito } from './config';
 import type { Role, SessionUser } from './types';
 
 const AUTH_KEY = ['cloudjian', 'auth', 'v1'].join('.');
+/** 供多标签页通过 storage 事件同步登录态。 */
+export const AUTH_STORAGE_KEY = AUTH_KEY;
 
 export interface AuthSession {
   accessToken: string;
   idToken: string;
-  /** Cognito RefreshToken；用于 14 天滑动续期。 */
+  /** Cognito RefreshToken；用于自动续期 AccessToken，有效期自登录起固定 14 天。 */
   refreshToken?: string;
   expiresAt: number;
   user: SessionUser;
@@ -186,43 +188,78 @@ function publishSession(session: AuthSession): AuthSession {
   return session;
 }
 
-/** 用 RefreshToken 换新 AccessToken；Cognito 开启轮换后同时拿到新的 RefreshToken。 */
+type LocksLike = {
+  request: <T>(name: string, task: () => Promise<T>) => Promise<T>;
+};
+
+/** 同一浏览器多个标签页共用一份 RefreshToken；轮换时用 Web Locks 串行化，避免互相作废。 */
+function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks = (navigator as unknown as { locks?: LocksLike }).locks;
+  return locks ? locks.request('cloudjian:auth:refresh', task) : task();
+}
+
+/** 用 RefreshToken 换新 AccessToken（当前用户池关闭轮换，走 REFRESH_TOKEN_AUTH）。 */
 export async function refreshSession(): Promise<AuthSession | null> {
   if (refreshInFlight) return refreshInFlight;
-  const stored = getSession();
-  if (!stored?.refreshToken) return null;
+  const base = getSession();
+  if (!base?.refreshToken) return null;
 
-  if (!pool) {
-    const account = DEMO_ACCOUNTS[stored.user.username];
-    if (!account) return null;
-    const next: AuthSession = {
-      ...stored,
-      accessToken: encodeDemoToken(account.user),
-      idToken: encodeDemoToken(account.user),
-      expiresAt: Date.now() + 20 * 60 * 60 * 1000,
-    };
-    return publishSession(next);
-  }
+  const run = async (): Promise<AuthSession | null> => {
+    // 等锁期间别的标签页可能已完成轮换，直接采用它的新会话，避免二次轮换。
+    const stored = getSession();
+    if (!stored?.refreshToken) return null;
+    if (stored.accessToken !== base.accessToken && stored.expiresAt > Date.now()) return stored;
 
-  refreshInFlight = new Promise<AuthSession | null>((resolve) => {
-    const user = new CognitoUser({ Username: stored.user.username, Pool: pool });
-    const refreshToken = new CognitoRefreshToken({ RefreshToken: stored.refreshToken! });
-    user.refreshSession(refreshToken, (err, session) => {
-      if (err || !session) {
-        resolve(null);
-        return;
-      }
-      try {
-        user.setSignInUserSession(session);
-        resolve(publishSession(sessionFromCognito(user)));
-      } catch {
-        resolve(null);
-      }
+    if (!pool) {
+      const account = DEMO_ACCOUNTS[stored.user.username];
+      if (!account) return null;
+      const next: AuthSession = {
+        ...stored,
+        accessToken: encodeDemoToken(account.user),
+        idToken: encodeDemoToken(account.user),
+        expiresAt: Date.now() + 20 * 60 * 60 * 1000,
+      };
+      return publishSession(next);
+    }
+
+    return new Promise<AuthSession | null>((resolve) => {
+      const user = new CognitoUser({ Username: stored.user.username, Pool: pool });
+      const refreshToken = new CognitoRefreshToken({ RefreshToken: stored.refreshToken! });
+      user.refreshSession(refreshToken, (err, session) => {
+        if (err || !session) {
+          resolve(null);
+          return;
+        }
+        try {
+          user.setSignInUserSession(session);
+          resolve(publishSession(sessionFromCognito(user)));
+        } catch {
+          resolve(null);
+        }
+      });
     });
-  }).finally(() => {
-    refreshInFlight = null;
-  });
+  };
+
+  refreshInFlight = withRefreshLock(run)
+    .catch(() => null)
+    .finally(() => {
+      refreshInFlight = null;
+    });
   return refreshInFlight;
+}
+
+/**
+ * 业务接口 401 兜底：先看别的标签页是否已续期；否则主动换一次 token。
+ * 返回可直接重试的新 token；拿不到说明 refresh token 已失效，应由调用方登出。
+ */
+export async function recoverSession(usedToken: string | null): Promise<string | null> {
+  const current = getSession();
+  if (current && current.accessToken !== usedToken) return current.accessToken;
+  const refreshed = await refreshSession();
+  if (refreshed) return refreshed.accessToken;
+  const again = getSession();
+  if (again && again.accessToken !== usedToken) return again.accessToken;
+  return null;
 }
 
 /** 供请求前调用：access token 快到期或已过期时自动续期。 */

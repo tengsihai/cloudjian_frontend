@@ -1081,7 +1081,7 @@ export const mockApi = {
     share_id?: string | null;
     content?: string;
     tags?: string[];
-  }): Promise<NoteSummary & { share_id: string | null }> {
+  }): Promise<NoteSummary & { share_id: string | null; detail: NoteDetail & { etag: string } }> {
     await delay();
     const db = loadDb();
     let owner = db.me.user_uuid;
@@ -1129,7 +1129,11 @@ export const mockApi = {
     };
     db.notes.push(created);
     saveDb(db);
-    return { ...toSummary(db, created, share), share_id: share?.share_id ?? null };
+    return {
+      ...toSummary(db, created, share),
+      share_id: share?.share_id ?? null,
+      detail: { ...toDetail(db, created, share), etag: created.etag },
+    };
   },
 
   async saveNote(
