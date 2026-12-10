@@ -343,7 +343,7 @@ export function MindMapToolbar({
           </button>
         </Tooltip>
         <span className="mindmap-toolbar-sep" />
-        <Dropdown menu={{ items: iconMenu, onClick: ({ key }) => toggleIcon(key) }} placement="bottomLeft">
+        <Dropdown menu={{ items: iconMenu, onClick: ({ key }) => toggleIcon(key), scrollable: true }} placement="bottomLeft">
           <button type="button" className="mindmap-tool" aria-label={t('图标')} title={t('图标')} disabled={!selection}>
             <Smile size={15} />
           </button>
