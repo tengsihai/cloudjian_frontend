@@ -28,6 +28,7 @@ export interface MenuProps {
 export function Dropdown({
   menu,
   children,
+  trigger,
   placement = 'bottomRight',
   open,
   onOpenChange,
@@ -44,6 +45,21 @@ export function Dropdown({
   const triggerRef = useRef<HTMLElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  // 悬浮触发：进入触发器即展开；离开后留一点时间给指针移进菜单。
+  const hoverEnabled = trigger?.includes('hover') ?? false;
+  const closeTimer = useRef<number | null>(null);
+  const clearCloseTimer = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const scheduleClose = () => {
+    if (!hoverEnabled) return;
+    clearCloseTimer();
+    closeTimer.current = window.setTimeout(() => setOpen(false), 150);
+  };
+  useEffect(() => () => clearCloseTimer(), []);
 
   function setOpen(next: boolean) {
     onOpenChange?.(next);
@@ -104,27 +120,50 @@ export function Dropdown({
     setOpen(!isOpen);
   }
 
-  const trigger = isValidElement(children)
-    ? cloneElement(children as ReactElement<{ onClick?: (event: React.MouseEvent) => void }>, {
-        ref: (node: HTMLElement | null) => {
-          triggerRef.current = node;
-        },
-        onClick: (event: React.MouseEvent) => {
-          (children as ReactElement<{ onClick?: (event: React.MouseEvent) => void }>).props.onClick?.(event);
-          if (!event.defaultPrevented) toggle();
-        },
-      } as never)
+  const triggerNode = isValidElement(children)
+    ? cloneElement(
+        children as ReactElement<{
+          onClick?: (event: React.MouseEvent) => void;
+          onMouseEnter?: (event: React.MouseEvent) => void;
+          onMouseLeave?: (event: React.MouseEvent) => void;
+        }>,
+        {
+          ref: (node: HTMLElement | null) => {
+            triggerRef.current = node;
+          },
+          onClick: (event: React.MouseEvent) => {
+            (children as ReactElement<{ onClick?: (event: React.MouseEvent) => void }>).props.onClick?.(event);
+            if (event.defaultPrevented) return;
+            clearCloseTimer();
+            // 悬浮触发时点击只负责展开，避免鼠标还停在按钮上就被 toggle 关掉。
+            if (hoverEnabled) setOpen(true);
+            else toggle();
+          },
+          onMouseEnter: (event: React.MouseEvent) => {
+            (children as ReactElement<{ onMouseEnter?: (event: React.MouseEvent) => void }>).props.onMouseEnter?.(event);
+            if (!hoverEnabled) return;
+            clearCloseTimer();
+            setOpen(true);
+          },
+          onMouseLeave: (event: React.MouseEvent) => {
+            (children as ReactElement<{ onMouseLeave?: (event: React.MouseEvent) => void }>).props.onMouseLeave?.(event);
+            scheduleClose();
+          },
+        } as never,
+      )
     : children;
 
   return (
     <>
-      {trigger}
+      {triggerNode}
       {isOpen &&
         createPortal(
           <div
             ref={menuRef}
             role="menu"
             className="lq-glass fixed z-[60] min-w-[180px] rounded-[10px] border border-[var(--separator)] p-1 shadow-[var(--shadow-menu)]"
+            onMouseEnter={clearCloseTimer}
+            onMouseLeave={scheduleClose}
             style={{
               top: position?.top ?? -9999,
               left: position?.left ?? -9999,
