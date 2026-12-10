@@ -23,6 +23,7 @@
 | CodeMirror 6 / Lezer（`@codemirror/*`、`@lezer/*`、`@uiw/react-codemirror`） | MIT | 源码编辑器与代码块高亮 |
 | [amazon-cognito-identity-js](https://github.com/amazon-archives/amazon-cognito-identity-js) / AWS SDK 相关包 | Apache-2.0 | SRP 登录 |
 | [marked](https://github.com/markedjs/marked) / React / antd / Phosphor Icons | MIT | Markdown 渲染与界面 |
+| [simple-mind-map](https://github.com/wanglin2/mind-map) / [svg.js](https://github.com/svgdotjs/svg.js) | MIT | 思维导图编辑与预览渲染 |
 
 ## 字体
 

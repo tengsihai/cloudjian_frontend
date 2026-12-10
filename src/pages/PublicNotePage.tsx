@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
-import { mountMindmaps } from '../lib/markmap';
+import { destroyMindMaps, mountMindMaps } from '../lib/mindmapView';
 import { renderMarkdown } from '../lib/markdown';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
@@ -22,11 +22,15 @@ export function PublicNotePage() {
   });
 
   useEffect(() => {
-    if (!query.data?.content || !previewRef.current) return undefined;
+    const container = previewRef.current;
+    if (!query.data?.content || !container) return undefined;
     const id = window.setTimeout(() => {
-      if (previewRef.current) mountMindmaps(previewRef.current);
+      if (previewRef.current) mountMindMaps(previewRef.current);
     }, 0);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      destroyMindMaps(container);
+    };
   }, [query.data?.content]);
 
   if (query.isLoading) {

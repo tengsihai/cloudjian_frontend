@@ -1,48 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Tooltip } from '../../ui';
-import { Minimize2, ArrowLeft, ArrowRight, GitBranch, Plus, Trash2 } from 'lucide-react';
-import type { Markmap } from 'markmap-view';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  GitBranch,
+  IndentDecrease,
+  IndentIncrease,
+  Minimize2,
+  MoveHorizontal,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import type MindMap from 'simple-mind-map';
+import type { MindMapNodeHandle } from 'simple-mind-map';
 import { Modal } from '../../components/Overlays';
 import { Button } from '../../ui';
-import { Textarea } from 'vitrea-ui/form';
-import { DEFAULT_MINDMAP } from '../../lib/mindmap';
-import { createMarkmap, markmapData } from '../../lib/markmap';
+import {
+  MINDMAP_LAYOUTS,
+  createDefaultMindMap,
+  serializeMindMap,
+  type MindMapDoc,
+} from '../../lib/mindmap';
+import { createMindMap } from '../../lib/mindmapView';
 import { useI18n } from '../../app/useI18n';
 
-function indentOf(line: string) {
-  return line.replace(/\t/g, '  ').length - line.replace(/\t/g, '  ').trimStart().length;
-}
-
-/** 选中节点及其全部子孙所在的行区间（结束位置不含）。 */
-function subtreeEnd(lines: string[], index: number) {
-  const base = indentOf(lines[index] ?? '');
-  let end = index + 1;
-  while (end < lines.length) {
-    const current = lines[end];
-    if (!current.trim()) {
-      end += 1;
-      continue;
-    }
-    if (indentOf(current) <= base) break;
-    end += 1;
-  }
-  return end;
-}
-
-function shiftSubtree(lines: string[], index: number, delta: number) {
-  const end = subtreeEnd(lines, index);
-  return lines.map((line, lineIndex) => {
-    if (lineIndex < index || lineIndex >= end || !line.trim()) return line;
-    if (lineIndex === index) {
-      return `${' '.repeat(Math.max(0, indentOf(line) + delta))}${line.trim()}`;
-    }
-    return `${' '.repeat(Math.max(0, indentOf(line) + delta))}${line.trim()}`;
-  });
-}
+const LAYOUT_ICONS = {
+  logicalStructure: ArrowRight,
+  logicalStructureLeft: ArrowLeft,
+  mindMap: MoveHorizontal,
+  organizationStructure: ArrowDown,
+} as const;
 
 /**
- * Markmap 思维导图插入器：左侧缩进大纲，右侧实时预览。
- * 用户点选大纲行，用工具栏按钮新增子节点/分支、提升/降低层级或删除。
+ * simple-mind-map 思维导图编辑弹窗：画布内直接双击改名、拖拽换层级、Tab/Enter 新增节点。
+ * 插入时把节点树序列化成 ```mindmap 代码块。
  */
 export function MindMapModal({
   open,
@@ -51,105 +43,144 @@ export function MindMapModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onInsert: (outline: string) => void;
+  onInsert: (doc: MindMapDoc) => void;
 }) {
   const { t } = useI18n();
-  const [outline, setOutline] = useState(DEFAULT_MINDMAP);
-  const [activeLine, setActiveLine] = useState(0);
-  const textRef = useRef<HTMLTextAreaElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const mapRef = useRef<Markmap | null>(null);
-
-  const lines = useMemo(() => outline.split('\n'), [outline]);
-  const safeLine = Math.min(Math.max(activeLine, 0), lines.length - 1);
-
-  useEffect(() => {
-    mapRef.current?.destroy();
-    mapRef.current = null;
-    if (!open) return undefined;
-    const svg = svgRef.current;
-    if (!svg) return undefined;
-    mapRef.current = createMarkmap(svg, outline);
-    return () => {
-      mapRef.current?.destroy();
-      mapRef.current = null;
-    };
-    // 只在打开/切换布局时创建实例，内容变化走下面的 setData。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  const docRef = useRef<MindMapDoc | null>(null);
+  if (!docRef.current) {
+    docRef.current = createDefaultMindMap(t('中心主题'), t('分支'), t('子节点'));
+  }
+  const [layout, setLayout] = useState(docRef.current.layout);
+  const [canDelete, setCanDelete] = useState(false);
+  const [ready, setReady] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MindMap | null>(null);
 
   useEffect(() => {
-    if (!open || !mapRef.current) return;
-    void mapRef.current.setData(markmapData(outline));
-    void mapRef.current.fit();
-  }, [outline, open]);
+    if (!open) {
+      setReady(false);
+      return undefined;
+    }
+    const el = containerRef.current;
+    const initial = docRef.current;
+    if (!el || !initial) return undefined;
 
-  function focusLine(next: string[], index: number) {
-    setOutline(next.join('\n'));
-    setActiveLine(index);
-    window.requestAnimationFrame(() => {
-      const textarea = textRef.current;
-      if (!textarea) return;
-      let start = 0;
-      for (let lineIndex = 0; lineIndex < index; lineIndex += 1) start += (next[lineIndex] ?? '').length + 1;
-      textarea.focus();
-      textarea.setSelectionRange(start, start + (next[index]?.trim().length ?? 0));
+    let observer: ResizeObserver | null = null;
+    const frame = window.requestAnimationFrame(() => {
+      if (!containerRef.current || !docRef.current) return;
+      const map = createMindMap(containerRef.current, docRef.current, {
+        insertText: { secondLevel: t('分支'), belowSecondLevel: t('子节点') },
+      });
+      mapRef.current = map;
+      setLayout(docRef.current.layout);
+      setReady(true);
+
+      const syncSelection = () => {
+        const node = map.renderer.activeNodeList[0];
+        setCanDelete(!!node && !node.isRoot);
+      };
+      map.on('node_active', syncSelection);
+      map.renderer.root?.active();
+      syncSelection();
+
+      observer = new ResizeObserver(() => {
+        try {
+          map.resize();
+        } catch {
+          // 弹窗关闭过程中 observer 可能比实例晚一步回调。
+        }
+      });
+      observer.observe(el);
     });
-  }
 
-  function apply(next: string[], index: number) {
-    focusLine(next, Math.min(Math.max(index, 0), next.length - 1));
-  }
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      const current = mapRef.current;
+      if (current) {
+        try {
+          docRef.current = serializeMindMap(current.getData(true));
+        } catch {
+          // 数据异常时不覆盖上一次的有效文档。
+        }
+        current.destroy();
+        mapRef.current = null;
+      }
+      setReady(false);
+      setCanDelete(false);
+    };
+  }, [open, t]);
 
-  function syncCaret() {
-    const textarea = textRef.current;
-    if (!textarea) return;
-    const before = textarea.value.slice(0, textarea.selectionStart);
-    setActiveLine(before.split('\n').length - 1);
-  }
-
-  function selectCanvasNode(event: React.MouseEvent<HTMLDivElement>) {
-    const node = (event.target as Element).closest('g.markmap-node') as
-      | (Element & { __data__?: { payload?: { lines?: string } } })
-      | null;
-    const rawLine = node?.__data__?.payload?.lines?.split(',')[0];
-    const line = Number(rawLine);
-    if (Number.isFinite(line)) setActiveLine(line);
+  function activeNode(): MindMapNodeHandle | null {
+    const map = mapRef.current;
+    if (!map) return null;
+    return map.renderer.activeNodeList[0] ?? map.renderer.root ?? null;
   }
 
   function addChild() {
-    const base = indentOf(lines[safeLine] ?? '');
-    const end = subtreeEnd(lines, safeLine);
-    const next = [...lines];
-    next.splice(end, 0, `${' '.repeat(base + 2)}${t('新子节点')}`);
-    apply(next, end);
+    const map = mapRef.current;
+    const node = activeNode();
+    if (map && node) map.execCommand('INSERT_CHILD_NODE', true, [node]);
   }
 
-  function addBranch() {
-    const base = safeLine === 0 ? 2 : indentOf(lines[safeLine] ?? '');
-    const end = subtreeEnd(lines, safeLine);
-    const next = [...lines];
-    next.splice(end, 0, `${' '.repeat(base)}${t('新分支')}`);
-    apply(next, end);
+  function addSibling() {
+    const map = mapRef.current;
+    const node = activeNode();
+    if (!map || !node) return;
+    // 中心主题没有同级节点，此时新增分支等同于新增子节点。
+    if (node.isRoot) {
+      map.execCommand('INSERT_CHILD_NODE', true, [node]);
+      return;
+    }
+    map.execCommand('INSERT_NODE', true, [node]);
   }
 
   function indentNode() {
-    if (safeLine === 0) return;
-    const next = shiftSubtree(lines, safeLine, 2);
-    apply(next, safeLine);
+    const map = mapRef.current;
+    const node = activeNode();
+    if (!map || !node || node.isRoot) return;
+    const siblings = node.parent?.children ?? [];
+    const index = siblings.indexOf(node);
+    if (index <= 0) return;
+    map.execCommand('MOVE_NODE_TO', node, siblings[index - 1]);
+    node.active();
   }
 
   function outdentNode() {
-    if (safeLine === 0 || indentOf(lines[safeLine] ?? '') < 2) return;
-    const next = shiftSubtree(lines, safeLine, -2);
-    apply(next, safeLine);
+    const map = mapRef.current;
+    const node = activeNode();
+    if (!map || !node || node.isRoot || node.layerIndex <= 1) return;
+    map.execCommand('MOVE_UP_ONE_LEVEL', node);
   }
 
   function removeNode() {
-    if (safeLine === 0) return;
-    const end = subtreeEnd(lines, safeLine);
-    const next = [...lines.slice(0, safeLine), ...lines.slice(end)];
-    apply(next, Math.max(0, safeLine - 1));
+    const map = mapRef.current;
+    const node = activeNode();
+    if (!map || !node || node.isRoot) return;
+    map.execCommand('REMOVE_NODE', [node]);
+  }
+
+  function changeLayout(next: string) {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setLayout(next);
+    setLayout(next);
+    window.requestAnimationFrame(() => {
+      try {
+        map.view.fit();
+      } catch {
+        // 实例已销毁。
+      }
+    });
+  }
+
+  function handleInsert() {
+    const map = mapRef.current;
+    if (!map) return;
+    const doc = serializeMindMap(map.getData(true));
+    docRef.current = doc;
+    onInsert(doc);
+    onClose();
   }
 
   return (
@@ -162,38 +193,13 @@ export function MindMapModal({
       footer={
         <>
           <Button type="button" variant="secondary" onClick={onClose}>{t('取消')}</Button>
-          <Button
-            type="button"
-            variant="primary"
-            disabled={!outline.trim()}
-            onClick={() => {
-              onInsert(outline);
-              onClose();
-            }}
-          >
+          <Button type="button" variant="primary" disabled={!ready} onClick={handleInsert}>
             {t('插入')}
           </Button>
         </>
       }
     >
       <div className="mindmap-editor">
-        <div className="mindmap-source-wrap">
-          <Textarea
-            ref={textRef}
-            className="mindmap-source w-full"
-            aria-label={t('思维导图大纲')}
-            spellCheck={false}
-            value={outline}
-            onChange={(event) => {
-              setOutline(event.target.value);
-              const before = event.target.value.slice(0, event.target.selectionStart ?? 0);
-              setActiveLine(before.split('\n').length - 1);
-            }}
-            onClick={syncCaret}
-            onKeyUp={syncCaret}
-          />
-          <p className="caption mindmap-hint">{t('点击一行，再用上方按钮添加子节点、分支或调整层级。')}</p>
-        </div>
         <div className="mindmap-stage">
           <div className="mindmap-float-toolbar" role="toolbar" aria-label={t('编辑导图')}>
             <Tooltip title={t('新增子节点')}>
@@ -202,42 +208,73 @@ export function MindMapModal({
               </button>
             </Tooltip>
             <Tooltip title={t('新增同级分支')}>
-              <button type="button" className="mindmap-tool" aria-label={t('新增同级分支')} onClick={addBranch}>
+              <button type="button" className="mindmap-tool" aria-label={t('新增同级分支')} onClick={addSibling}>
                 <GitBranch size={15} />
               </button>
             </Tooltip>
             <span className="mindmap-tool-sep" />
             <Tooltip title={t('降低层级')}>
               <button type="button" className="mindmap-tool" aria-label={t('降低层级')} onClick={indentNode}>
-                <ArrowRight size={15} />
+                <IndentIncrease size={15} />
               </button>
             </Tooltip>
             <Tooltip title={t('提升层级')}>
               <button type="button" className="mindmap-tool" aria-label={t('提升层级')} onClick={outdentNode}>
-                <ArrowLeft size={15} />
+                <IndentDecrease size={15} />
               </button>
             </Tooltip>
             <span className="mindmap-tool-sep" />
             <Tooltip title={t('删除节点')}>
-              <button type="button" className="mindmap-tool" aria-label={t('删除节点')} onClick={removeNode}>
+              <button
+                type="button"
+                className="mindmap-tool"
+                aria-label={t('删除节点')}
+                disabled={!canDelete}
+                onClick={removeNode}
+              >
                 <Trash2 size={15} />
               </button>
             </Tooltip>
           </div>
           <div className="mindmap-float-zoom">
-            <button
-              type="button"
-              className="mindmap-tool"
-              aria-label={t('适应画布')}
-              onClick={() => void mapRef.current?.fit()}
-            >
-              <Minimize2 size={15} />
-            </button>
+            <Tooltip title={t('布局方向')}>
+              <span className="mindmap-tool-label">{t('布局')}</span>
+            </Tooltip>
+            {MINDMAP_LAYOUTS.map((item) => {
+              const Icon = LAYOUT_ICONS[item.value];
+              return (
+                <Tooltip key={item.value} title={t(item.label)}>
+                  <button
+                    type="button"
+                    className={`mindmap-tool${layout === item.value ? ' on' : ''}`}
+                    aria-label={t(item.label)}
+                    aria-pressed={layout === item.value}
+                    onClick={() => changeLayout(item.value)}
+                  >
+                    <Icon size={15} />
+                  </button>
+                </Tooltip>
+              );
+            })}
+            <span className="mindmap-tool-sep" />
+            <Tooltip title={t('适应画布')}>
+              <button
+                type="button"
+                className="mindmap-tool"
+                aria-label={t('适应画布')}
+                onClick={() => mapRef.current?.view.fit()}
+              >
+                <Minimize2 size={15} />
+              </button>
+            </Tooltip>
           </div>
-          <div className="mindmap-preview" onClick={selectCanvasNode}>
-            <svg ref={svgRef} className="mindmap-canvas-svg" role="img" aria-label={t('思维导图预览')} />
+          <div className="mindmap-preview">
+            <div ref={containerRef} className="mindmap-canvas" />
           </div>
         </div>
+        <p className="caption mindmap-hint">
+          {t('双击节点重命名，拖拽节点可调整层级；Tab 新增子节点，Enter 新增同级节点。')}
+        </p>
       </div>
     </Modal>
   );
