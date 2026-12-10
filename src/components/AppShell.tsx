@@ -213,7 +213,7 @@ export function AppShell() {
             </button>
           )}
           {(section === 'notes' || section === 'shared') && (
-            <Dropdown menu={createMenu} trigger={['click']} placement="bottomRight">
+            <Dropdown menu={createMenu} trigger={['hover']} placement="bottomRight">
               <IconButton label={t('新建')} className="side-plus">
                 <Plus size={15} />
               </IconButton>
