@@ -3426,10 +3426,33 @@ input[type="checkbox"] {
 }
 
 .md-mindmap-preview {
+  position: relative;
   height: 380px;
   overflow: hidden;
   border: 1px solid var(--subtle);
   border-radius: var(--r-md);
+}
+
+.md-mindmap-edit,
+.cm-lp-mindmap-edit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--subtle);
+  border-radius: 6px;
+  background: var(--elevated);
+  color: var(--ink-2);
+  font-size: 12px;
+  box-shadow: var(--shadow-pop);
+}
+
+.md-mindmap-edit:hover,
+.cm-lp-mindmap-edit:hover {
+  background: var(--hover);
+  color: var(--ink-1);
 }
 
 .md-mindmap-canvas {
@@ -3472,8 +3495,7 @@ input[type="checkbox"] {
   user-select: none;
   height: 100%;
   overflow: hidden;
-  /* 顶部留出浮动工具栏的位置。 */
-  padding: 56px 12px 12px;
+  padding: 6px;
   border: 1px solid var(--subtle);
   border-radius: var(--r-md);
   background: var(--base);
@@ -3484,28 +3506,90 @@ input[type="checkbox"] {
   height: 100%;
 }
 
-/* 语雀式浮动工具栏：不随画布滚动。 */
-.mindmap-float-toolbar,
-.mindmap-float-zoom {
-  position: absolute;
-  top: 12px;
-  z-index: 4;
+.mindmap-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
+  gap: 3px;
+  padding: 6px;
   border: 1px solid var(--subtle);
   border-radius: 10px;
   background: var(--elevated);
-  box-shadow: var(--shadow-pop);
 }
 
-.mindmap-float-toolbar {
-  left: 12px;
+.mindmap-toolbar-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--subtle);
 }
 
-.mindmap-float-zoom {
-  right: 12px;
+.mindmap-color {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border: 1px solid var(--subtle);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.mindmap-color:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mindmap-font-size {
+  min-width: 30px;
+  padding: 0 2px;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-align: center;
+}
+
+.mindmap-search {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--subtle);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink-3);
+}
+
+.mindmap-search input {
+  width: 120px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink-1);
+  font-size: 12px;
+}
+
+.mindmap-search-count {
+  min-width: 34px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.mindmap-icon-glyph {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+}
+
+.mindmap-icon-glyph svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mindmap-icon-glyph.on {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
 }
 
 .mindmap-tool {
@@ -3730,6 +3814,7 @@ input[type="checkbox"] {
 }
 
 .cm-lp-mindmap {
+  position: relative;
   height: 360px;
   margin: 8px 0;
   padding: 8px;

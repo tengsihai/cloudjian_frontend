@@ -28,13 +28,28 @@ export const MINDMAP_LAYOUTS = [
   { value: 'logicalStructure', label: '向右' },
   { value: 'logicalStructureLeft', label: '向左' },
   { value: 'mindMap', label: '双向' },
-  { value: 'organizationStructure', label: '向下' },
+  { value: 'catalogOrganization', label: '目录' },
+  { value: 'organizationStructure', label: '组织结构' },
+  { value: 'verticalTimeline', label: '时间轴' },
+  { value: 'fishbone', label: '鱼骨' },
+] as const;
+
+export const MINDMAP_THEMES = [
+  { value: 'default', label: '默认' },
+  { value: 'appBlue', label: '苹果蓝' },
+  { value: 'appDark', label: '深色' },
+  { value: 'paper', label: '纸感' },
 ] as const;
 
 const LAYOUT_VALUES = new Set<string>(MINDMAP_LAYOUTS.map((item) => item.value));
+const THEME_VALUES = new Set<string>(MINDMAP_THEMES.map((item) => item.value));
 
 export function normalizeLayout(value: unknown): string {
   return typeof value === 'string' && LAYOUT_VALUES.has(value) ? value : 'logicalStructure';
+}
+
+export function normalizeTheme(value: unknown): string {
+  return typeof value === 'string' && THEME_VALUES.has(value) ? value : 'default';
 }
 
 export function createDefaultMindMap(rootText: string, branchText: string, childText: string): MindMapDoc {
@@ -57,22 +72,74 @@ function cleanNode(node: MindMapNode): MindMapNode {
   delete data.isActive;
   delete data.needUpdate;
   delete data.resetRichText;
+  delete data.inserting;
   const children = Array.isArray(node.children) ? node.children.map(cleanNode) : undefined;
   return children ? { data, children } : { data };
 }
 
 /** 把 simple-mind-map 的 getData(true) 结果收敛成可持久化的文档。 */
-export function serializeMindMap(data: { layout?: string; root: MindMapNode }): MindMapDoc {
+export function serializeMindMap(data: {
+  layout?: string;
+  theme?: { template?: string };
+  root: MindMapNode;
+}): MindMapDoc {
   return {
     version: 1,
     layout: normalizeLayout(data.layout),
-    theme: 'default',
+    theme: normalizeTheme(data.theme?.template),
     root: cleanNode(data.root),
   };
 }
 
 export function mindmapBlock(doc: MindMapDoc) {
   return ['```mindmap', JSON.stringify(doc, null, 2), '```'].join('\n');
+}
+
+export interface MindMapBlock {
+  /** 代码块起始偏移（开围栏行首）。 */
+  from: number;
+  /** 代码块结束偏移（闭围栏行尾，不含换行）。 */
+  to: number;
+  source: string;
+  doc: MindMapDoc | null;
+}
+
+/** 扫描正文里的 ```mindmap 代码块，返回可替换的源码区间。 */
+export function findMindMapBlocks(content: string): MindMapBlock[] {
+  const blocks: MindMapBlock[] = [];
+  const lines = content.split('\n');
+  let offset = 0;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!/^\s*(```|~~~)\s*mindmap\b/i.test(line)) {
+      offset += line.length + 1;
+      continue;
+    }
+    const from = offset;
+    const parts: string[] = [];
+    let cursor = offset + line.length + 1;
+    let end = index + 1;
+    for (; end < lines.length; end += 1) {
+      const current = lines[end];
+      if (/^\s*(```|~~~)\s*$/.test(current)) break;
+      parts.push(current);
+      cursor += current.length + 1;
+    }
+    if (end >= lines.length) {
+      offset += line.length + 1;
+      continue;
+    }
+    const to = cursor + lines[end].length;
+    const source = parts.join('\n');
+    blocks.push({ from, to, source, doc: parseMindMapDoc(source) });
+    offset = to + 1;
+    index = end;
+  }
+  return blocks;
+}
+
+export function findMindMapBlockAt(content: string, position: number): MindMapBlock | null {
+  return findMindMapBlocks(content).find((block) => position >= block.from && position <= block.to) ?? null;
 }
 
 function isNode(value: unknown): value is MindMapNode {
@@ -96,13 +163,53 @@ export function parseMindMapDoc(source: string): MindMapDoc | null {
   return {
     version: 1,
     layout: normalizeLayout(doc.layout),
-    theme: 'default',
+    theme: normalizeTheme(doc.theme),
     root: doc.root,
   };
 }
 
 const RICH_TEXT_TAGS = ['p', 'br', 'strong', 'em', 'b', 'i', 'u', 's', 'del', 'span'];
-const RENDER_NODE_KEYS = ['text', 'richText', 'expand'] as const;
+const SHAPES = new Set([
+  'rectangle',
+  'diamond',
+  'parallelogram',
+  'roundedRectangle',
+  'octagonalRectangle',
+  'outerTriangularRectangle',
+  'innerTriangularRectangle',
+  'ellipse',
+  'circle',
+]);
+const COLOR_STYLE_KEYS = new Set(['fillColor', 'color', 'borderColor', 'lineColor', 'startColor', 'endColor']);
+const NUMBER_STYLE_KEYS = new Set([
+  'fontSize',
+  'borderWidth',
+  'borderRadius',
+  'paddingX',
+  'paddingY',
+  'lineWidth',
+]);
+const STYLE_KEYS = new Set([
+  ...COLOR_STYLE_KEYS,
+  ...NUMBER_STYLE_KEYS,
+  'shape',
+  'fontFamily',
+  'fontWeight',
+  'fontStyle',
+  'borderDasharray',
+  'lineDasharray',
+  'lineFlow',
+  'textDecoration',
+  'textAlign',
+  'gradientStyle',
+  'startDir',
+  'endDir',
+  'lineMarkerDir',
+  'imgPlacement',
+  'tagPlacement',
+]);
+const ICON_ID = /^(priority|progress|expression|sign)_[\w-]+$/;
+const COLOR_VALUE = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%]+\)|transparent|none|[a-z]{3,20})$/i;
 
 function sanitizeText(value: unknown, richText: boolean) {
   const text = typeof value === 'string' ? value : '';
@@ -110,25 +217,162 @@ function sanitizeText(value: unknown, richText: boolean) {
   return DOMPurify.sanitize(text, { ALLOWED_TAGS: RICH_TEXT_TAGS, ALLOWED_ATTR: [] });
 }
 
-function sanitizeNode(node: MindMapNode): MindMapNode {
+function sanitizeColor(value: unknown) {
+  return typeof value === 'string' && value.length <= 60 && COLOR_VALUE.test(value) ? value : undefined;
+}
+
+function sanitizeArray(value: unknown, max = 2) {
+  if (!Array.isArray(value) || value.length > max) return undefined;
+  const list = value.filter((item) => typeof item === 'number' && Number.isFinite(item));
+  return list.length === value.length ? list : undefined;
+}
+
+function sanitizeIcons(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  const list = value.filter((item) => typeof item === 'string' && ICON_ID.test(item)).slice(0, 6);
+  return list.length ? list : undefined;
+}
+
+function sanitizeTags(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  const list = value
+    .map((item) => {
+      const text = typeof item === 'string' ? item : (item as { text?: unknown } | null)?.text;
+      return typeof text === 'string' ? text.trim().slice(0, 40) : '';
+    })
+    .filter(Boolean)
+    .slice(0, 5);
+  return list.length ? list : undefined;
+}
+
+function sanitizeUrl(value: unknown) {
+  if (typeof value !== 'string' || value.length > 2000) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeRange(value: unknown) {
+  if (!Array.isArray(value) || value.length !== 2) return undefined;
+  if (!value.every((item) => Number.isInteger(item) && item >= 0 && item < 10000)) return undefined;
+  return [value[0] as number, value[1] as number];
+}
+
+function sanitizeStyle(data: MindMapNodeData, key: string, value: unknown) {
+  if (key === 'shape') {
+    if (typeof value === 'string' && SHAPES.has(value)) data[key] = value;
+    return;
+  }
+  if (NUMBER_STYLE_KEYS.has(key)) {
+    const number = Number(value);
+    if (Number.isFinite(number) && number >= 0 && number <= 1000) data[key] = number;
+    return;
+  }
+  if (key === 'startDir' || key === 'endDir') {
+    const list = sanitizeArray(value, 2);
+    if (list) data[key] = list;
+    return;
+  }
+  if (key === 'fontFamily') {
+    if (typeof value === 'string' && value.length <= 120 && /^[\w\s,'"-]+$/.test(value)) data[key] = value;
+    return;
+  }
+  if (key === 'fontWeight') {
+    if (typeof value === 'string' && /^(normal|bold|bolder|lighter|[1-9]00)$/.test(value)) data[key] = value;
+    return;
+  }
+  if (key === 'fontStyle') {
+    if (typeof value === 'string' && /^(normal|italic|oblique)$/.test(value)) data[key] = value;
+    return;
+  }
+  if (key === 'textDecoration') {
+    if (typeof value === 'string' && /^(none|(underline|line-through|overline)(\s+(underline|line-through|overline))*)$/.test(value)) {
+      data[key] = value;
+    }
+    return;
+  }
+  if (key === 'textAlign') {
+    if (typeof value === 'string' && /^(left|right|center|justify)$/.test(value)) data[key] = value;
+    return;
+  }
+  if (key === 'lineMarkerDir') {
+    if (value === 'start' || value === 'end') data[key] = value;
+    return;
+  }
+  if (key === 'imgPlacement' || key === 'tagPlacement') {
+    if (typeof value === 'string' && /^(top|bottom|left|right)$/.test(value)) data[key] = value;
+    return;
+  }
+  if (key === 'borderDasharray' || key === 'lineDasharray') {
+    if (typeof value === 'string' && /^(none|[\d.,\s]+)$/.test(value)) data[key] = value;
+    return;
+  }
+  if (key === 'lineFlow' || key === 'gradientStyle') {
+    data[key] = value === true;
+    return;
+  }
+  const color = sanitizeColor(value);
+  if (color) data[key] = color;
+}
+
+function sanitizeGeneralization(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  const list = value
+    .slice(0, 10)
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const data = sanitizeNodeData(item as MindMapNodeData);
+      const range = sanitizeRange((item as { range?: unknown }).range);
+      if (range) data.range = range;
+      return data;
+    })
+    .filter((item): item is MindMapNodeData => item !== null);
+  return list.length ? list : undefined;
+}
+
+function sanitizeNodeData(input: MindMapNodeData): MindMapNodeData {
   const data: MindMapNodeData = {};
-  for (const key of RENDER_NODE_KEYS) {
-    if (!(key in node.data)) continue;
+  for (const [key, value] of Object.entries(input)) {
     if (key === 'text') {
-      data.text = sanitizeText(node.data.text, node.data.richText === true);
-    } else {
-      data[key] = node.data[key];
+      data.text = sanitizeText(value, input.richText === true);
+    } else if (key === 'richText' || key === 'expand') {
+      data[key] = value === true;
+    } else if (key === 'icon') {
+      const icons = sanitizeIcons(value);
+      if (icons) data.icon = icons;
+    } else if (key === 'tag') {
+      const tags = sanitizeTags(value);
+      if (tags) data.tag = tags;
+    } else if (key === 'hyperlink') {
+      const url = sanitizeUrl(value);
+      if (url) data.hyperlink = url;
+    } else if (key === 'hyperlinkTitle') {
+      if (typeof value === 'string') data.hyperlinkTitle = value.trim().slice(0, 80);
+    } else if (key === 'generalization') {
+      const list = sanitizeGeneralization(value);
+      if (list) data.generalization = list;
+    } else if (key === 'range') {
+      const range = sanitizeRange(value);
+      if (range) data.range = range;
+    } else if (STYLE_KEYS.has(key)) {
+      sanitizeStyle(data, key, value);
     }
   }
+  return data;
+}
+
+function sanitizeNode(node: MindMapNode): MindMapNode {
   const children = Array.isArray(node.children) ? node.children.filter(isNode).map(sanitizeNode) : [];
-  return { data, children };
+  return { data: sanitizeNodeData(node.data), children };
 }
 
 /**
- * 只读渲染前的最小化清洗：节点只保留文字与展开状态。
- * simple-mind-map 会把富文本写进 innerHTML、按节点数据加载图片和图标、响应链接点击，
- * 分享页/预览页不能信任代码块里的任意 JSON，因此图片、图标、备注、链接等一律丢弃。
+ * 只读渲染前的清洗：保留文字、展开状态、节点样式与安全的结构化数据，
+ * 丢弃图片、附件、备注、uid 等会让预览加载外部资源或改写画布的数据。
  */
 export function sanitizeMindMapDoc(doc: MindMapDoc): MindMapDoc {
-  return { ...doc, root: sanitizeNode(doc.root) };
+  return { ...doc, theme: normalizeTheme(doc.theme), layout: normalizeLayout(doc.layout), root: sanitizeNode(doc.root) };
 }

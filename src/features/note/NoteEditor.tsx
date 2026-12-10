@@ -21,7 +21,12 @@ import {
   removeImageReference,
   uploadImage,
 } from '../../lib/assets';
-import { mindmapBlock, type MindMapDoc } from '../../lib/mindmap';
+import {
+  findMindMapBlockAt,
+  findMindMapBlocks,
+  mindmapBlock,
+  type MindMapDoc,
+} from '../../lib/mindmap';
 import { formatDateTime, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
@@ -152,6 +157,8 @@ export function NoteEditor({
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
   const [mindMapOpen, setMindMapOpen] = useState(false);
+  const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
+  const openMindmapRef = useRef<(source?: string, index?: number) => void>(() => {});
   const [transferMode, setTransferMode] = useState<'move' | 'copy' | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -321,14 +328,41 @@ export function NoteEditor({
     const container = previewRef.current;
     if (!container) return undefined;
     const id = window.setTimeout(() => {
-      if (previewRef.current) void hydrateAssetImages(previewRef.current, noteId);
-      if (previewRef.current) mountMindMaps(previewRef.current);
+      if (!previewRef.current) return;
+      void hydrateAssetImages(previewRef.current, noteId);
+      mountMindMaps(previewRef.current);
+      if (!canEdit) return;
+      previewRef.current.querySelectorAll<HTMLElement>('.md-mindmap-preview').forEach((node, index) => {
+        if (node.querySelector('[data-mindmap-edit]')) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'md-mindmap-edit';
+        button.dataset.mindmapEdit = String(index);
+        button.textContent = t('编辑');
+        node.appendChild(button);
+      });
     }, 0);
     return () => {
       window.clearTimeout(id);
       destroyMindMaps(container);
     };
-  }, [previewSource, previewHtml, mode, noteId, canEdit]);
+  }, [previewSource, previewHtml, mode, noteId, canEdit, t]);
+
+  // 预览里的「编辑」按钮：按第 N 张导图找回源码区间并打开弹窗。
+  useEffect(() => {
+    const node = previewRef.current;
+    if (!node) return undefined;
+    const onClick = (event: MouseEvent) => {
+      const button = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-mindmap-edit]');
+      if (!button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const index = Number(button.dataset.mindmapEdit);
+      if (Number.isInteger(index)) openMindmapRef.current(undefined, index);
+    };
+    node.addEventListener('click', onClick);
+    return () => node.removeEventListener('click', onClick);
+  }, []);
 
   // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
   useEffect(() => {
@@ -733,15 +767,51 @@ export function NoteEditor({
     });
   }
 
+  /** 打开导图弹窗；带 source 时按内容匹配，带 index 时按预览里的第 N 张导图定位。 */
+  function openMindmap(source?: string, index?: number) {
+    const view = viewRef.current;
+    const text = view?.state.doc.toString() ?? content;
+    const blocks = findMindMapBlocks(text);
+    const block = source !== undefined
+      ? blocks.find((item) => item.source === source)
+      : index !== undefined
+        ? blocks[index]
+        : findMindMapBlockAt(text, view?.state.selection.main.from ?? 0);
+    setMindMapEdit(block?.doc ? { doc: block.doc, from: block.from, to: block.to } : null);
+    setMindMapOpen(true);
+  }
+  openMindmapRef.current = openMindmap;
+
+  function closeMindmap() {
+    setMindMapOpen(false);
+    setMindMapEdit(null);
+  }
+
   function insertMindmap(doc: MindMapDoc) {
     const block = mindmapBlock(doc);
     const view = viewRef.current;
+    if (view && mindMapEdit) {
+      // 弹窗打开期间正文若被外部改动，只在原区间仍存在时才替换。
+      const target = findMindMapBlocks(view.state.doc.toString()).find(
+        (item) => item.from === mindMapEdit.from && item.to === mindMapEdit.to,
+      );
+      if (target) {
+        view.dispatch({
+          changes: { from: target.from, to: target.to, insert: block },
+          selection: { anchor: target.from + block.length },
+        });
+        setDirty(true);
+        setMindMapEdit(null);
+        return;
+      }
+    }
     if (view) {
       insertBlock(view, block);
     } else {
       setContent((prev) => `${prev}${prev ? '\n\n' : ''}${block}\n`);
     }
     setDirty(true);
+    setMindMapEdit(null);
   }
 
   async function uploadDroppedImages(files: File[]) {
@@ -1110,7 +1180,7 @@ export function NoteEditor({
                   }
                   setImageOpen(true);
                 }}
-                onMindmap={() => setMindMapOpen(true)}
+                onMindmap={() => openMindmap()}
               />
             )}
           </div>
@@ -1159,6 +1229,7 @@ export function NoteEditor({
                             noteId,
                             onFullscreen: (src, alt) => setLightbox({ src, alt }),
                             onDelete: (src, _alt, assetId) => void deleteImageReference(src, assetId),
+                            onEditMindmap: (source) => openMindmapRef.current(source),
                           }),
                         ]
                       : []),
@@ -1283,7 +1354,12 @@ export function NoteEditor({
         onClose={() => setImageOpen(false)}
       />
 
-      <MindMapModal open={mindMapOpen} onClose={() => setMindMapOpen(false)} onInsert={insertMindmap} />
+      <MindMapModal
+        open={mindMapOpen}
+        initialDoc={mindMapEdit?.doc ?? null}
+        onClose={closeMindmap}
+        onInsert={insertMindmap}
+      />
 
       <TransferNoteModal
         open={transferMode !== null}

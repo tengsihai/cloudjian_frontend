@@ -161,7 +161,7 @@ export function Dropdown({
           <div
             ref={menuRef}
             role="menu"
-            className="lq-glass fixed z-[60] min-w-[180px] rounded-[10px] border border-[var(--separator)] p-1 shadow-[var(--shadow-menu)]"
+            className="lq-glass fixed z-[80] min-w-[180px] rounded-[10px] border border-[var(--separator)] p-1 shadow-[var(--shadow-menu)]"
             onMouseEnter={clearCloseTimer}
             onMouseLeave={scheduleClose}
             style={{

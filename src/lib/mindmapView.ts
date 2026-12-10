@@ -1,13 +1,45 @@
 import MindMap from 'simple-mind-map';
 import Drag from 'simple-mind-map/src/plugins/Drag.js';
+import KeyboardNavigation from 'simple-mind-map/src/plugins/KeyboardNavigation.js';
+import Search from 'simple-mind-map/src/plugins/Search.js';
 import { localize } from './i18n';
 import {
+  normalizeTheme,
   parseMindMapDoc,
   sanitizeMindMapDoc,
   type MindMapDoc,
 } from './mindmap';
 
-MindMap.usePlugin(Drag);
+MindMap.usePlugin(Drag).usePlugin(KeyboardNavigation).usePlugin(Search);
+
+/** 与云笺视觉一致的内置风格；只覆盖差异字段，其余继承 simple-mind-map 默认主题。 */
+const APP_THEMES: Record<string, Record<string, unknown>> = {
+  appBlue: {
+    backgroundColor: '#ffffff',
+    lineColor: '#0071e3',
+    root: { fillColor: '#0071e3', color: '#ffffff', borderColor: 'transparent' },
+    second: { fillColor: '#ffffff', borderColor: '#0071e3', color: '#1d1d1f' },
+    node: { color: '#3a3a3c' },
+  },
+  appDark: {
+    backgroundColor: '#1c1c1e',
+    lineColor: '#0a84ff',
+    root: { fillColor: '#0a84ff', color: '#ffffff', borderColor: 'transparent' },
+    second: { fillColor: '#2c2c2e', borderColor: '#0a84ff', color: '#f5f5f7' },
+    node: { color: '#d1d1d6' },
+  },
+  paper: {
+    backgroundColor: '#fbf8f1',
+    lineColor: '#b08968',
+    root: { fillColor: '#b08968', color: '#ffffff', borderColor: 'transparent' },
+    second: { fillColor: '#fffdf8', borderColor: '#b08968', color: '#4a3f35' },
+    node: { color: '#6b5d4f' },
+  },
+};
+
+Object.entries(APP_THEMES).forEach(([name, config]) => {
+  MindMap.defineTheme(name, config);
+});
 
 interface CreateMindMapOptions {
   readonly?: boolean;
@@ -23,7 +55,7 @@ export function createMindMap(el: HTMLElement, doc: MindMapDoc, options: CreateM
     el,
     data: doc.root,
     layout: doc.layout,
-    theme: doc.theme,
+    theme: normalizeTheme(doc.theme),
     readonly,
     fit: true,
     fitPadding: 28,

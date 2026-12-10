@@ -21,6 +21,7 @@ export interface LivePreviewHandlers {
   noteId: string;
   onFullscreen: (src: string, alt: string) => void;
   onDelete: (src: string, alt: string, assetId: string | null) => void;
+  onEditMindmap?: (source: string) => void;
 }
 
 type IconNode = ReadonlyArray<readonly [string, Record<string, string>]>;
@@ -212,7 +213,10 @@ class MindmapWidget extends WidgetType {
   private map: MindMap | null = null;
   private disposed = false;
 
-  constructor(private readonly source: string) {
+  constructor(
+    private readonly source: string,
+    private readonly onEdit?: (source: string) => void,
+  ) {
     super();
   }
 
@@ -232,6 +236,21 @@ class MindmapWidget extends WidgetType {
     const holder = document.createElement('div');
     holder.className = 'cm-lp-mindmap-canvas';
     wrap.appendChild(holder);
+    if (this.onEdit) {
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'cm-lp-mindmap-edit';
+      edit.title = localize('编辑思维导图');
+      edit.setAttribute('aria-label', localize('编辑思维导图'));
+      edit.textContent = localize('编辑');
+      edit.addEventListener('mousedown', (event) => event.preventDefault());
+      edit.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.onEdit?.(this.source);
+      });
+      wrap.appendChild(edit);
+    }
     window.requestAnimationFrame(() => {
       if (this.disposed || !holder.isConnected) return;
       try {
@@ -566,7 +585,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
         from: mindmap.from,
         to: mindmap.from,
         decoration: Decoration.widget({
-          widget: new MindmapWidget(mindmap.source),
+          widget: new MindmapWidget(mindmap.source, handlers.onEditMindmap),
           side: -1,
         }),
       });
