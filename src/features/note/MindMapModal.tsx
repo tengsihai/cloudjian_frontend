@@ -53,7 +53,7 @@ export function MindMapModal({
   const [layout, setLayout] = useState(docRef.current.layout);
   const [canDelete, setCanDelete] = useState(false);
   const [ready, setReady] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const mapRef = useRef<MindMap | null>(null);
 
   useEffect(() => {
@@ -61,14 +61,13 @@ export function MindMapModal({
       setReady(false);
       return undefined;
     }
-    const el = containerRef.current;
     const initial = docRef.current;
-    if (!el || !initial) return undefined;
+    if (!container || !initial) return undefined;
 
     let observer: ResizeObserver | null = null;
     const frame = window.requestAnimationFrame(() => {
-      if (!containerRef.current || !docRef.current) return;
-      const map = createMindMap(containerRef.current, docRef.current, {
+      if (!docRef.current) return;
+      const map = createMindMap(container, docRef.current, {
         insertText: { secondLevel: t('分支'), belowSecondLevel: t('子节点') },
       });
       mapRef.current = map;
@@ -90,7 +89,7 @@ export function MindMapModal({
           // 弹窗关闭过程中 observer 可能比实例晚一步回调。
         }
       });
-      observer.observe(el);
+      observer.observe(container);
     });
 
     return () => {
@@ -109,7 +108,7 @@ export function MindMapModal({
       setReady(false);
       setCanDelete(false);
     };
-  }, [open, t]);
+  }, [open, container, t]);
 
   function activeNode(): MindMapNodeHandle | null {
     const map = mapRef.current;
@@ -269,7 +268,7 @@ export function MindMapModal({
             </Tooltip>
           </div>
           <div className="mindmap-preview">
-            <div ref={containerRef} className="mindmap-canvas" />
+            <div ref={setContainer} className="mindmap-canvas" />
           </div>
         </div>
         <p className="caption mindmap-hint">
