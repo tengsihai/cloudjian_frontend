@@ -24,7 +24,7 @@ export function MindMapModal({
   open: boolean;
   initialDoc?: MindMapDoc | null;
   onClose: () => void;
-  onInsert: (doc: MindMapDoc) => void;
+  onInsert: (doc: MindMapDoc, svg: string) => void;
 }) {
   const { t } = useI18n();
   const docRef = useRef<MindMapDoc | null>(null);
@@ -115,7 +115,7 @@ export function MindMapModal({
     if (!current) return;
     const doc = serializeMindMap(current.getData(true));
     docRef.current = doc;
-    onInsert(doc);
+    onInsert(doc, current.getSvgData({ paddingX: 24, paddingY: 24 }).svgHTML);
     onClose();
   }
 

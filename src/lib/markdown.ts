@@ -99,6 +99,7 @@ const SVG_ATTRS = [
   'tabindex',
   'href',
   'xlink:href',
+  'data-mindmap',
 ];
 
 const SVG_SANITIZE_CONFIG = {
@@ -199,7 +200,15 @@ svgRenderer.code = ({ text, lang }) => {
   }
 
   if (normalizedLanguage === 'svg' || normalizedLanguage === 'image/svg+xml') {
+    const isMindmap = /data-mindmap="/i.test(text);
     const sanitized = DOMPurify.sanitize(text, SVG_SANITIZE_CONFIG);
+    if (isMindmap) {
+      return [
+        '<figure class="md-svg md-mindmap-svg">',
+        `<div class="md-svg-preview" role="img" aria-label="思维导图">${sanitized}</div>`,
+        '</figure>',
+      ].join('');
+    }
     return [
       '<figure class="md-svg">',
       `<pre><code class="language-svg">${escapeHtml(text)}</code></pre>`,

@@ -81,6 +81,7 @@ declare module 'simple-mind-map' {
     emit(event: string, ...args: any[]): void;
     execCommand(name: string, ...args: any[]): void;
     getData(withConfig?: boolean): MindMapFullData;
+    getSvgData(options?: { paddingX?: number; paddingY?: number }): { svgHTML: string };
     setData(data: MindMapNode): void;
     setLayout(layout: string): void;
     setTheme(theme: string): void;
