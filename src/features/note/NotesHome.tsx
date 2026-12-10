@@ -39,13 +39,13 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
 
   const recent = useQuery({
     queryKey: ['notes', 'home', 'recent'],
-    queryFn: () => api.getNotes({ all: true, sort: 'updated', sort_dir: 'desc', page_size: 50 }),
+    queryFn: () => api.getNotes({ all: true, include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
     enabled: activeTab === 'recent',
   });
   const shared = useQuery({
     queryKey: ['notes', 'home', 'shared'],
     queryFn: () =>
-      api.getNotes({ scope: 'shared', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
+      api.getNotes({ scope: 'shared', include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
     enabled: activeTab === 'shared',
   });
 
@@ -207,8 +207,12 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
           {[0, 1, 2, 3, 4].map((key) => (
             <div key={key} className={view === 'card' ? 'note-tile' : 'note-row-lg'}>
               <div className="skeleton" style={{ width: '46%', height: 16 }} />
-              <div className="skeleton" style={{ width: '100%', height: 12, marginTop: 10 }} />
-              <div className="skeleton" style={{ width: '72%', height: 12, marginTop: 6 }} />
+              {view === 'card' && (
+                <>
+                  <div className="skeleton" style={{ width: '100%', height: 12, marginTop: 10 }} />
+                  <div className="skeleton" style={{ width: '72%', height: 12, marginTop: 6 }} />
+                </>
+              )}
             </div>
           ))}
         </div>
@@ -227,6 +231,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
                 <FileText size={18} />
               </span>
               <b>{item.title || t('未命名笔记')}</b>
+              <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
               <span className="meta">
                 <span>{item.category_path || t('未分类')}</span>
                 <span>{formatDateTime(item.updated_at, uiLang)}</span>
