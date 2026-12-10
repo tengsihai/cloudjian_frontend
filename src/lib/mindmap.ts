@@ -109,11 +109,22 @@ function cleanSvg(svg: string) {
   }
 }
 
+const THEME_BACKGROUND: Record<string, string> = {
+  default: '#fafafa',
+  appBlue: '#ffffff',
+  appDark: '#1c1c1e',
+  paper: '#fbf8f1',
+};
+
 /** 把导图渲染成静态 SVG 插入正文；JSON 藏在 data-mindmap 里用于再次编辑。 */
 export function mindmapSvgBlock(svg: string, doc: MindMapDoc) {
   const encoded = encodeURIComponent(JSON.stringify(doc));
   if (!/<svg\b/i.test(svg)) return mindmapBlock(doc);
-  const withData = cleanSvg(svg).replace(/<svg\b([^>]*)>/i, `<svg$1 data-mindmap="${encoded}">`);
+  const background = THEME_BACKGROUND[doc.theme] ?? THEME_BACKGROUND.default;
+  const withData = cleanSvg(svg).replace(
+    /<svg\b([^>]*)>/i,
+    `<svg$1 data-mindmap="${encoded}"><rect x="0" y="0" width="100%" height="100%" fill="${background}"/>`,
+  );
   return ['```svg', withData.trim(), '```'].join('\n');
 }
 
