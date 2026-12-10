@@ -15,7 +15,7 @@ export const AUTH_STORAGE_KEY = AUTH_KEY;
 export interface AuthSession {
   accessToken: string;
   idToken: string;
-  /** Cognito RefreshToken；用于自动续期 AccessToken，有效期自登录起固定 90 天。 */
+  /** Cognito RefreshToken；用于自动续期 AccessToken，有效期自登录起固定 14 天。 */
   refreshToken?: string;
   expiresAt: number;
   user: SessionUser;
