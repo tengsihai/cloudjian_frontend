@@ -880,6 +880,11 @@ const enExtra: Dict = {
 
   // ── 思维导图 ──
   '插入思维导图': 'Insert mind map',
+  '布局': 'Layout',
+  '双击节点重命名，拖拽节点可调整层级；Tab 新增子节点，Enter 新增同级节点。':
+    'Double-click a node to rename it; drag to change its level. Tab adds a child, Enter adds a sibling.',
+  '思维导图数据无效': 'Invalid mind map data',
+  '思维导图渲染失败': 'Failed to render mind map',
   '每行一个节点，用两个空格缩进表示层级。插入后可在源码里继续修改。':
     'One node per line; indent with two spaces per level. You can keep editing the source afterwards.',
   '思维导图大纲': 'Mind map outline',
@@ -1294,6 +1299,11 @@ const jaExtra: Dict = {
   '已将「{title}」移动到「{dir}」': '「{title}」を「{dir}」へ移動しました',
   '已复制「{title}」到「{dir}」': '「{title}」を「{dir}」へコピーしました',
   '插入思维导图': 'マインドマップを挿入',
+  '布局': 'レイアウト',
+  '双击节点重命名，拖拽节点可调整层级；Tab 新增子节点，Enter 新增同级节点。':
+    'ノードをダブルクリックで名前変更、ドラッグで階層を変更。Tab で子ノード、Enter で兄弟ノードを追加します。',
+  '思维导图数据无效': 'マインドマップのデータが無効です',
+  '思维导图渲染失败': 'マインドマップの描画に失敗しました',
   '每行一个节点，用两个空格缩进表示层级。插入后可在源码里继续修改。':
     '1 行に 1 ノード、半角スペース 2 つで階層を表します。挿入後もソースで編集できます。',
   '思维导图大纲': 'マインドマップのアウトライン',

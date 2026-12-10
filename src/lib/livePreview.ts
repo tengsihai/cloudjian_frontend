@@ -11,7 +11,9 @@ import * as katex from 'katex';
 import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
 import { sanitizeInlineHtml } from './markdown';
-import { createMarkmap } from './markmap';
+import { parseMindMapDoc, sanitizeMindMapDoc } from './mindmap';
+import { createMindMap } from './mindmapView';
+import type MindMap from 'simple-mind-map';
 
 export interface LivePreviewHandlers {
   noteId: string;
@@ -181,34 +183,43 @@ class MathWidget extends WidgetType {
 }
 
 class MindmapWidget extends WidgetType {
-  private map: ReturnType<typeof createMarkmap> | null = null;
+  private map: MindMap | null = null;
+  private disposed = false;
 
-  constructor(private readonly outline: string) {
+  constructor(private readonly source: string) {
     super();
   }
 
   eq(other: MindmapWidget) {
-    return other.outline === this.outline;
+    return other.source === this.source;
   }
 
   toDOM() {
     const wrap = document.createElement('div');
     wrap.className = 'cm-lp-mindmap';
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'cm-lp-mindmap-svg');
-    wrap.appendChild(svg);
+    const parsed = parseMindMapDoc(this.source);
+    if (!parsed) {
+      wrap.textContent = localize('思维导图数据无效');
+      wrap.classList.add('md-mindmap-invalid');
+      return wrap;
+    }
+    const holder = document.createElement('div');
+    holder.className = 'cm-lp-mindmap-canvas';
+    wrap.appendChild(holder);
     window.requestAnimationFrame(() => {
+      if (this.disposed || !holder.isConnected) return;
       try {
-        this.map = createMarkmap(svg, this.outline);
-        void this.map.fit();
+        this.map = createMindMap(holder, sanitizeMindMapDoc(parsed), { readonly: true });
       } catch {
-        wrap.textContent = this.outline;
+        wrap.textContent = localize('思维导图渲染失败');
+        wrap.classList.add('md-mindmap-invalid');
       }
     });
     return wrap;
   }
 
   destroy() {
+    this.disposed = true;
     this.map?.destroy();
     this.map = null;
   }
@@ -371,7 +382,7 @@ function collectFences(doc: EditorView['state']['doc']) {
 }
 
 function collectMindmaps(doc: EditorView['state']['doc']) {
-  const blocks: Array<{ start: number; end: number; from: number; to: number; outline: string }> = [];
+  const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
   for (let index = 1; index <= doc.lines; index += 1) {
     const open = doc.line(index);
     if (!/^\s*(```|~~~)\s*mindmap\b/i.test(open.text)) continue;
@@ -380,7 +391,7 @@ function collectMindmaps(doc: EditorView['state']['doc']) {
     if (end > doc.lines) continue;
     const parts: string[] = [];
     for (let row = index + 1; row < end; row += 1) parts.push(doc.line(row).text);
-    blocks.push({ start: index, end, from: open.from, to: doc.line(end).to, outline: parts.join('\n') });
+    blocks.push({ start: index, end, from: open.from, to: doc.line(end).to, source: parts.join('\n') });
     index = end;
   }
   return blocks;
@@ -522,14 +533,14 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     const line = doc.line(index);
     const text = line.text;
 
-    // mindmap 围栏：光标不在块内时整块渲染成 Markmap。
+    // mindmap 围栏：光标不在块内时整块渲染成 simple-mind-map。
     const mindmap = mindmaps.find((block) => block.start === index);
     if (mindmap && !cursorIn(mindmap.from, mindmap.to)) {
       entries.push({
         from: mindmap.from,
         to: mindmap.from,
         decoration: Decoration.widget({
-          widget: new MindmapWidget(mindmap.outline),
+          widget: new MindmapWidget(mindmap.source),
           side: -1,
         }),
       });

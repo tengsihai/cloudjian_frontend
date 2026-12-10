@@ -3400,20 +3400,24 @@ input[type="checkbox"] {
   display: none;
 }
 
-.md-mindmap-preview,
-.md-mindmap-preview svg {
-  display: block;
+.md-mindmap-preview {
+  height: 380px;
+  overflow: hidden;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-md);
+}
+
+.md-mindmap-canvas {
   width: 100%;
   height: 100%;
 }
 
-.md-mindmap-preview {
-  height: 380px;
-  overflow: hidden;
-  padding: 8px;
-  border: 1px solid var(--subtle);
-  border-radius: var(--r-md);
-  background: var(--surface);
+.md-mindmap-invalid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  font-size: 13px;
 }
 
 .modal.mindmap-modal {
@@ -3422,35 +3426,19 @@ input[type="checkbox"] {
 }
 
 .mindmap-editor {
-  display: grid;
-  grid-template-columns: minmax(240px, 0.6fr) minmax(0, 1.9fr);
-  gap: 14px;
-  align-items: stretch;
-}
-
-.mindmap-source {
-  height: clamp(360px, 62vh, 680px);
-  padding: 10px 12px;
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.7;
-  resize: vertical;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .mindmap-stage {
   position: relative;
-  height: clamp(360px, 62vh, 680px);
+  height: clamp(420px, 66vh, 720px);
   min-width: 0;
-}
-
-.mindmap-source-wrap {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
 }
 
 .mindmap-hint {
-  margin: 8px 2px 0;
+  margin: 0 2px;
 }
 
 .mindmap-preview {
@@ -3466,8 +3454,7 @@ input[type="checkbox"] {
   background: var(--base);
 }
 
-.mindmap-canvas-svg {
-  display: block;
+.mindmap-canvas {
   width: 100%;
   height: 100%;
 }
@@ -3518,97 +3505,23 @@ input[type="checkbox"] {
   color: var(--accent);
 }
 
+.mindmap-tool:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.mindmap-tool-label {
+  padding: 0 5px;
+  color: var(--ink-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .mindmap-tool-sep {
   width: 1px;
   height: 18px;
   margin: 0 3px;
   background: var(--subtle);
-}
-
-.mindmap-shape {
-  display: block;
-  width: 16px;
-  height: 10px;
-  border: 1.5px solid currentColor;
-}
-
-.mindmap-shape.rounded {
-  border-radius: 3px;
-}
-
-.mindmap-shape.rect {
-  border-radius: 0;
-}
-
-.mindmap-shape.pill {
-  border-radius: 99px;
-}
-
-.mindmap-zoom-value {
-  min-width: 42px;
-  color: var(--ink-3);
-  font-size: 12px;
-  text-align: center;
-}
-
-.mindmap-layout-panel {
-  display: grid;
-  grid-template-columns: repeat(3, 36px);
-  gap: 4px;
-}
-
-.mindmap-layout-panel button {
-  width: 36px;
-  height: 30px;
-  border-radius: 6px;
-  color: var(--ink-2);
-  font-size: 16px;
-}
-
-.mindmap-layout-panel button:hover {
-  background: var(--hover);
-  color: var(--ink-1);
-}
-
-.mindmap-layout-panel button.on {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.mindmap-node-menu {
-  position: absolute;
-  z-index: 2;
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--subtle);
-  border-radius: var(--r-sm);
-  background: var(--elevated);
-  box-shadow: var(--shadow-pop);
-  transform: translate(-50%, calc(-100% - 8px));
-  white-space: nowrap;
-}
-
-.mindmap-canvas {
-  margin: 0 auto;
-}
-
-.mindmap-preview svg {
-  display: block;
-  width: 100%;
-  max-width: none;
-  height: 100%;
-}
-
-.mindmap-zoom {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.mindmap-zoom .btn {
-  min-width: 30px;
-  padding: 0 8px;
 }
 
 /* ── 访问记录 ─────────────────────────────────────────────── */
@@ -3791,10 +3704,17 @@ input[type="checkbox"] {
   background: var(--surface);
 }
 
-.cm-lp-mindmap-svg {
-  display: block;
+.cm-lp-mindmap-canvas {
   width: 100%;
   height: 100%;
+}
+
+.cm-lp-mindmap.md-mindmap-invalid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  font-size: 13px;
 }
 
 .cm-lp-hr {
@@ -3978,70 +3898,4 @@ input[type="checkbox"] {
   margin: 0 auto;
   object-fit: contain;
   border-radius: var(--r-sm);
-}
-
-/* ── 思维导图工具栏与可选节点 ── */
-.mindmap-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.mindmap-preview .mind-node {
-  cursor: grab;
-}
-
-.mindmap-preview .mind-root {
-  cursor: pointer;
-}
-
-/* 悬停时给文字节点补一层浅底，方便识别可点区域。 */
-.mindmap-preview .mind-node:hover rect {
-  fill: var(--hover);
-}
-
-.mindmap-preview.dragging,
-.mindmap-preview.dragging .mind-node {
-  cursor: grabbing;
-  user-select: none;
-}
-
-.mindmap-preview .mind-node.drop rect {
-  fill: var(--accent-soft);
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-
-/* 节点外侧的「＋」：悬停或选中时出现，点一下加子节点并就地改名。 */
-.mindmap-preview .mind-add {
-  opacity: 0;
-  pointer-events: none;
-  cursor: pointer;
-  transition: opacity 0.12s ease;
-}
-
-.mindmap-preview .mind-node:hover .mind-add,
-.mindmap-preview .mind-node.on .mind-add {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.mind-node-input {
-  position: absolute;
-  z-index: 3;
-  margin: 0;
-  padding: 0 8px;
-  border: 1.5px solid var(--accent);
-  border-radius: 6px;
-  outline: none;
-  background: var(--surface);
-  color: var(--ink-1);
-  font-family: var(--font);
-  box-shadow: 0 0 0 2px var(--accent-soft);
-}
-
-.mindmap-preview .mind-node:focus {
-  outline: none;
 }

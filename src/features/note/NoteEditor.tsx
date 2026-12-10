@@ -21,10 +21,10 @@ import {
   removeImageReference,
   uploadImage,
 } from '../../lib/assets';
-import { mindmapBlock } from '../../lib/mindmap';
+import { mindmapBlock, type MindMapDoc } from '../../lib/mindmap';
 import { formatDateTime, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
-import { mountMindmaps } from '../../lib/markmap';
+import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
 import { livePreview } from '../../lib/livePreview';
 import { sharedLocation } from '../../lib/paths';
 import { isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
@@ -318,12 +318,16 @@ export function NoteEditor({
   );
 
   useEffect(() => {
-    if (!previewRef.current) return undefined;
+    const container = previewRef.current;
+    if (!container) return undefined;
     const id = window.setTimeout(() => {
       if (previewRef.current) void hydrateAssetImages(previewRef.current, noteId);
-      if (previewRef.current) mountMindmaps(previewRef.current);
+      if (previewRef.current) mountMindMaps(previewRef.current);
     }, 0);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      destroyMindMaps(container);
+    };
   }, [previewSource, previewHtml, mode, noteId, canEdit]);
 
   // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
@@ -729,8 +733,8 @@ export function NoteEditor({
     });
   }
 
-  function insertMindmap(outline: string) {
-    const block = mindmapBlock(outline);
+  function insertMindmap(doc: MindMapDoc) {
+    const block = mindmapBlock(doc);
     const view = viewRef.current;
     if (view) {
       insertBlock(view, block);
