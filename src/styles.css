@@ -3433,6 +3433,25 @@ input[type="checkbox"] {
   border-radius: var(--r-md);
 }
 
+.md-svg.md-mindmap-svg {
+  position: relative;
+}
+
+.md-svg.md-mindmap-svg > pre {
+  display: none;
+}
+
+.md-svg.md-mindmap-svg .md-svg-preview {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.md-svg.md-mindmap-svg .md-svg-preview svg {
+  max-width: 100%;
+  height: auto;
+}
+
 .md-mindmap-edit,
 .cm-lp-mindmap-edit {
   position: absolute;
@@ -3547,6 +3566,12 @@ input[type="checkbox"] {
   text-align: center;
 }
 
+.mindmap-select {
+  min-width: 84px;
+  height: 30px;
+  font-size: 12px;
+}
+
 .mindmap-search {
   display: flex;
   height: 30px;
@@ -3560,7 +3585,7 @@ input[type="checkbox"] {
 }
 
 .mindmap-search input {
-  width: 120px;
+  width: 96px;
   border: 0;
   outline: 0;
   background: transparent;

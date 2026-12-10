@@ -95,6 +95,51 @@ export function mindmapBlock(doc: MindMapDoc) {
   return ['```mindmap', JSON.stringify(doc, null, 2), '```'].join('\n');
 }
 
+/** 去掉交互态元素与样式，避免静态预览出现 hover 框、拖拽高亮或依赖被过滤的 <style>。 */
+function cleanSvg(svg: string) {
+  try {
+    const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    parsed.querySelectorAll('style, .smm-hover-node').forEach((node) => node.remove());
+    parsed.querySelectorAll('.smm-node-dragging, .smm-node-highlight, .active').forEach((node) => {
+      node.classList.remove('smm-node-dragging', 'smm-node-highlight', 'active');
+    });
+    return new XMLSerializer().serializeToString(parsed.documentElement);
+  } catch {
+    return svg;
+  }
+}
+
+const THEME_BACKGROUND: Record<string, string> = {
+  default: '#fafafa',
+  appBlue: '#ffffff',
+  appDark: '#1c1c1e',
+  paper: '#fbf8f1',
+};
+
+/** 把导图渲染成静态 SVG 插入正文；JSON 藏在 data-mindmap 里用于再次编辑。 */
+export function mindmapSvgBlock(svg: string, doc: MindMapDoc) {
+  const encoded = encodeURIComponent(JSON.stringify(doc));
+  if (!/<svg\b/i.test(svg)) return mindmapBlock(doc);
+  const background = THEME_BACKGROUND[doc.theme] ?? THEME_BACKGROUND.default;
+  const withData = cleanSvg(svg).replace(
+    /<svg\b([^>]*)>/i,
+    `<svg$1 data-mindmap="${encoded}"><rect x="0" y="0" width="100%" height="100%" fill="${background}"/>`,
+  );
+  return ['```svg', withData.trim(), '```'].join('\n');
+}
+
+export function parseMindMapSource(source: string): MindMapDoc | null {
+  const text = source.trim();
+  if (text.startsWith('{')) return parseMindMapDoc(text);
+  const match = text.match(/data-mindmap="([^"]+)"/i);
+  if (!match) return null;
+  try {
+    return parseMindMapDoc(decodeURIComponent(match[1]));
+  } catch {
+    return null;
+  }
+}
+
 export interface MindMapBlock {
   /** 代码块起始偏移（开围栏行首）。 */
   from: number;
@@ -111,7 +156,8 @@ export function findMindMapBlocks(content: string): MindMapBlock[] {
   let offset = 0;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    if (!/^\s*(```|~~~)\s*mindmap\b/i.test(line)) {
+    const open = line.match(/^\s*(```|~~~)\s*(mindmap|svg)\b/i);
+    if (!open) {
       offset += line.length + 1;
       continue;
     }
@@ -131,7 +177,13 @@ export function findMindMapBlocks(content: string): MindMapBlock[] {
     }
     const to = cursor + lines[end].length;
     const source = parts.join('\n');
-    blocks.push({ from, to, source, doc: parseMindMapDoc(source) });
+    const doc = parseMindMapSource(source);
+    if (open[2].toLowerCase() === 'svg' && !doc) {
+      offset = to + 1;
+      index = end;
+      continue;
+    }
+    blocks.push({ from, to, source, doc });
     offset = to + 1;
     index = end;
   }

@@ -96,7 +96,7 @@ export function destroyMindMaps(container: HTMLElement) {
 /** 把渲染结果里的占位节点逐个挂载成 simple-mind-map。 */
 export function mountMindMaps(container: HTMLElement) {
   destroyMindMaps(container);
-  const placeholders = container.querySelectorAll<HTMLElement>('[data-mindmap]:not([data-mindmap-ready])');
+  const placeholders = container.querySelectorAll<HTMLElement>('div[data-mindmap]:not([data-mindmap-ready])');
   if (!placeholders.length) return;
 
   const items: MountedMap[] = [];

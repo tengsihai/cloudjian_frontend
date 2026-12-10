@@ -4,17 +4,14 @@ import {
   AArrowUp,
   Bold,
   Brackets,
-  Check,
   ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
   Eraser,
   GitBranch,
   Italic,
-  LayoutTemplate,
   Link2,
   Maximize2,
-  Palette,
   Plus,
   Redo2,
   Search,
@@ -28,7 +25,7 @@ import {
 } from 'lucide-react';
 import type MindMap from 'simple-mind-map';
 import { nodeIconList } from 'simple-mind-map/src/svg/icons.js';
-import { Button, Dropdown, Tooltip, type MenuItem } from '../../ui';
+import { Button, Dropdown, SelectField, Tooltip, type MenuItem } from '../../ui';
 import { Modal } from '../../components/Overlays';
 import { Input } from 'vitrea-ui/form';
 import { MINDMAP_LAYOUTS, MINDMAP_THEMES } from '../../lib/mindmap';
@@ -246,24 +243,6 @@ export function MindMapToolbar({
     label: t('节点形状'),
     children: SHAPES.map((item) => ({ key: item.value, label: t(item.label) })),
   };
-  const layoutMenu: MenuItem = {
-    type: 'group',
-    label: t('布局方向'),
-    children: MINDMAP_LAYOUTS.map((item) => ({
-      key: item.value,
-      label: t(item.label),
-      icon: layout === item.value ? <Check size={13} /> : undefined,
-    })),
-  };
-  const themeMenu: MenuItem = {
-    type: 'group',
-    label: t('主题'),
-    children: MINDMAP_THEMES.map((item) => ({
-      key: item.value,
-      label: t(item.label),
-      icon: theme === item.value ? <Check size={13} /> : undefined,
-    })),
-  };
   const iconMenu: MenuItem[] = nodeIconList.map((group) => ({
     type: 'group',
     label: t(group.name),
@@ -416,16 +395,28 @@ export function MindMapToolbar({
           </button>
         </div>
         <span className="mindmap-toolbar-sep" />
-        <Dropdown menu={{ items: [layoutMenu], onClick: ({ key }) => onLayoutChange(key) }} placement="bottomRight">
-          <button type="button" className="mindmap-tool" aria-label={t('布局方向')} title={t('布局方向')}>
-            <LayoutTemplate size={15} />
-          </button>
-        </Dropdown>
-        <Dropdown menu={{ items: [themeMenu], onClick: ({ key }) => onThemeChange(key) }} placement="bottomRight">
-          <button type="button" className="mindmap-tool" aria-label={t('主题')} title={t('主题')}>
-            <Palette size={15} />
-          </button>
-        </Dropdown>
+        <SelectField
+          className="mindmap-select"
+          value={layout}
+          aria-label={t('布局方向')}
+          title={t('布局方向')}
+          onChange={(event) => onLayoutChange(event.target.value)}
+        >
+          {MINDMAP_LAYOUTS.map((item) => (
+            <option key={item.value} value={item.value}>{t(item.label)}</option>
+          ))}
+        </SelectField>
+        <SelectField
+          className="mindmap-select"
+          value={theme}
+          aria-label={t('主题')}
+          title={t('主题')}
+          onChange={(event) => onThemeChange(event.target.value)}
+        >
+          {MINDMAP_THEMES.map((item) => (
+            <option key={item.value} value={item.value}>{t(item.label)}</option>
+          ))}
+        </SelectField>
         <span className="mindmap-toolbar-sep" />
         <Tooltip title={t('缩小')}>
           <button type="button" className="mindmap-tool" aria-label={t('缩小')} onClick={() => map?.view.narrow()}>

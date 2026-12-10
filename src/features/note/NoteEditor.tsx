@@ -24,7 +24,7 @@ import {
 import {
   findMindMapBlockAt,
   findMindMapBlocks,
-  mindmapBlock,
+  mindmapSvgBlock,
   type MindMapDoc,
 } from '../../lib/mindmap';
 import { formatDateTime, titleFromMarkdown } from '../../lib/format';
@@ -332,7 +332,7 @@ export function NoteEditor({
       void hydrateAssetImages(previewRef.current, noteId);
       mountMindMaps(previewRef.current);
       if (!canEdit) return;
-      previewRef.current.querySelectorAll<HTMLElement>('.md-mindmap-preview').forEach((node, index) => {
+      previewRef.current.querySelectorAll<HTMLElement>('.md-mindmap-preview, .md-svg.md-mindmap-svg').forEach((node, index) => {
         if (node.querySelector('[data-mindmap-edit]')) return;
         const button = document.createElement('button');
         button.type = 'button';
@@ -787,8 +787,8 @@ export function NoteEditor({
     setMindMapEdit(null);
   }
 
-  function insertMindmap(doc: MindMapDoc) {
-    const block = mindmapBlock(doc);
+  function insertMindmap(doc: MindMapDoc, svg: string) {
+    const block = mindmapSvgBlock(svg, doc);
     const view = viewRef.current;
     if (view && mindMapEdit) {
       // 弹窗打开期间正文若被外部改动，只在原区间仍存在时才替换。

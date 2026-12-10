@@ -11,7 +11,7 @@ import * as katex from 'katex';
 import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
 import { sanitizeInlineHtml } from './markdown';
-import { parseMindMapDoc, sanitizeMindMapDoc } from './mindmap';
+import { parseMindMapSource, sanitizeMindMapDoc } from './mindmap';
 import { createMindMap } from './mindmapView';
 import type MindMap from 'simple-mind-map';
 import { __iconNode as maximizeIconNode } from 'lucide-react/dist/esm/icons/maximize-2.js';
@@ -227,7 +227,7 @@ class MindmapWidget extends WidgetType {
   toDOM() {
     const wrap = document.createElement('div');
     wrap.className = 'cm-lp-mindmap';
-    const parsed = parseMindMapDoc(this.source);
+    const parsed = parseMindMapSource(this.source);
     if (!parsed) {
       wrap.textContent = localize('思维导图数据无效');
       wrap.classList.add('md-mindmap-invalid');
@@ -430,13 +430,19 @@ function collectMindmaps(doc: EditorView['state']['doc']) {
   const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
   for (let index = 1; index <= doc.lines; index += 1) {
     const open = doc.line(index);
-    if (!/^\s*(```|~~~)\s*mindmap\b/i.test(open.text)) continue;
+    const fence = open.text.match(/^\s*(```|~~~)\s*(mindmap|svg)\b/i);
+    if (!fence) continue;
     let end = index + 1;
     while (end <= doc.lines && !/^\s*(```|~~~)\s*$/.test(doc.line(end).text)) end += 1;
     if (end > doc.lines) continue;
     const parts: string[] = [];
     for (let row = index + 1; row < end; row += 1) parts.push(doc.line(row).text);
-    blocks.push({ start: index, end, from: open.from, to: doc.line(end).to, source: parts.join('\n') });
+    const source = parts.join('\n');
+    if (fence[2].toLowerCase() === 'svg' && !/data-mindmap="/i.test(source)) {
+      index = end;
+      continue;
+    }
+    blocks.push({ start: index, end, from: open.from, to: doc.line(end).to, source });
     index = end;
   }
   return blocks;
