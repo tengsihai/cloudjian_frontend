@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { Button, Dropdown } from '../ui';
 import type { MenuProps } from '../ui';
-import { ArrowUpDown, Ellipsis, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, ChevronRight, Ellipsis, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox } from 'lucide-react';
 import { api } from '../lib/api';
 import { MenuLabel } from './MenuLabel';
 import { useAuth } from '../app/AuthContext';
@@ -30,10 +30,6 @@ function readSort(): { sort: SortKey; sortDir: SortDir } {
     sort: sort === 'created' || sort === 'updated' ? sort : 'name',
     sortDir: dir === 'desc' ? 'desc' : 'asc',
   };
-}
-
-function caret(open: boolean) {
-  return open ? '▾' : '▸';
 }
 
 function useTreeNavigate() {
@@ -149,7 +145,7 @@ export function MineTree() {
             setOpen((prev) => !prev);
           }}
         >
-          {caret(open)}
+          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
         <span className="tree-label tree-root-label">{t('笔记本')}</span>
         <Dropdown menu={sortMenu} trigger={['click']} placement="bottomLeft">

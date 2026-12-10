@@ -7,7 +7,7 @@ import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog, Drawer } from '../../components/Overlays';
-import { Button } from '../../ui';
+import { Button, SelectField } from '../../ui';
 import { Input } from 'vitrea-ui/form';
 
 export interface ShareTarget {
@@ -110,10 +110,10 @@ export function ShareDrawer({
             value={q}
             onChange={(event) => setQ(event.target.value)}
           />
-          <select className="select" value={level} onChange={(event) => setLevel(event.target.value as 'read' | 'edit')}>
+          <SelectField className="select" value={level} onChange={(event) => setLevel(event.target.value as 'read' | 'edit')}>
             <option value="read">{t('只读')}</option>
             <option value="edit">{t('可编辑')}</option>
-          </select>
+          </SelectField>
         </div>
 
         {q.trim() && (
