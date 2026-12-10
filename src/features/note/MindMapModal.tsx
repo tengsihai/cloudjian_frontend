@@ -128,6 +128,11 @@ export function MindMapModal({
       className="mindmap-modal"
       width="min(1360px, 96vw)"
       onClose={onClose}
+      onInteractOutside={(event) => {
+        const target = event.target as HTMLElement | null;
+        // 下拉菜单与嵌套弹窗在 portal 里，对 Dialog 来说算 outside；别因此关掉导图弹窗。
+        if (target?.closest?.('[data-floating-layer]')) event.preventDefault();
+      }}
       footer={
         <>
           <Button type="button" variant="secondary" onClick={onClose}>{t('取消')}</Button>

@@ -161,12 +161,15 @@ export function Dropdown({
           <div
             ref={menuRef}
             role="menu"
+            data-floating-layer="dropdown"
             className="lq-glass fixed z-[80] min-w-[180px] rounded-[10px] border border-[var(--separator)] p-1 shadow-[var(--shadow-menu)]"
             onMouseEnter={clearCloseTimer}
             onMouseLeave={scheduleClose}
             style={{
               top: position?.top ?? -9999,
               left: position?.left ?? -9999,
+              maxHeight: 'min(70vh, 480px)',
+              overflowY: 'auto',
               visibility: position ? 'visible' : 'hidden',
             }}
           >
