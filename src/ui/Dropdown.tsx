@@ -23,6 +23,8 @@ export interface MenuItem {
 export interface MenuProps {
   items?: MenuItem[];
   onClick?: (info: { key: string; domEvent: Event }) => void;
+  /** 项很多的菜单（如图标选择器）才开启最大高度与滚动，普通菜单保持自适应。 */
+  scrollable?: boolean;
 }
 
 export function Dropdown({
@@ -168,8 +170,9 @@ export function Dropdown({
             style={{
               top: position?.top ?? -9999,
               left: position?.left ?? -9999,
-              maxHeight: 'min(70vh, 480px)',
-              overflowY: 'auto',
+              // Dialog 打开时 body 会被设置 pointer-events:none；菜单挂在 body 上需要自行恢复点击。
+              pointerEvents: 'auto',
+              ...(menu.scrollable ? { maxHeight: 'min(70vh, 480px)', overflowY: 'auto' as const } : {}),
               visibility: position ? 'visible' : 'hidden',
             }}
           >
