@@ -1699,6 +1699,54 @@ body.pane-resizing {
   background: var(--subtle);
 }
 
+/* codemirror-markdown-tables：菜单和表格对齐应用的字体、圆角与浮层样式 */
+.cm-editor .cm-tooltip.tbl-menu-tooltip {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cm-editor .tbl-menu {
+  padding: 4px;
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  font-family: var(--font);
+}
+
+.cm-editor .tbl-menu-item {
+  border-radius: 6px;
+  padding: 5px 8px;
+  color: var(--ink-1);
+}
+
+.cm-editor .tbl-menu-item:hover {
+  background: var(--hover);
+}
+
+.cm-editor .tbl-menu-item-text {
+  font-size: 13px;
+}
+
+.cm-editor .tbl-menu-item-icon {
+  color: var(--ink-2);
+}
+
+.cm-editor .tbl-menu-separator {
+  margin: 4px 0;
+  background: var(--separator);
+}
+
+.cm-editor .tbl-cell {
+  font-family: var(--font);
+  font-size: 13px;
+}
+
+.cm-editor .tbl-header-cell {
+  font-weight: 600;
+}
+
 /* 插入表格前的行列选择器 */
 .table-size-picker {
   padding: 6px;

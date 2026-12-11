@@ -314,11 +314,13 @@ export function NoteListPane({
         </div>
         <span className="sp" />
         <Tooltip title={t('笔记排序')}>
-          <Dropdown menu={sortMenu} trigger={['click']} placement="bottomRight">
-            <IconButton label={t('笔记排序')}>
-              <ArrowUpDown size={15} />
-            </IconButton>
-          </Dropdown>
+          <span>
+            <Dropdown menu={sortMenu} trigger={['click']} placement="bottomRight">
+              <IconButton label={t('笔记排序')}>
+                <ArrowUpDown size={15} />
+              </IconButton>
+            </Dropdown>
+          </span>
         </Tooltip>
         {scope === 'mine' && items.length > 0 && (
           <Tooltip title={selecting ? t('取消选择') : t('导出笔记')}>
