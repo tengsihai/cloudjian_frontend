@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, IconButton, SelectField, Table } from '../ui';
+import { Button, Dropdown, IconButton, SelectField, Table, Tooltip } from '../ui';
 import { Input } from 'vitrea-ui/form';
 import type { MenuProps, TableColumnsType } from '../ui';
 import { Ellipsis, Search, Plus } from 'lucide-react';
@@ -327,23 +327,27 @@ function RowActions({
     items.push({ type: 'divider' }, { key: 'delete', label: t('删除用户'), danger: true });
   }
   return (
-    <Dropdown
-      trigger={['click']}
-      placement="bottomRight"
-      menu={{
-        items,
-        onClick: ({ key }) => {
-          if (key === 'reset') onReset();
-          if (key === 'delete') onDelete();
-          if (key === 'status') onPatch({ status: user.status === 'disabled' ? 'active' : 'disabled' });
-          if (key === 'role') onPatch({ role: user.role === 'admin' ? 'user' : 'admin' });
-        },
-      }}
-    >
-      <IconButton label={t('更多操作')}>
-        <Ellipsis size={16} />
-      </IconButton>
-    </Dropdown>
+    <Tooltip title={t('更多操作')}>
+      <span>
+        <Dropdown
+          trigger={['click']}
+          placement="bottomRight"
+          menu={{
+            items,
+            onClick: ({ key }) => {
+              if (key === 'reset') onReset();
+              if (key === 'delete') onDelete();
+              if (key === 'status') onPatch({ status: user.status === 'disabled' ? 'active' : 'disabled' });
+              if (key === 'role') onPatch({ role: user.role === 'admin' ? 'user' : 'admin' });
+            },
+          }}
+        >
+          <IconButton label={t('更多操作')}>
+            <Ellipsis size={16} />
+          </IconButton>
+        </Dropdown>
+      </span>
+    </Tooltip>
   );
 }
 

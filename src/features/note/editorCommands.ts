@@ -69,25 +69,6 @@ export function insertCodeBlock(view: EditorView) {
   view.focus();
 }
 
-/** 插入表格：3 列空表，光标落在首个单元格。 */
-export function insertTable(view: EditorView, headers: string[] = ['列 1', '列 2', '列 3']) {
-  const head = `| ${headers.join(' | ')} |`;
-  const divider = `| ${headers.map(() => '---').join(' | ')} |`;
-  const empty = `| ${headers.map(() => '   ').join(' | ')} |`;
-  const block = `${head}\n${divider}\n${empty}`;
-  const { from, to } = view.state.selection.main;
-  const before = from > 0 ? view.state.sliceDoc(from - 1, from) : '';
-  const after = to < view.state.doc.length ? view.state.sliceDoc(to, to + 1) : '';
-  const prefix = before && before !== '\n' ? '\n\n' : '';
-  const suffix = after && after !== '\n' ? '\n\n' : '\n';
-  const anchor = from + prefix.length + 2;
-  view.dispatch({
-    changes: { from, to, insert: `${prefix}${block}${suffix}` },
-    selection: { anchor, head: anchor + headers[0].length },
-  });
-  view.focus();
-}
-
 /** 在光标处插入一段独立的块（如思维导图），自动与上下文空行分隔。 */
 export function insertBlock(view: EditorView, block: string) {
   const { from, to } = view.state.selection.main;

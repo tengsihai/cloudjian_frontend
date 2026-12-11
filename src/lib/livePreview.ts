@@ -127,60 +127,6 @@ class TaskWidget extends WidgetType {
   }
 }
 
-class TableWidget extends WidgetType {
-  constructor(
-    private readonly rows: string[][],
-    private readonly align: Array<'left' | 'center' | 'right' | ''>,
-  ) {
-    super();
-  }
-
-  eq(other: TableWidget) {
-    return other.rows.length === this.rows.length &&
-      other.align.join(',') === this.align.join(',') &&
-      other.rows.every((row, index) => row.join('\u0001') === this.rows[index].join('\u0001'));
-  }
-
-  toDOM() {
-    const wrap = document.createElement('div');
-    wrap.className = 'cm-lp-table-wrap';
-    const table = document.createElement('table');
-    table.className = 'cm-lp-table';
-    const [head, ...body] = this.rows;
-    const alignOf = (index: number) => (this.align[index] || undefined);
-    if (head) {
-      const thead = document.createElement('thead');
-      const tr = document.createElement('tr');
-      head.forEach((cell, index) => {
-        const th = document.createElement('th');
-        th.textContent = cell;
-        if (alignOf(index)) th.style.textAlign = alignOf(index)!;
-        tr.appendChild(th);
-      });
-      thead.appendChild(tr);
-      table.appendChild(thead);
-    }
-    const tbody = document.createElement('tbody');
-    for (const row of body) {
-      const tr = document.createElement('tr');
-      row.forEach((cell, index) => {
-        const td = document.createElement('td');
-        td.textContent = cell;
-        if (alignOf(index)) td.style.textAlign = alignOf(index)!;
-        tr.appendChild(td);
-      });
-      tbody.appendChild(tr);
-    }
-    table.appendChild(tbody);
-    wrap.appendChild(table);
-    return wrap;
-  }
-
-  ignoreEvent() {
-    return true;
-  }
-}
-
 class MathWidget extends WidgetType {
   constructor(
     private readonly tex: string,
@@ -383,15 +329,6 @@ class ImageWidget extends WidgetType {
   }
 }
 
-function parseTableRow(text: string) {
-  return text
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/\|$/, '')
-    .split('|')
-    .map((cell) => cell.trim());
-}
-
 function isTableRow(text: string) {
   return text.includes('|') && !/^\s*(```|~~~)/.test(text);
 }
@@ -400,15 +337,22 @@ function isTableSeparator(text: string) {
   return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(text);
 }
 
-function parseAlign(text: string): Array<'left' | 'center' | 'right' | ''> {
-  return parseTableRow(text).map((cell) => {
-    const left = cell.startsWith(':');
-    const right = cell.endsWith(':');
-    if (left && right) return 'center';
-    if (right) return 'right';
-    if (left) return 'left';
-    return '';
-  });
+/** 表格交给 codemirror-markdown-tables 渲染；这里只收集范围，避免行内装饰与之冲突。 */
+function collectTableBlocks(doc: EditorView['state']['doc']) {
+  const blocks: Array<{ start: number; end: number; from: number; to: number }> = [];
+  for (let index = 1; index < doc.lines; index += 1) {
+    if (!isTableRow(doc.line(index).text) || !isTableSeparator(doc.line(index + 1).text)) continue;
+    let end = index + 2;
+    while (end <= doc.lines && isTableRow(doc.line(end).text)) end += 1;
+    blocks.push({
+      start: index,
+      end: end - 1,
+      from: doc.line(index).from,
+      to: doc.line(end - 1).to,
+    });
+    index = end - 1;
+  }
+  return blocks;
 }
 
 function collectFences(doc: EditorView['state']['doc']) {
@@ -548,6 +492,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   }
 
   const fences = collectFences(doc);
+  const tables = collectTableBlocks(doc);
   const mathBlocks = collectMathBlocks(doc);
   const mindmaps = collectMindmaps(doc);
 
@@ -568,6 +513,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       const end = start + match[0].length;
       if (!isMultiLineSafe(match[1])) continue;
       if (fences.some(([from, to]) => start >= from && start < to)) continue;
+      if (tables.some((table) => start >= table.from && start < table.to)) continue;
       // 跳过列表项开头的 *（它是无序列表标记，不是斜体起始符）。
       const lineStart = fullText.lastIndexOf('\n', start) + 1;
       const before = fullText.slice(lineStart, start);
@@ -673,28 +619,11 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       addLine(line.from, `cm-lp-h${setextHeading.get(index)}`);
     }
 
-    // 表格
-    if (isTableRow(text) && index + 1 <= doc.lines && isTableSeparator(doc.line(index + 1).text)) {
-      let endIndex = index + 2;
-      while (endIndex <= doc.lines && isTableRow(doc.line(endIndex).text)) endIndex += 1;
-      const start = line.from;
-      const end = doc.line(endIndex - 1).to;
-      if (!cursorIn(start, end)) {
-        const rows: string[][] = [parseTableRow(text)];
-        for (let rowIndex = index + 2; rowIndex < endIndex; rowIndex += 1) {
-          rows.push(parseTableRow(doc.line(rowIndex).text));
-        }
-        entries.push({
-          from: start,
-          to: end,
-          decoration: Decoration.replace({
-            widget: new TableWidget(rows, parseAlign(doc.line(index + 1).text)),
-            block: true,
-          }),
-        });
-        index = endIndex - 1;
-        continue;
-      }
+    // 表格由 codemirror-markdown-tables 渲染，这里整块跳过，避免行内装饰叠加到表格源码上。
+    const table = tables.find((block) => block.start === index);
+    if (table) {
+      index = table.end;
+      continue;
     }
 
     // 分隔线
@@ -744,6 +673,12 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
           from: markerStart,
           to: markerEnd,
           decoration: Decoration.replace({ widget: new TextWidget('• ', 'cm-lp-bullet') }),
+        });
+      } else if (/^\d+\.$/.test(list[2]) && !cursorInside(markerStart, markerEnd)) {
+        entries.push({
+          from: markerStart,
+          to: markerEnd,
+          decoration: Decoration.mark({ class: 'cm-lp-bullet cm-lp-number' }),
         });
       }
     }

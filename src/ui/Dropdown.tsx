@@ -25,6 +25,8 @@ export interface MenuProps {
   onClick?: (info: { key: string; domEvent: Event }) => void;
   /** 项很多的菜单（如图标选择器）才开启最大高度与滚动，普通菜单保持自适应。 */
   scrollable?: boolean;
+  /** 自定义面板（如表格尺寸选择器），设置后忽略 `items`。 */
+  content?: ReactNode;
 }
 
 export function Dropdown({
@@ -200,7 +202,8 @@ export function Dropdown({
               visibility: position ? 'visible' : 'hidden',
             }}
           >
-            {(menu.items ?? []).map((item, index) => renderItem(item, index, menu, () => setOpen(false)))}
+            {menu.content ??
+              (menu.items ?? []).map((item, index) => renderItem(item, index, menu, () => setOpen(false)))}
           </div>,
           document.body,
         )}
