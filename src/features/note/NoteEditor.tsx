@@ -1265,8 +1265,8 @@ export function NoteEditor({
                     syntaxHighlighting(codeHighlight),
                     EditorView.lineWrapping,
                     editorTheme,
-                    // 代码模式看源码；所见即所得与分屏使用可交互表格。
-                    ...(mode !== 'code' ? [markdownTables({ theme: tableTheme, style: tableStyle })] : []),
+                    // 只有所见即所得使用可交互表格；分屏左侧与代码模式都必须保持 Markdown 源码。
+                    ...(mode === 'wysiwyg' ? [markdownTables({ theme: tableTheme, style: tableStyle })] : []),
                     ...(mode === 'wysiwyg'
                       ? [
                           livePreview({
