@@ -1846,6 +1846,7 @@ body.pane-resizing {
 }
 
 .editor-body {
+  position: relative;
   display: grid;
   flex: 1 1 auto;
   grid-template-columns: 1fr;
@@ -3491,84 +3492,134 @@ input[type="checkbox"] {
   scrollbar-gutter: stable;
 }
 
-/* CodeMirror 搜索面板：固定在正文顶部，沿用站内输入框与按钮样式 */
-.md-cm .cm-panels {
+/* 正文查找 / 替换浮窗 */
+.find-popover {
+  position: absolute;
+  top: 10px;
+  right: 24px;
+  z-index: 40;
+  width: min(560px, calc(100% - 48px));
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  background: var(--material-strong);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--shadow-menu);
+  color: var(--ink-1);
+}
+
+.find-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px 0;
   border-bottom: 1px solid var(--subtle);
+}
+
+.find-tabs {
+  display: flex;
+  gap: 18px;
+}
+
+.find-tabs button {
+  position: relative;
+  padding: 6px 2px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.find-tabs button.on {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.find-tabs button.on::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink-1);
+  content: '';
+}
+
+.find-close {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.find-close:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.find-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+
+.find-field {
+  position: relative;
+}
+
+.find-field input,
+.find-replace {
+  width: 100%;
+  height: 38px;
+  padding: 0 64px 0 12px;
+  border: 1px solid var(--subtle);
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink-1);
   font-family: var(--font);
+  font-size: 14px;
 }
 
-.md-cm .cm-search {
-  padding: 8px 12px;
+.find-replace {
+  padding-right: 12px;
+}
+
+.find-count {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  color: var(--accent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+}
+
+.find-label {
+  color: var(--ink-2);
   font-size: 12.5px;
-  line-height: 2;
 }
 
-.md-cm .cm-search .cm-textfield {
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--subtle);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink-1);
-  font: inherit;
+.find-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
 }
 
-.md-cm .cm-search .cm-button {
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--subtle);
-  border-radius: 6px;
-  background: var(--fill);
-  background-image: none;
-  color: var(--ink-1);
-  font: inherit;
-}
-
-.md-cm .cm-search .cm-button:hover {
-  background: var(--hover);
-}
-
-.md-cm .cm-search label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 8px;
-  color: var(--ink-2);
-}
-
-.md-cm .cm-search input[type='checkbox'] {
-  accent-color: var(--accent);
-}
-
-.md-cm .cm-search button[name='close'] {
-  border: 0;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 16px;
-}
-
-.md-cm .cm-search button[name='close']:hover {
-  color: var(--ink-1);
-}
-
-/* 正文搜索只保留查找输入与上一个 / 下一个；不展示替换和匹配选项。 */
-.md-cm .cm-search label,
-.md-cm .cm-search br,
-.md-cm .cm-search input[name='replace'],
-.md-cm .cm-search button[name='replace'],
-.md-cm .cm-search button[name='replaceAll'],
-.md-cm .cm-search button[name='select'] {
-  display: none;
-}
-
-.md-cm .cm-searchMatch {
+.md-cm .find-match {
   background: var(--accent-soft);
   outline: 1px solid var(--accent);
 }
 
-.md-cm .cm-searchMatch.cm-searchMatch-selected {
+.md-cm .find-match.find-match-current {
   background: var(--accent-tint);
 }
 
