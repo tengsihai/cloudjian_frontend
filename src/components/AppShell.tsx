@@ -321,35 +321,39 @@ export function AppShell() {
         <header className="topbar">
           <span className="sp" />
           <div className="top-actions">
-            <Dropdown
-              menu={langMenu}
-              trigger={['click']}
-              placement="bottomRight"
-              open={langMenuOpen}
-              onOpenChange={setLangMenuOpen}
+            <Tooltip
+              title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
+              open={langMenuOpen ? false : undefined}
             >
-              <Tooltip
-                title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
-                open={langMenuOpen ? false : undefined}
-              >
-                <IconButton label={t('界面语言')}>
-                  <Languages size={16} />
-                </IconButton>
-              </Tooltip>
-            </Dropdown>
-            <Dropdown
-              menu={themeMenu}
-              trigger={['click']}
-              placement="bottomRight"
-              open={themeMenuOpen}
-              onOpenChange={setThemeMenuOpen}
-            >
-              <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
-                <IconButton label={t('切换主题')}>
-                  <Contrast size={17} />
-                </IconButton>
-              </Tooltip>
-            </Dropdown>
+              <span>
+                <Dropdown
+                  menu={langMenu}
+                  trigger={['click']}
+                  placement="bottomRight"
+                  open={langMenuOpen}
+                  onOpenChange={setLangMenuOpen}
+                >
+                  <IconButton label={t('界面语言')}>
+                    <Languages size={16} />
+                  </IconButton>
+                </Dropdown>
+              </span>
+            </Tooltip>
+            <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
+              <span>
+                <Dropdown
+                  menu={themeMenu}
+                  trigger={['click']}
+                  placement="bottomRight"
+                  open={themeMenuOpen}
+                  onOpenChange={setThemeMenuOpen}
+                >
+                  <IconButton label={t('切换主题')}>
+                    <Contrast size={17} />
+                  </IconButton>
+                </Dropdown>
+              </span>
+            </Tooltip>
             <span className="caption" style={{ marginLeft: 6 }}>
               {formatTime(Date.now(), uiLang)}
             </span>

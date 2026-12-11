@@ -5,7 +5,8 @@ import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
 import { Input } from 'vitrea-ui/form';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { TableTheme, markdownTables } from 'codemirror-markdown-tables';
+import { TableStyle, TableTheme, markdownTables } from 'codemirror-markdown-tables';
+import { localizeTableLabel } from '../../lib/tableLocale';
 import { languages } from '@codemirror/language-data';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
@@ -70,6 +71,15 @@ const tableTheme = TableTheme.light.with({
   '--tbl-theme-menu-hover-text-color': 'var(--ink-1)',
 });
 
+/** 表格与菜单沿用应用的字体和字号，避免默认 system-ui 与正文脱节。 */
+const tableStyle = TableStyle.default.with({
+  '--tbl-style-font-family': 'var(--font)',
+  '--tbl-style-font-size': '13px',
+  '--tbl-style-menu-font-family': 'var(--font)',
+  '--tbl-style-menu-font-size': '13px',
+  '--tbl-style-default-header-alignment': 'left',
+});
+
 const editorTheme = EditorView.theme({
   '&': {
     backgroundColor: 'transparent',
@@ -130,6 +140,7 @@ export function NoteEditor({
   const isLocalNew = isLocalNoteId(noteId);
   const draftKey = `cloudjian.draft.${noteId}`;
   const previewRef = useRef<HTMLDivElement>(null);
+  const editorWrapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
@@ -337,6 +348,26 @@ export function NoteEditor({
     const id = window.setTimeout(() => setPreviewSource(content), 200);
     return () => window.clearTimeout(id);
   }, [content, mode]);
+
+  // codemirror-markdown-tables 的菜单文案写死为英文，渲染后按当前界面语言替换。
+  useEffect(() => {
+    const root = editorWrapRef.current;
+    if (!root) return undefined;
+    const localize = () => {
+      root.querySelectorAll<HTMLElement>('.tbl-menu-item-text').forEach((node) => {
+        const next = localizeTableLabel(node.textContent ?? '', uiLang);
+        // 只改文本节点，保留 Svelte 的注释锚点，避免它后续更新时丢失引用。
+        const textNode = Array.from(node.childNodes).find(
+          (child) => child.nodeType === Node.TEXT_NODE,
+        );
+        if (next && textNode && textNode.textContent !== next) textNode.textContent = next;
+      });
+    };
+    localize();
+    const observer = new MutationObserver(localize);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [uiLang, mode, canEdit]);
 
   const previewHtml = useMemo(
     () => renderMarkdown(previewSource || t('_还没有内容_')),
@@ -1216,7 +1247,7 @@ export function NoteEditor({
             }}
           >
             {showEdit && (
-              <div className={`md-cm${mode === 'wysiwyg' ? ' wysiwyg' : ''}`}>
+              <div ref={editorWrapRef} className={`md-cm${mode === 'wysiwyg' ? ' wysiwyg' : ''}`}>
                 <CodeMirror
                   value={content}
                   height="100%"
@@ -1235,7 +1266,7 @@ export function NoteEditor({
                     EditorView.lineWrapping,
                     editorTheme,
                     // 代码模式看源码；所见即所得与分屏使用可交互表格。
-                    ...(mode !== 'code' ? [markdownTables({ theme: tableTheme })] : []),
+                    ...(mode !== 'code' ? [markdownTables({ theme: tableTheme, style: tableStyle })] : []),
                     ...(mode === 'wysiwyg'
                       ? [
                           livePreview({
