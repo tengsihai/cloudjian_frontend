@@ -5,8 +5,11 @@ import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
 import { Input } from 'vitrea-ui/form';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { openSearchPanel, search } from '@codemirror/search';
+import { EditorState } from '@codemirror/state';
 import { TableStyle, TableTheme, markdownTables } from 'codemirror-markdown-tables';
 import { localizeTableLabel } from '../../lib/tableLocale';
+import { searchPhrases } from '../../lib/searchPhrases';
 import { languages } from '@codemirror/language-data';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
@@ -137,6 +140,7 @@ export function NoteEditor({
   const { profile, uiLang } = usePreferences();
   const { toast } = useToast();
   const { t } = useI18n();
+  const searchPhraseMap = searchPhrases(uiLang);
   const isLocalNew = isLocalNoteId(noteId);
   const draftKey = `cloudjian.draft.${noteId}`;
   const previewRef = useRef<HTMLDivElement>(null);
@@ -348,6 +352,21 @@ export function NoteEditor({
     const id = window.setTimeout(() => setPreviewSource(content), 200);
     return () => window.clearTimeout(id);
   }, [content, mode]);
+
+  // 笔记页任意位置按 Ctrl / Cmd + F 都打开 CodeMirror 的搜索面板，而不是浏览器查找。
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return;
+      if (mode === 'preview') return;
+      const view = viewRef.current;
+      if (!view || !view.dom.isConnected) return;
+      event.preventDefault();
+      view.focus();
+      openSearchPanel(view);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode]);
 
   // codemirror-markdown-tables 的菜单文案写死为英文，渲染后按当前界面语言替换。
   useEffect(() => {
@@ -1261,6 +1280,8 @@ export function NoteEditor({
                     closeBrackets: true,
                   }}
                   extensions={[
+                    ...(searchPhraseMap ? [EditorState.phrases.of(searchPhraseMap)] : []),
+                    search({ top: true }),
                     markdown({ codeLanguages: languages, base: markdownLanguage }),
                     syntaxHighlighting(codeHighlight),
                     EditorView.lineWrapping,
