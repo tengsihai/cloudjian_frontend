@@ -941,11 +941,33 @@ body.pane-resizing {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 4px;
 }
 
 .top-actions .caption {
   font-variant-numeric: tabular-nums;
+}
+
+/* 顶栏语言 / 主题：图标 + 当前值，点击打开菜单 */
+.top-pref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.top-pref:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.top-pref svg {
+  flex: none;
 }
 
 /* ── Workbench ─────────────────────────────────────────────── */
@@ -3467,6 +3489,77 @@ input[type="checkbox"] {
   /* 光标在正文里时，滚到正文底部后继续滚动整页，短屏才能看到编辑区下沿。 */
   overscroll-behavior: auto;
   scrollbar-gutter: stable;
+}
+
+/* CodeMirror 搜索面板：固定在正文顶部，沿用站内输入框与按钮样式 */
+.md-cm .cm-panels {
+  border-bottom: 1px solid var(--subtle);
+  background: var(--surface);
+  color: var(--ink-1);
+  font-family: var(--font);
+}
+
+.md-cm .cm-search {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  line-height: 2;
+}
+
+.md-cm .cm-search .cm-textfield {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--subtle);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink-1);
+  font: inherit;
+}
+
+.md-cm .cm-search .cm-button {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--subtle);
+  border-radius: 6px;
+  background: var(--fill);
+  background-image: none;
+  color: var(--ink-1);
+  font: inherit;
+}
+
+.md-cm .cm-search .cm-button:hover {
+  background: var(--hover);
+}
+
+.md-cm .cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  color: var(--ink-2);
+}
+
+.md-cm .cm-search input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.md-cm .cm-search button[name='close'] {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 16px;
+}
+
+.md-cm .cm-search button[name='close']:hover {
+  color: var(--ink-1);
+}
+
+.md-cm .cm-searchMatch {
+  background: var(--accent-soft);
+  outline: 1px solid var(--accent);
+}
+
+.md-cm .cm-searchMatch.cm-searchMatch-selected {
+  background: var(--accent-tint);
 }
 
 /* ── Index rebuild banner ─────────────────────────────────── */

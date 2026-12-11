@@ -127,6 +127,7 @@ export function AppShell() {
   };
 
   const displayName = profile.nickname?.trim() || session?.user.username || '';
+  const themeLabel = theme === 'system' ? t('跟随系统') : theme === 'light' ? t('浅色') : t('暗色');
   const userMenu: MenuProps = {
     items: [
       {
@@ -333,9 +334,10 @@ export function AppShell() {
                   open={langMenuOpen}
                   onOpenChange={setLangMenuOpen}
                 >
-                  <IconButton label={t('界面语言')}>
+                  <button type="button" className="top-pref" aria-label={t('界面语言')}>
                     <Languages size={16} />
-                  </IconButton>
+                    <span>{LANG_LABEL[uiLang]}</span>
+                  </button>
                 </Dropdown>
               </span>
             </Tooltip>
@@ -348,9 +350,10 @@ export function AppShell() {
                   open={themeMenuOpen}
                   onOpenChange={setThemeMenuOpen}
                 >
-                  <IconButton label={t('切换主题')}>
+                  <button type="button" className="top-pref" aria-label={t('切换主题')}>
                     <Contrast size={17} />
-                  </IconButton>
+                    <span>{themeLabel}</span>
+                  </button>
                 </Dropdown>
               </span>
             </Tooltip>
