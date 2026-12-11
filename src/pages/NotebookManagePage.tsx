@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, CloudDownload, FileText, Notebook, Share2, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronsUpDown, CloudDownload, FileText, Notebook, Search, Share2, Trash2 } from 'lucide-react';
 import { Input } from 'vitrea-ui/form';
 import { Button } from '../ui';
 import { api } from '../lib/api';
@@ -16,6 +16,7 @@ import { ConfirmDialog } from '../components/Overlays';
 import { ShareDrawer } from '../features/note/ShareDrawer';
 
 type Tab = 'info' | 'share' | 'export' | 'trash';
+type TrashSortKey = 'name' | 'deleted_at';
 
 const ICON_PRESETS = ['📁', '📘', '📗', '📙', '🗂️', '📌', '⭐', '🧭', '💼', '🧪', '🎨', '🏷️'];
 
@@ -70,11 +71,44 @@ export function NotebookManagePage() {
     },
     enabled: tab === 'trash',
   });
-  const trashItems = (trash.data?.items ?? []).filter(
-    (item) => item.type === 'note' && (item.path === path || item.path.startsWith(`${path}/`)),
-  );
   const [purgeTarget, setPurgeTarget] = useState<TrashItem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [trashQuery, setTrashQuery] = useState('');
+  const [trashSort, setTrashSort] = useState<{ key: TrashSortKey; dir: 'asc' | 'desc' } | null>(null);
+
+  const trashItems = useMemo(() => {
+    // 搜索只在本笔记本的回收站笔记内生效。
+    const scoped = (trash.data?.items ?? []).filter(
+      (item) => item.type === 'note' && (item.path === path || item.path.startsWith(`${path}/`)),
+    );
+    const keyword = trashQuery.trim().toLocaleLowerCase();
+    const filtered = keyword
+      ? scoped.filter(
+          (item) =>
+            item.name.toLocaleLowerCase().includes(keyword) ||
+            item.path.toLocaleLowerCase().includes(keyword),
+        )
+      : scoped;
+    if (!trashSort) return filtered;
+    const direction = trashSort.dir === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      if (trashSort.key === 'deleted_at') return (a.deleted_at - b.deleted_at) * direction;
+      return a.name.localeCompare(b.name, uiLang) * direction;
+    });
+  }, [trash.data, path, trashQuery, trashSort, uiLang]);
+
+  function cycleTrashSort(key: TrashSortKey) {
+    setTrashSort((prev) => {
+      if (!prev || prev.key !== key) return { key, dir: 'asc' };
+      if (prev.dir === 'asc') return { key, dir: 'desc' };
+      return null;
+    });
+  }
+
+  function trashSortMark(key: TrashSortKey) {
+    if (trashSort?.key !== key) return <ChevronsUpDown size={12} />;
+    return trashSort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />;
+  }
 
   function goBack() {
     navigate(`/notes?dir=${encodeURIComponent(path)}`);
@@ -285,29 +319,73 @@ export function NotebookManagePage() {
         )}
 
         {tab === 'trash' && (
-          <div className="manage-card">
-            <h2>{t('回收站')}</h2>
-            <p className="caption">{t('这里只显示本笔记本删除的笔记，保留 14 天。')}</p>
-            {trashItems.length === 0 ? (
-              <EmptyState title={t('回收站是空的')} hint={t('删除的笔记会在这里保留 14 天。')} />
-            ) : (
-              <ul className="manage-list manage-trash">
-                {trashItems.map((item) => (
-                  <li key={item.path}>
-                    <span className="manage-trash-name"><FileText size={15} />{item.name.replace(/\.md$/, '')}</span>
-                    <span className="caption">{formatDateTime(item.deleted_at, uiLang)}</span>
-                    <span className="manage-trash-actions">
+          <div className="manage-card manage-card-wide">
+            <div className="manage-trash-head">
+              <div>
+                <h2>{t('回收站')}</h2>
+                <p className="caption">{t('这里只显示本笔记本删除的笔记，保留 14 天。')}</p>
+              </div>
+              <span className="sp" />
+              <label className="trash-search">
+                <Search size={15} />
+                <Input
+                  className="flex-1 border-0 bg-transparent"
+                  value={trashQuery}
+                  placeholder={t('搜索回收站')}
+                  aria-label={t('搜索回收站')}
+                  onChange={(event) => setTrashQuery(event.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="trash-table manage-trash-table" role="table" aria-label={t('回收站')}>
+              <div className="trash-table-row trash-table-head" role="row">
+                <button
+                  type="button"
+                  className="trash-sort"
+                  onClick={() => cycleTrashSort('name')}
+                  aria-label={t('按名称排序')}
+                >
+                  {t('名称')} <span className="sort-mark">{trashSortMark('name')}</span>
+                </button>
+                <span role="columnheader">{t('操作者')}</span>
+                <button
+                  type="button"
+                  className="trash-sort"
+                  onClick={() => cycleTrashSort('deleted_at')}
+                  aria-label={t('按删除时间排序')}
+                >
+                  {t('删除时间')} <span className="sort-mark">{trashSortMark('deleted_at')}</span>
+                </button>
+                <span role="columnheader">{t('操作')}</span>
+              </div>
+              {trash.isLoading && <div className="skeleton" style={{ height: 48, margin: 12 }} />}
+              {!trash.isLoading &&
+                trashItems.map((item) => (
+                  <div className="trash-table-row" role="row" key={item.path}>
+                    <div className="trash-name" role="cell">
+                      <FileText size={15} />
+                      <span>{item.name.replace(/\.md$/, '')}</span>
+                    </div>
+                    <span role="cell" className="caption">{item.operator_name || '—'}</span>
+                    <span role="cell" className="caption">{formatDateTime(item.deleted_at, uiLang)}</span>
+                    <div className="trash-actions" role="cell">
                       <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void restore(item)}>
                         {t('恢复')}
                       </Button>
                       <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => setPurgeTarget(item)}>
                         {t('彻底删除')}
                       </Button>
-                    </span>
-                  </li>
+                    </div>
+                  </div>
                 ))}
-              </ul>
-            )}
+              {!trash.isLoading && trashItems.length === 0 && (
+                <EmptyState
+                  title={trashQuery ? t('没有匹配的回收站内容') : t('回收站是空的')}
+                  hint={t('删除的笔记会在这里保留 14 天。')}
+                />
+              )}
+            </div>
           </div>
         )}
       </section>

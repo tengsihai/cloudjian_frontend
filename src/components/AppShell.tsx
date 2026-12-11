@@ -17,6 +17,19 @@ import { MineTree, SharedTree } from './SidebarTree';
 import { SearchPalette } from './SearchPalette';
 import { MenuLabel } from './MenuLabel';
 
+const SIDE_STORAGE_KEY = 'cloudjian.layout.side';
+const SIDE_COLLAPSED_KEY = 'cloudjian.sidebar.collapsed';
+// 收起后的图标栏宽度；旧版是 76px，偏宽。
+const RAIL_WIDTH = 56;
+
+// 旧版收起宽度 76px 会留在本地存储里，升级后迁移到新的 56px。
+if (
+  localStorage.getItem(SIDE_COLLAPSED_KEY) === '1' &&
+  !(Number(localStorage.getItem(SIDE_STORAGE_KEY)) > 76)
+) {
+  localStorage.setItem(SIDE_STORAGE_KEY, String(RAIL_WIDTH));
+}
+
 export function AppShell() {
   const { session, signOut } = useAuth();
   const { profile, uiLang, theme, applyTheme, applyLanguage, saveProfile } = usePreferences();
@@ -28,23 +41,23 @@ export function AppShell() {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const sideWidth = usePaneWidth(
-    'cloudjian.layout.side',
-    localStorage.getItem('cloudjian.sidebar.collapsed') === '1' ? 76 : 216,
-    76,
+    SIDE_STORAGE_KEY,
+    localStorage.getItem(SIDE_COLLAPSED_KEY) === '1' ? RAIL_WIDTH : 216,
+    RAIL_WIDTH,
     () => {
       const list = Number(localStorage.getItem('cloudjian.layout.list')) || 300;
-      return Math.max(76, Math.min(360, window.innerWidth - list - 480 - 12));
+      return Math.max(RAIL_WIDTH, Math.min(360, window.innerWidth - list - 480 - 12));
     },
   );
-  // 拖到 128px 以下自动进入图标栏形态；再往左最小 76px
+  // 拖到 128px 以下自动进入图标栏形态；再往左最小 56px
   const rail = sideWidth.width <= 128;
 
   useEffect(() => {
-    localStorage.setItem('cloudjian.sidebar.collapsed', rail ? '1' : '0');
+    localStorage.setItem(SIDE_COLLAPSED_KEY, rail ? '1' : '0');
   }, [rail]);
 
   function toggleSidebar() {
-    sideWidth.setWidth(rail ? 216 : 76);
+    sideWidth.setWidth(rail ? 216 : RAIL_WIDTH);
   }
 
   useEffect(() => {
