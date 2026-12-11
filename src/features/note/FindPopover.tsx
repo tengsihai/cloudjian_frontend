@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { EditorView } from '@codemirror/view';
 import { SearchCursor } from '@codemirror/search';
 import { X } from 'lucide-react';
@@ -42,8 +43,27 @@ export function FindPopover({
   const [query, setQuery] = useState('');
   const [replacement, setReplacement] = useState('');
   const [current, setCurrent] = useState(0);
+  const [pos, setPos] = useState<{ top: number; right: number; width: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const lastQuery = useRef('');
+
+  // 浮窗挂到 body 上并用 fixed 定位：正文滚动时保持不动。
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const update = () => {
+      const body = document.querySelector('.editor-body');
+      if (!body) return;
+      const rect = body.getBoundingClientRect();
+      setPos({
+        top: Math.max(60, rect.top + 10),
+        right: Math.max(12, window.innerWidth - rect.right + 24),
+        width: Math.max(260, Math.min(560, rect.width - 48)),
+      });
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [open]);
 
   const matches = useMemo(
     () => (open && view && query.trim() ? collectMatches(view, query.trim()) : []),
@@ -121,8 +141,18 @@ export function FindPopover({
 
   const count = query.trim() ? `${matches.length ? Math.min(current + 1, matches.length) : 0}/${matches.length}` : '';
 
-  return (
-    <div className="find-popover" role="dialog" aria-label={t('查找')}>
+  return createPortal(
+    <div
+      className="find-popover"
+      role="dialog"
+      aria-label={t('查找')}
+      style={{
+        top: pos?.top ?? 0,
+        right: pos?.right ?? 0,
+        width: pos?.width ?? 560,
+        visibility: pos ? 'visible' : 'hidden',
+      }}
+    >
       <div className="find-head">
         <div className="find-tabs" role="tablist">
           <button
@@ -198,6 +228,7 @@ export function FindPopover({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
