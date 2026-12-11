@@ -2988,6 +2988,30 @@ body.pane-resizing {
   max-width: 640px;
 }
 
+/* 回收站是四列表格，比设置卡片放宽一些。 */
+.manage-card-wide {
+  max-width: 960px;
+}
+
+.manage-trash-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.manage-trash-head .caption {
+  margin-top: 4px;
+}
+
+.manage-trash-table {
+  margin-top: 22px;
+  overflow: visible;
+}
+
+.manage-trash-table .trash-table-row {
+  grid-template-columns: minmax(0, 1fr) 110px 150px 165px;
+}
+
 .manage-card h2 {
   font-size: var(--text-title2);
   font-weight: 600;
@@ -3052,18 +3076,6 @@ body.pane-resizing {
 .manage-list li > :first-child {
   flex: 1;
   min-width: 0;
-}
-
-.manage-trash-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.manage-trash-actions {
-  display: flex;
-  gap: 8px;
 }
 
 @media (max-width: 1080px) {

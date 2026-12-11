@@ -80,15 +80,21 @@ export function Dropdown({
       if (event.key === 'Escape') setOpen(false);
     };
     const close = () => setOpen(false);
+    // 滚动菜单自身（如图标选择器）不应关闭菜单，只有页面其他区域滚动时才收起。
+    const onScroll = (event: Event) => {
+      const target = event.target as Node | null;
+      if (target && menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', close);
-    window.addEventListener('scroll', close, true);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', close);
-      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [isOpen, open]);
 
@@ -172,7 +178,14 @@ export function Dropdown({
               left: position?.left ?? -9999,
               // Dialog 打开时 body 会被设置 pointer-events:none；菜单挂在 body 上需要自行恢复点击。
               pointerEvents: 'auto',
-              ...(menu.scrollable ? { maxHeight: 'min(70vh, 480px)', overflowY: 'auto' as const } : {}),
+              ...(menu.scrollable
+                ? {
+                    maxHeight: 'min(70vh, 480px)',
+                    overflowY: 'auto' as const,
+                    // 滚到菜单尽头时不要把滚动传给页面，避免页面滚动触发菜单关闭。
+                    overscrollBehavior: 'contain' as const,
+                  }
+                : {}),
               visibility: position ? 'visible' : 'hidden',
             }}
           >
