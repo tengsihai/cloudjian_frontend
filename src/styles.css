@@ -3553,6 +3553,16 @@ input[type="checkbox"] {
   color: var(--ink-1);
 }
 
+/* 正文搜索只保留查找输入与上一个 / 下一个；不展示替换和匹配选项。 */
+.md-cm .cm-search label,
+.md-cm .cm-search br,
+.md-cm .cm-search input[name='replace'],
+.md-cm .cm-search button[name='replace'],
+.md-cm .cm-search button[name='replaceAll'],
+.md-cm .cm-search button[name='select'] {
+  display: none;
+}
+
 .md-cm .cm-searchMatch {
   background: var(--accent-soft);
   outline: 1px solid var(--accent);
