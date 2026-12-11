@@ -86,11 +86,20 @@ export function Dropdown({
       if (target && menuRef.current?.contains(target)) return;
       setOpen(false);
     };
+    // 菜单挂在 body 上，而弹窗（Radix Dialog）会用 react-remove-scroll 在
+    // document 上拦截「弹窗内容之外」的滚轮；菜单需要在自身节点截停事件，
+    // 否则滚动条可见但滚轮完全无效。
+    const menu = menuRef.current;
+    const stopScrollLock = (event: Event) => event.stopPropagation();
+    menu?.addEventListener('wheel', stopScrollLock, { passive: true });
+    menu?.addEventListener('touchmove', stopScrollLock, { passive: true });
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', close);
     window.addEventListener('scroll', onScroll, true);
     return () => {
+      menu?.removeEventListener('wheel', stopScrollLock);
+      menu?.removeEventListener('touchmove', stopScrollLock);
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', close);
@@ -182,6 +191,8 @@ export function Dropdown({
                 ? {
                     maxHeight: 'min(70vh, 480px)',
                     overflowY: 'auto' as const,
+                    // 菜单是纵向列表，不需要横向滚动条。
+                    overflowX: 'hidden' as const,
                     // 滚到菜单尽头时不要把滚动传给页面，避免页面滚动触发菜单关闭。
                     overscrollBehavior: 'contain' as const,
                   }
