@@ -5,11 +5,9 @@ import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
 import { Input } from 'vitrea-ui/form';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { openSearchPanel, search } from '@codemirror/search';
-import { EditorState } from '@codemirror/state';
 import { TableStyle, TableTheme, markdownTables } from 'codemirror-markdown-tables';
 import { localizeTableLabel } from '../../lib/tableLocale';
-import { searchPhrases } from '../../lib/searchPhrases';
+import { findHighlight } from '../../lib/findHighlight';
 import { languages } from '@codemirror/language-data';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
@@ -46,6 +44,7 @@ import { ConfirmDialog, Modal } from '../../components/Overlays';
 import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
+import { FindPopover } from './FindPopover';
 import { insertBlock } from './editorCommands';
 import { PublicShareDialog } from './PublicShareDialog';
 import { ShareDrawer } from './ShareDrawer';
@@ -140,7 +139,6 @@ export function NoteEditor({
   const { profile, uiLang } = usePreferences();
   const { toast } = useToast();
   const { t } = useI18n();
-  const searchPhraseMap = searchPhrases(uiLang);
   const isLocalNew = isLocalNoteId(noteId);
   const draftKey = `cloudjian.draft.${noteId}`;
   const previewRef = useRef<HTMLDivElement>(null);
@@ -172,6 +170,7 @@ export function NoteEditor({
   const [saveError, setSaveError] = useState<string | null>(null);
   // 打开笔记先进入预览；新建笔记首次打开则直接进编辑，点右上角也可切换。
   const [mode, setMode] = useState<ViewMode>(openInEditorRef.current ? 'wysiwyg' : 'preview');
+  const [findOpen, setFindOpen] = useState(false);
   const [activeImage, setActiveImage] = useState<{
     src: string;
     alt: string;
@@ -353,7 +352,7 @@ export function NoteEditor({
     return () => window.clearTimeout(id);
   }, [content, mode]);
 
-  // 笔记页任意位置按 Ctrl / Cmd + F 都打开 CodeMirror 的搜索面板，而不是浏览器查找。
+  // 笔记页任意位置按 Ctrl / Cmd + F 都打开正文查找浮窗，而不是浏览器查找。
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return;
@@ -361,11 +360,15 @@ export function NoteEditor({
       const view = viewRef.current;
       if (!view || !view.dom.isConnected) return;
       event.preventDefault();
-      view.focus();
-      openSearchPanel(view);
+      setFindOpen(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, [mode]);
+
+  // 进入预览态时编辑器卸载，查找浮窗一并关闭。
+  useEffect(() => {
+    if (mode === 'preview') setFindOpen(false);
   }, [mode]);
 
   // codemirror-markdown-tables 的菜单文案写死为英文，渲染后按当前界面语言替换。
@@ -1278,10 +1281,11 @@ export function NoteEditor({
                     highlightActiveLine: true,
                     bracketMatching: true,
                     closeBrackets: true,
+                    // 正文搜索由自定义浮窗接管，禁用 CodeMirror 自带的 Mod-F 面板。
+                    searchKeymap: false,
                   }}
                   extensions={[
-                    ...(searchPhraseMap ? [EditorState.phrases.of(searchPhraseMap)] : []),
-                    search({ top: true }),
+                    findHighlight(),
                     markdown({ codeLanguages: languages, base: markdownLanguage }),
                     syntaxHighlighting(codeHighlight),
                     EditorView.lineWrapping,
@@ -1315,6 +1319,14 @@ export function NoteEditor({
                 ref={previewRef}
                 className="md-preview"
                 dangerouslySetInnerHTML={{ __html: previewHtml }}
+              />
+            )}
+            {showEdit && (
+              <FindPopover
+                open={findOpen}
+                view={viewRef.current}
+                content={content}
+                onClose={() => setFindOpen(false)}
               />
             )}
           </div>
