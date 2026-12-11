@@ -291,11 +291,15 @@ export function MindMapToolbar({
           </button>
         </Tooltip>
         <span className="mindmap-toolbar-sep" />
-        <Dropdown menu={{ items: [shapeMenu], onClick: ({ key }) => changeShape(key) }} placement="bottomLeft">
-          <button type="button" className="mindmap-tool" aria-label={t('节点形状')} title={t('节点形状')}>
-            <Shapes size={15} />
-          </button>
-        </Dropdown>
+        <Tooltip title={t('节点形状')}>
+          <span>
+            <Dropdown menu={{ items: [shapeMenu], onClick: ({ key }) => changeShape(key) }} placement="bottomLeft">
+              <button type="button" className="mindmap-tool" aria-label={t('节点形状')}>
+                <Shapes size={15} />
+              </button>
+            </Dropdown>
+          </span>
+        </Tooltip>
         <Tooltip title={t('文字颜色')}>
           <input
             type="color"
@@ -343,11 +347,15 @@ export function MindMapToolbar({
           </button>
         </Tooltip>
         <span className="mindmap-toolbar-sep" />
-        <Dropdown menu={{ items: iconMenu, onClick: ({ key }) => toggleIcon(key), scrollable: true }} placement="bottomLeft">
-          <button type="button" className="mindmap-tool" aria-label={t('图标')} title={t('图标')} disabled={!selection}>
-            <Smile size={15} />
-          </button>
-        </Dropdown>
+        <Tooltip title={t('图标')}>
+          <span>
+            <Dropdown menu={{ items: iconMenu, onClick: ({ key }) => toggleIcon(key), scrollable: true }} placement="bottomLeft">
+              <button type="button" className="mindmap-tool" aria-label={t('图标')} disabled={!selection}>
+                <Smile size={15} />
+              </button>
+            </Dropdown>
+          </span>
+        </Tooltip>
         <Tooltip title={t('标签')}>
           <button type="button" className="mindmap-tool" aria-label={t('标签')} disabled={!selection} onClick={openTag}>
             <Tag size={15} />

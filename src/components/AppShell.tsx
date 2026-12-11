@@ -154,31 +154,37 @@ export function AppShell() {
 
   const isAdmin = session?.user.role === 'admin';
   const userAvatar = (
-    <Dropdown menu={userMenu} trigger={['click']} placement={rail ? 'topLeft' : 'bottomRight'}>
-      <button
-        type="button"
-        className="user-avatar"
-        aria-label={displayName}
-      >
-        <span className="avatar">
-          {profile.avatar ? (
-            <img src={profile.avatar} alt={displayName} />
-          ) : (
-            displayName.slice(0, 1).toUpperCase()
-          )}
-        </span>
-      </button>
-    </Dropdown>
+    <Tooltip title={displayName}>
+      <span>
+        <Dropdown menu={userMenu} trigger={['click']} placement={rail ? 'topLeft' : 'bottomRight'}>
+          <button
+            type="button"
+            className="user-avatar"
+            aria-label={displayName}
+          >
+            <span className="avatar">
+              {profile.avatar ? (
+                <img src={profile.avatar} alt={displayName} />
+              ) : (
+                displayName.slice(0, 1).toUpperCase()
+              )}
+            </span>
+          </button>
+        </Dropdown>
+      </span>
+    </Tooltip>
   );
 
   const sideToggle = (
-    <IconButton
-      label={rail ? t('展开侧边栏') : t('收起侧边栏')}
-      className="side-toggle"
-      onClick={toggleSidebar}
-    >
-      {rail ? <PanelLeft size={18} /> : <PanelLeft size={18} style={{ transform: 'scaleX(-1)' }} />}
-    </IconButton>
+    <Tooltip title={rail ? t('展开侧边栏') : t('收起侧边栏')}>
+      <IconButton
+        label={rail ? t('展开侧边栏') : t('收起侧边栏')}
+        className="side-toggle"
+        onClick={toggleSidebar}
+      >
+        {rail ? <PanelLeft size={18} /> : <PanelLeft size={18} style={{ transform: 'scaleX(-1)' }} />}
+      </IconButton>
+    </Tooltip>
   );
 
   const createMenu: MenuProps = {
@@ -215,9 +221,11 @@ export function AppShell() {
 
         <div className="side-tools">
           {rail ? (
-            <IconButton label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
-              <Search size={15} />
-            </IconButton>
+            <Tooltip title={t('搜索笔记')}>
+              <IconButton label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
+                <Search size={15} />
+              </IconButton>
+            </Tooltip>
           ) : (
             <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
               <Search size={15} />
@@ -226,46 +234,56 @@ export function AppShell() {
             </button>
           )}
           {(section === 'notes' || section === 'shared') && (
-            <Dropdown menu={createMenu} trigger={['hover']} placement="bottomRight">
-              <IconButton label={t('新建')} className="side-plus">
-                <Plus size={15} />
-              </IconButton>
-            </Dropdown>
+            <Tooltip title={t('新建')}>
+              <span>
+                <Dropdown menu={createMenu} trigger={['hover']} placement="bottomRight">
+                  <IconButton label={t('新建')} className="side-plus">
+                    <Plus size={15} />
+                  </IconButton>
+                </Dropdown>
+              </span>
+            </Tooltip>
           )}
         </div>
 
         <nav className="nav">
-          <Link
-            to="/notes"
-            className={section === 'notes' && location.pathname === '/notes' && !location.search ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <FileText size={15} />
-            <span className="nav-label">{t('笔记')}</span>
-          </Link>
-          <Link
-            to="/shared"
-            className={section === 'shared' ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <Share2 size={15} />
-            <span className="nav-label">{t('共享给我')}</span>
-          </Link>
-          {isAdmin && (
+          <Tooltip title={rail ? t('笔记') : undefined}>
             <Link
-              to="/admin/users"
-              className={section === 'admin' ? 'on' : ''}
+              to="/notes"
+              className={section === 'notes' && location.pathname === '/notes' && !location.search ? 'on' : ''}
               onClick={(event) => {
                 if (!canNavigate()) event.preventDefault();
               }}
             >
-              <ShieldCheck size={15} />
-              <span className="nav-label">{t('管理后台')}</span>
+              <FileText size={15} />
+              <span className="nav-label">{t('笔记')}</span>
             </Link>
+          </Tooltip>
+          <Tooltip title={rail ? t('共享给我') : undefined}>
+            <Link
+              to="/shared"
+              className={section === 'shared' ? 'on' : ''}
+              onClick={(event) => {
+                if (!canNavigate()) event.preventDefault();
+              }}
+            >
+              <Share2 size={15} />
+              <span className="nav-label">{t('共享给我')}</span>
+            </Link>
+          </Tooltip>
+          {isAdmin && (
+            <Tooltip title={rail ? t('管理后台') : undefined}>
+              <Link
+                to="/admin/users"
+                className={section === 'admin' ? 'on' : ''}
+                onClick={(event) => {
+                  if (!canNavigate()) event.preventDefault();
+                }}
+              >
+                <ShieldCheck size={15} />
+                <span className="nav-label">{t('管理后台')}</span>
+              </Link>
+            </Tooltip>
           )}
         </nav>
 

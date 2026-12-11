@@ -342,12 +342,14 @@ export function NoteListPane({
             </IconButton>
           </Tooltip>
         )}
-        <IconButton
-          label={t('在当前笔记本新建笔记')}
-          onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
-        >
-          <NotebookPen size={15} />
-        </IconButton>
+        <Tooltip title={t('在当前笔记本新建笔记')}>
+          <IconButton
+            label={t('在当前笔记本新建笔记')}
+            onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
+          >
+            <NotebookPen size={15} />
+          </IconButton>
+        </Tooltip>
       </div>
 
       {selecting && (
@@ -366,13 +368,15 @@ export function NoteListPane({
           <Button type="button" variant="ghost" size="sm" onClick={toggleSelectAll}>
             {allSelected ? t('取消全选') : t('全选')}
           </Button>
-          <IconButton
-            label={t('取消选择')}
-            className="note-select-close"
-            onClick={exitSelecting}
-          >
-            <X size={15} />
-          </IconButton>
+          <Tooltip title={t('取消选择')}>
+            <IconButton
+              label={t('取消选择')}
+              className="note-select-close"
+              onClick={exitSelecting}
+            >
+              <X size={15} />
+            </IconButton>
+          </Tooltip>
         </div>
       )}
 

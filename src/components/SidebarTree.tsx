@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { Button, Dropdown } from '../ui';
+import { Button, Dropdown, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
 import { ArrowUpDown, ChevronDown, ChevronRight, Ellipsis, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox } from 'lucide-react';
 import { api } from '../lib/api';
@@ -41,19 +41,21 @@ function useTreeNavigate() {
 
 function TreeAddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="xs"
-      className="tree-add !h-6 !w-6 !p-0"
-      aria-label={label}
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-    >
-      <Plus size={13} />
-    </Button>
+    <Tooltip title={label}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="tree-add !h-6 !w-6 !p-0"
+        aria-label={label}
+        onClick={(event) => {
+          event.stopPropagation();
+          onClick();
+        }}
+      >
+        <Plus size={13} />
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -136,30 +138,36 @@ export function MineTree() {
           if (event.key === 'Enter') go('/notes');
         }}
       >
-        <button
-          type="button"
-          className="tree-caret caret-lg"
-          aria-label={open ? t('收起笔记本') : t('展开笔记本')}
-          onClick={(event) => {
-            event.stopPropagation();
-            setOpen((prev) => !prev);
-          }}
-        >
-          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        </button>
-        <span className="tree-label tree-root-label">{t('笔记本')}</span>
-        <Dropdown menu={sortMenu} trigger={['click']} placement="bottomLeft">
-          <Button
+        <Tooltip title={open ? t('收起笔记本') : t('展开笔记本')}>
+          <button
             type="button"
-            variant="ghost"
-            size="xs"
-            className="tree-add tree-sort !h-6 !w-6 !p-0"
-            aria-label={t('笔记本排序')}
-            onClick={(event) => event.stopPropagation()}
+            className="tree-caret caret-lg"
+            aria-label={open ? t('收起笔记本') : t('展开笔记本')}
+            onClick={(event) => {
+              event.stopPropagation();
+              setOpen((prev) => !prev);
+            }}
           >
-            <ArrowUpDown size={14} />
-          </Button>
-        </Dropdown>
+            {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </button>
+        </Tooltip>
+        <span className="tree-label tree-root-label">{t('笔记本')}</span>
+        <Tooltip title={t('笔记本排序')}>
+          <span>
+            <Dropdown menu={sortMenu} trigger={['click']} placement="bottomLeft">
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="tree-add tree-sort !h-6 !w-6 !p-0"
+                aria-label={t('笔记本排序')}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <ArrowUpDown size={14} />
+              </Button>
+            </Dropdown>
+          </span>
+        </Tooltip>
       </div>
       {open &&
         root.data?.items.filter((item) => item.type === 'dir').map((item) =>
@@ -362,18 +370,22 @@ function MineDirNode({
               label={t('在「{name}」下新建笔记', { name: item.name })}
               onClick={() => requestNewNote({ dir: item.path })}
             />
-            <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="tree-add !h-6 !w-6 !p-0"
-                aria-label={t('更多操作')}
-                onClick={(event) => event.stopPropagation()}
-              >
-                <Ellipsis size={15} />
-              </Button>
-            </Dropdown>
+            <Tooltip title={t('更多操作')}>
+              <span>
+                <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="tree-add !h-6 !w-6 !p-0"
+                    aria-label={t('更多操作')}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <Ellipsis size={15} />
+                  </Button>
+                </Dropdown>
+              </span>
+            </Tooltip>
           </>
         )}
       </div>

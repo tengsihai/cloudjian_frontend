@@ -3,7 +3,7 @@ import { api } from '../lib/api';
 import type { Job } from '../lib/types';
 import { useToast } from './ToastContext';
 import { useI18n } from './useI18n';
-import { Button } from '../ui';
+import { Button, Tooltip } from '../ui';
 
 export interface TrackedJob {
   jobId: string;
@@ -89,15 +89,17 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
   return (
     <TaskCenterContext.Provider value={value}>
       {children}
-      <button
-        type="button"
-        className="task-fab"
-        aria-label={t('任务中心')}
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <span aria-hidden>⧗</span>
-        {jobs.some((job) => job.status === 'running') && <span className="dot" />}
-      </button>
+      <Tooltip title={t('任务中心')}>
+        <button
+          type="button"
+          className="task-fab"
+          aria-label={t('任务中心')}
+          onClick={() => setOpen((prev) => !prev)}
+        >
+          <span aria-hidden>⧗</span>
+          {jobs.some((job) => job.status === 'running') && <span className="dot" />}
+        </button>
+      </Tooltip>
       {open && (
         <div className="task-panel">
           <div className="row" style={{ marginBottom: 6 }}>

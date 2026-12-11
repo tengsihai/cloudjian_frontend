@@ -4,7 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
 import { Input } from 'vitrea-ui/form';
 import CodeMirror from '@uiw/react-codemirror';
-import { markdown } from '@codemirror/lang-markdown';
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { TableTheme, markdownTables } from 'codemirror-markdown-tables';
 import { languages } from '@codemirror/language-data';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
@@ -50,6 +51,24 @@ import { MindMapModal } from './MindMapModal';
 import { TransferNoteModal } from './TransferNoteModal';
 
 type ViewMode = 'wysiwyg' | 'split' | 'code' | 'preview';
+
+/** 表格编辑组件沿用应用主题变量，避免默认配色和明暗主题脱节。 */
+const tableTheme = TableTheme.light.with({
+  '--tbl-theme-row-background': 'var(--surface)',
+  '--tbl-theme-header-row-background': 'var(--hover)',
+  '--tbl-theme-even-row-background': 'var(--surface)',
+  '--tbl-theme-odd-row-background': 'var(--surface)',
+  '--tbl-theme-text-color': 'var(--ink-1)',
+  '--tbl-theme-border-color': 'var(--subtle)',
+  '--tbl-theme-border-hover-color': 'var(--ink-3)',
+  '--tbl-theme-border-active-color': 'var(--accent)',
+  '--tbl-theme-outline-color': 'var(--accent)',
+  '--tbl-theme-menu-background': 'var(--surface)',
+  '--tbl-theme-menu-text-color': 'var(--ink-1)',
+  '--tbl-theme-menu-border-color': 'var(--subtle)',
+  '--tbl-theme-menu-hover-background': 'var(--hover)',
+  '--tbl-theme-menu-hover-text-color': 'var(--ink-1)',
+});
 
 const editorTheme = EditorView.theme({
   '&': {
@@ -1211,10 +1230,12 @@ export function NoteEditor({
                     closeBrackets: true,
                   }}
                   extensions={[
-                    markdown({ codeLanguages: languages }),
+                    markdown({ codeLanguages: languages, base: markdownLanguage }),
                     syntaxHighlighting(codeHighlight),
                     EditorView.lineWrapping,
                     editorTheme,
+                    // 代码模式看源码；所见即所得与分屏使用可交互表格。
+                    ...(mode !== 'code' ? [markdownTables({ theme: tableTheme })] : []),
                     ...(mode === 'wysiwyg'
                       ? [
                           livePreview({
@@ -1261,24 +1282,28 @@ export function NoteEditor({
           role="toolbar"
           aria-label={t('图片操作')}
         >
-          <button
-            type="button"
-            aria-label={t('全屏预览')}
-            onClick={() => {
-              setLightbox({ src: activeImage.src, alt: activeImage.alt });
-              setActiveImage(null);
-            }}
-          >
-            <Maximize2 size={15} />
-          </button>
-          <button
-            type="button"
-            aria-label={t('删除图片')}
-            disabled={imageBusy}
-            onClick={() => void deleteImageReference(activeImage.src, activeImage.assetId)}
-          >
-            <X size={15} />
-          </button>
+          <Tooltip title={t('全屏预览')}>
+            <button
+              type="button"
+              aria-label={t('全屏预览')}
+              onClick={() => {
+                setLightbox({ src: activeImage.src, alt: activeImage.alt });
+                setActiveImage(null);
+              }}
+            >
+              <Maximize2 size={15} />
+            </button>
+          </Tooltip>
+          <Tooltip title={t('删除图片')}>
+            <button
+              type="button"
+              aria-label={t('删除图片')}
+              disabled={imageBusy}
+              onClick={() => void deleteImageReference(activeImage.src, activeImage.assetId)}
+            >
+              <X size={15} />
+            </button>
+          </Tooltip>
         </div>
       )}
 

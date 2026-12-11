@@ -1,8 +1,44 @@
+import { useState } from 'react';
 import type { EditorView } from '@codemirror/view';
-import { Button, Tooltip } from '../../ui';
+import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
+import { Button, Dropdown, Tooltip } from '../../ui';
 import { Code, SquareCode, Image, Link, List, ListOrdered, Quote, Table, Bold, Heading1, Heading2, Italic, Strikethrough, Network } from 'lucide-react';
-import { insertCodeBlock, insertLink, insertTable, toggleHeading, toggleLinePrefix, wrapInline } from './editorCommands';
+import { insertCodeBlock, insertLink, toggleHeading, toggleLinePrefix, wrapInline } from './editorCommands';
 import { useI18n } from '../../app/useI18n';
+
+const TABLE_GRID_MAX = 8;
+
+/** 插入表格前的行列选择器：鼠标滑过格子即预览大小，点击插入。 */
+function TableSizePicker({ onPick }: { onPick: (rows: number, cols: number) => void }) {
+  const { t } = useI18n();
+  const [hover, setHover] = useState({ rows: 0, cols: 0 });
+  return (
+    <div className="table-size-picker" onMouseLeave={() => setHover({ rows: 0, cols: 0 })}>
+      <div className="table-size-grid" role="grid" aria-label={t('选择表格大小')}>
+        {Array.from({ length: TABLE_GRID_MAX }, (_, row) =>
+          Array.from({ length: TABLE_GRID_MAX }, (_, col) => {
+            const active = row < hover.rows && col < hover.cols;
+            return (
+              <button
+                key={`${row}-${col}`}
+                type="button"
+                role="gridcell"
+                className={active ? 'on' : ''}
+                aria-label={`${row + 1} × ${col + 1}`}
+                onMouseEnter={() => setHover({ rows: row + 1, cols: col + 1 })}
+                onFocus={() => setHover({ rows: row + 1, cols: col + 1 })}
+                onClick={() => onPick(row + 1, col + 1)}
+              />
+            );
+          }),
+        )}
+      </div>
+      <div className="table-size-label">
+        {hover.rows ? `${hover.rows} × ${hover.cols}` : t('选择表格大小')}
+      </div>
+    </div>
+  );
+}
 
 /** 源码视图格式工具栏：所有操作作用于 CodeMirror 当前选区。 */
 export function EditorToolbar({
@@ -15,6 +51,7 @@ export function EditorToolbar({
   onMindmap: () => void;
 }) {
   const { t } = useI18n();
+  const [tableOpen, setTableOpen] = useState(false);
   function run(action: (view: EditorView) => void) {
     return () => {
       const view = getView();
@@ -57,17 +94,61 @@ export function EditorToolbar({
     },
     { key: 'sep3', separator: true },
     { key: 'link', title: t('链接'), icon: <Link size={15} />, action: run((view) => insertLink(view, t('链接文字'))) },
-    { key: 'table', title: t('插入表格'), icon: <Table size={15} />, action: run((view) => insertTable(view)) },
+    // 表格按钮使用行列选择器，action 仅用于保持按钮数组形状一致。
+    { key: 'table', title: t('插入表格'), icon: <Table size={15} />, action: () => {} },
     { key: 'image', title: t('插入图片'), icon: <Image size={15} />, action: onImage },
     { key: 'mindmap', title: t('插入思维导图'), icon: <Network size={15} />, action: onMindmap },
   ];
 
   return (
     <div className="format-toolbar" role="toolbar" aria-label={t('格式工具栏')}>
-      {buttons.map((button) =>
-        'separator' in button && button.separator ? (
-          <span key={button.key} className="fmt-sep" aria-hidden="true" />
-        ) : (
+      {buttons.map((button) => {
+        if ('separator' in button && button.separator) {
+          return <span key={button.key} className="fmt-sep" aria-hidden="true" />;
+        }
+        if (button.key === 'table') {
+          return (
+            <Tooltip
+              key="table"
+              title={button.title}
+              mouseEnterDelay={0.4}
+              open={tableOpen ? false : undefined}
+            >
+              <span>
+                <Dropdown
+                  open={tableOpen}
+                  onOpenChange={setTableOpen}
+                  placement="bottomLeft"
+                  menu={{
+                    content: (
+                      <TableSizePicker
+                        onPick={(rows, cols) => {
+                          const view = getView();
+                          setTableOpen(false);
+                          if (!view) return;
+                          insertEmptyMarkdownTable({ size: { rows, cols } })(view);
+                          view.focus();
+                        }}
+                      />
+                    ),
+                  }}
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="!h-6 !w-6 !p-0"
+                    aria-label={button.title}
+                    onMouseDown={(event) => event.preventDefault()}
+                  >
+                    <Table size={15} />
+                  </Button>
+                </Dropdown>
+              </span>
+            </Tooltip>
+          );
+        }
+        return (
           <Tooltip key={button.key} title={button.title} mouseEnterDelay={0.4}>
             <Button
               type="button"
@@ -81,8 +162,8 @@ export function EditorToolbar({
               {'icon' in button ? button.icon : null}
             </Button>
           </Tooltip>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }

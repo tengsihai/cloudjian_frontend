@@ -1699,6 +1699,43 @@ body.pane-resizing {
   background: var(--subtle);
 }
 
+/* 插入表格前的行列选择器 */
+.table-size-picker {
+  padding: 6px;
+}
+
+.table-size-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 18px);
+  gap: 3px;
+}
+
+.table-size-grid button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--subtle);
+  border-radius: 3px;
+  background: var(--surface);
+  transition: background 0.1s var(--ease), border-color 0.1s var(--ease);
+}
+
+.table-size-grid button.on,
+.table-size-grid button:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.table-size-label {
+  min-height: 16px;
+  margin-top: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-caption);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .doc-stats {
   display: flex;
   flex-wrap: wrap;
@@ -1806,6 +1843,42 @@ body.pane-resizing {
 .md-preview ol {
   margin: 0.6em 0;
   padding-left: 1.5em;
+}
+
+/* Tailwind preflight 会把列表符号重置成 none，这里恢复。 */
+.md-preview ul {
+  list-style: disc;
+}
+
+.md-preview ol {
+  list-style: decimal;
+}
+
+.md-preview ul ul {
+  list-style: circle;
+}
+
+.md-preview ol ol {
+  list-style: lower-alpha;
+}
+
+.md-preview li {
+  margin: 0.15em 0;
+}
+
+.md-preview li > p {
+  margin: 0.15em 0;
+}
+
+/* 任务列表已经有复选框，不再额外显示项目符号。 */
+.md-preview li:has(> input[type='checkbox']) {
+  list-style: none;
+  margin-left: -1.2em;
+}
+
+.md-preview li > input[type='checkbox'] {
+  margin-right: 6px;
+  vertical-align: middle;
 }
 
 .md-preview blockquote {
@@ -3836,9 +3909,14 @@ input[type="checkbox"] {
   color: var(--ink-2);
   background: var(--accent-soft);
 }
-.cm-lp-list { padding-left: 4px; }
+/* 悬挂缩进：列表符号靠左，换行文字与首行文字对齐。 */
+.cm-lp-list {
+  padding-left: 18px;
+  text-indent: -13px;
+}
 .cm-lp-bullet,
 .cm-lp-checkbox { color: var(--accent); }
+.cm-lp-number { font-variant-numeric: tabular-nums; }
 .cm-lp-fence { font-size: 0; line-height: 0; }
 .cm-lp-codeblock {
   padding-left: 10px;
