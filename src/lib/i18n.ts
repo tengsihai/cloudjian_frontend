@@ -23,14 +23,12 @@ const en: Dict = {
   '操作失败：{msg}': 'Operation failed: {msg}',
   '删除失败：{msg}': 'Delete failed: {msg}',
   '修改失败：{msg}': 'Update failed: {msg}',
-  '新建失败：{msg}': 'Create failed: {msg}',
   '重命名失败：{msg}': 'Rename failed: {msg}',
   '新建笔记本失败：{msg}': 'Failed to create notebook: {msg}',
   '—': '—',
 
   // ── 全局导航 ──
   '笔记': 'Notes',
-  '同事共享给你的笔记': 'Notes your teammates shared with you',
   '{count} 篇': '{count} notes',
   '画廊显示': 'Gallery view',
   '共享给我': 'Shared with me',
@@ -69,13 +67,9 @@ const en: Dict = {
   '按删除时间排序': 'Sort by deleted time',
   '没有匹配的回收站内容': 'No matching trash items',
   '删除的笔记会在这里保留 14 天。': 'Deleted notes stay here for 14 days.',
-  '内容保留 14 天，到期自动清理。': 'Items are kept for 14 days, then purged automatically.',
   '管理后台': 'Admin',
   '个人设置': 'Settings',
-  '管理后台 · 索引重建': 'Admin · Rebuild index',
-  '管理后台 · 用户管理': 'Admin · Users',
   '管理': 'Admin',
-  '回收站笔记本': 'Trash notebooks',
   '用户管理': 'Users',
   '索引重建': 'Rebuild index',
   '搜索笔记': 'Search notes',
@@ -85,7 +79,6 @@ const en: Dict = {
   '全部笔记': 'All notes',
   '还没有笔记本': 'No notebooks yet',
   '共享收件箱': 'Shared inbox',
-  '同事共享给你的内容会出现在这里': 'Content shared with you will appear here',
   '回收站是空的': 'Trash is empty',
   '全部内容': 'All items',
   '展开侧边栏': 'Expand sidebar',
@@ -96,8 +89,6 @@ const en: Dict = {
   '界面': 'Interface',
   '共享': 'shared',
   '切换主题': 'Toggle theme',
-  '切换到暗色': 'Switch to dark',
-  '切换到浅色': 'Switch to light',
   '退出登录': 'Sign out',
   '展开笔记本': 'Expand notebooks',
   '收起笔记本': 'Collapse notebooks',
@@ -110,7 +101,6 @@ const en: Dict = {
   '还没有笔记': 'No notes yet',
   '还没有共享给你的笔记': 'Nothing shared with you yet',
   '点右上角「新建笔记」开始。': 'Click “New note” in the top right to start.',
-  '同事共享后会出现在这里。': 'Notes shared by teammates will appear here.',
   '未命名笔记': 'Untitled note',
   '（暂无内容）': '(No content)',
   '从中间的列表选择一篇笔记': 'Select a note from the list',
@@ -121,19 +111,13 @@ const en: Dict = {
 
   // ── 笔记本操作 ──
   '重命名「{name}」': 'Rename “{name}”',
-  '分享「{name}」': 'Share “{name}”',
   '删除「{name}」': 'Delete “{name}”',
-  '在「{name}」下新建笔记本': 'New notebook under “{name}”',
   '在「{name}」下新建笔记': 'New note under “{name}”',
-  '在当前笔记本新建子笔记本': 'New sub-notebook here',
   '在当前笔记本新建笔记': 'New note here',
   '删除笔记本': 'Delete notebook',
-  '「{name}」及其中的全部笔记会移入回收站，30 天内可恢复。':
-    '“{name}” and all its notes will be moved to Trash and can be restored within 30 days.',
   '笔记本名不能为空，不能含 / 或 \\，也不能以 . 开头':
     'Notebook name cannot be empty, contain / or \\, or start with a dot',
   '已开始重命名笔记本': 'Renaming notebook…',
-  '笔记本已移入回收站': 'Notebook moved to Trash',
   '正在重命名「{name}」…': 'Renaming “{name}”…',
   '正在删除「{name}」…': 'Deleting “{name}”…',
   '新笔记本名': 'New notebook name',
@@ -148,28 +132,14 @@ const en: Dict = {
   // ── 新建 / 弹窗 ──
   '标题': 'Title',
   '目标笔记本': 'Target notebook',
-  '留空表示根层，例如：工作/2026/Q4': 'Leave empty for root, e.g. Work/2026/Q4',
-  '留空表示根层，例如：工作': 'Leave empty for root, e.g. Work',
-  '笔记本需已存在；不存在时请先选择或新建笔记本。':
-    'The notebook must exist; select or create one first.',
-  '例如：周会纪要 · 12 月第 1 周': 'e.g. Weekly meeting · Week 1, December',
   '创建并打开': 'Create and open',
   '笔记本名': 'Notebook name',
   '父笔记本': 'Parent notebook',
-  '留空表示根层，例如：工作/2026': 'Leave empty for root, e.g. Work/2026',
-  '父笔记本必须已存在；重名会提示已存在。':
-    'The parent notebook must exist; duplicate names are rejected.',
-  '笔记本为单层，重名会提示已存在。':
-    'Notebooks are single-level; duplicate names are rejected.',
   '例如：项目A': 'e.g. Project A',
   '创建笔记本': 'Create notebook',
   '笔记本已创建': 'Notebook created',
   '笔记本已创建；当前笔记尚未保存，已留在本页':
     'Notebook created; the current note is unsaved, so you stayed here',
-  '笔记已创建': 'Note created',
-  '已在共享笔记本新建笔记': 'Note created in the shared notebook',
-  '笔记已创建；当前笔记尚未保存，已留在本页':
-    'Note created; the current note is unsaved, so you stayed here',
   '当前笔记有未保存的修改，确定离开吗？': 'This note has unsaved changes. Leave anyway?',
   '调整笔记列表宽度': 'Resize note list',
 
@@ -212,8 +182,6 @@ const en: Dict = {
   '导出与图片': 'Export & images',
   '共享内容不可导出': 'Shared content cannot be exported',
   '更多操作': 'More actions',
-  '设为私有': 'Make private',
-  '设为公开': 'Make public',
   '删除（移入回收站）': 'Delete (move to Trash)',
   '删除笔记': 'Delete note',
   '导出 Markdown': 'Export Markdown',
@@ -240,8 +208,6 @@ const en: Dict = {
   '笔记已移入回收站': 'Note moved to Trash',
   '「{title}」会移入回收站，30 天后自动清理。共享给其他成员的内容也会同步失效。':
     '“{title}” will be moved to Trash and permanently deleted after 30 days. Shares to other members will also be revoked.',
-  '输入停止 5 秒后写入本地草稿，上限 256KB；支持内联 SVG 与 svg 代码块，草稿不会上传到服务器。':
-    'A local draft is written 5 seconds after you stop typing (max 256KB). Inline SVG and svg code blocks are supported; drafts are never uploaded.',
   '共享为只读，服务端会拒绝任何写操作。':
     'This share is read-only; the server rejects all writes.',
 
@@ -249,30 +215,19 @@ const en: Dict = {
   '偏好会同步到你的所有设备。': 'Preferences sync across all your devices.',
   '通用': 'General',
   '编辑器': 'Editor',
-  '账户安全': 'Account security',
   '头像': 'Avatar',
   '上传头像': 'Upload avatar',
   '移除': 'Remove',
-  '支持 PNG / JPG / WebP，自动裁剪为 128×128；保存设置后生效。':
-    'PNG / JPG / WebP, scaled to 128×128; takes effect after saving.',
-  '保存后生效，日期与数字按所选语言格式化。':
-    'Takes effect after saving; dates and numbers follow the selected language.',
   '时区': 'Time zone',
   '主题': 'Theme',
   '账户': 'Account',
   '外观与语言': 'Appearance & language',
-  '自动裁剪为 128×128，保存后生效。': 'Cropped to 128×128; applies after saving.',
-  '浅色（默认）': 'Light (default)',
   '浅色': 'Light',
   '跟随系统': 'System',
   '暗色': 'Dark',
-  '切换立即预览，保存后同步到其他设备。':
-    'Previews instantly; syncs to other devices after saving.',
   '编辑器与列表': 'Editor & list',
   '默认编辑模式': 'Default editor mode',
   '所见即所得': 'WYSIWYG',
-  '即时渲染': 'Instant rendering',
-  '分屏预览': 'Split preview',
   '列表默认排序': 'Default list order',
   '更新时间': 'Last updated',
   '创建时间': 'Created',
@@ -316,14 +271,12 @@ const ja: Dict = {
   '操作失败：{msg}': '操作に失敗しました：{msg}',
   '删除失败：{msg}': '削除に失敗しました：{msg}',
   '修改失败：{msg}': '更新に失敗しました：{msg}',
-  '新建失败：{msg}': '作成に失敗しました：{msg}',
   '重命名失败：{msg}': '名前の変更に失敗しました：{msg}',
   '新建笔记本失败：{msg}': 'ノートブックの作成に失敗しました：{msg}',
   '—': '—',
 
   // ── ナビゲーション ──
   '笔记': 'ノート',
-  '同事共享给你的笔记': '同僚が共有したノート',
   '{count} 篇': '{count} 件',
   '画廊显示': 'ギャラリー表示',
   '共享给我': '共有されたノート',
@@ -362,13 +315,9 @@ const ja: Dict = {
   '按删除时间排序': '削除日時で並べ替え',
   '没有匹配的回收站内容': '一致するゴミ箱の項目はありません',
   '删除的笔记会在这里保留 14 天。': '削除したノートは 14 日間ここに保持されます。',
-  '内容保留 14 天，到期自动清理。': '項目は 14 日間保持され、期限後に自動削除されます。',
   '管理后台': '管理',
   '个人设置': '個人設定',
-  '管理后台 · 索引重建': '管理 · インデックス再構築',
-  '管理后台 · 用户管理': '管理 · ユーザー管理',
   '管理': '管理',
-  '回收站笔记本': 'ゴミ箱のノートブック',
   '用户管理': 'ユーザー管理',
   '索引重建': 'インデックス再構築',
   '搜索笔记': 'ノートを検索',
@@ -378,7 +327,6 @@ const ja: Dict = {
   '全部笔记': 'すべてのノート',
   '还没有笔记本': 'ノートブックがありません',
   '共享收件箱': '共有受信トレイ',
-  '同事共享给你的内容会出现在这里': '同僚から共有された内容がここに表示されます',
   '回收站是空的': 'ゴミ箱は空です',
   '全部内容': 'すべての項目',
   '展开侧边栏': 'サイドバーを展開',
@@ -389,8 +337,6 @@ const ja: Dict = {
   '界面': 'インターフェース',
   '共享': '共有',
   '切换主题': 'テーマを切り替え',
-  '切换到暗色': 'ダークに切り替え',
-  '切换到浅色': 'ライトに切り替え',
   '退出登录': 'ログアウト',
   '展开笔记本': 'ノートブックを展開',
   '收起笔记本': 'ノートブックを折りたたむ',
@@ -403,7 +349,6 @@ const ja: Dict = {
   '还没有笔记': 'ノートがありません',
   '还没有共享给你的笔记': '共有されたノートはまだありません',
   '点右上角「新建笔记」开始。': '右上の「新規ノート」から始めましょう。',
-  '同事共享后会出现在这里。': '同僚が共有するとここに表示されます。',
   '未命名笔记': '無題のノート',
   '（暂无内容）': '（内容なし）',
   '从中间的列表选择一篇笔记': '中央のリストからノートを選択',
@@ -414,19 +359,13 @@ const ja: Dict = {
 
   // ── ノートブック操作 ──
   '重命名「{name}」': '「{name}」の名前を変更',
-  '分享「{name}」': '「{name}」を共有',
   '删除「{name}」': '「{name}」を削除',
-  '在「{name}」下新建笔记本': '「{name}」の下にノートブックを作成',
   '在「{name}」下新建笔记': '「{name}」の下にノートを作成',
-  '在当前笔记本新建子笔记本': 'このノートブックに子ノートブックを作成',
   '在当前笔记本新建笔记': 'このノートブックにノートを作成',
   '删除笔记本': 'ノートブックを削除',
-  '「{name}」及其中的全部笔记会移入回收站，30 天内可恢复。':
-    '「{name}」とその中のすべてのノートがゴミ箱に移動します。30 日以内なら復元できます。',
   '笔记本名不能为空，不能含 / 或 \\，也不能以 . 开头':
     'ノートブック名は空にできず、/ や \\ を含めたり . で始めたりできません',
   '已开始重命名笔记本': 'ノートブックの名前を変更しています…',
-  '笔记本已移入回收站': 'ノートブックをゴミ箱に移動しました',
   '正在重命名「{name}」…': '「{name}」の名前を変更中…',
   '正在删除「{name}」…': '「{name}」を削除中…',
   '新笔记本名': '新しいノートブック名',
@@ -441,28 +380,14 @@ const ja: Dict = {
   // ── 新規作成 / ダイアログ ──
   '标题': 'タイトル',
   '目标笔记本': '保存先ノートブック',
-  '留空表示根层，例如：工作/2026/Q4': '空欄なら最上位、例：仕事/2026/Q4',
-  '留空表示根层，例如：工作': '空欄なら最上位、例：仕事',
-  '笔记本需已存在；不存在时请先选择或新建笔记本。':
-    'ノートブックが存在する必要があります。先に選択または作成してください。',
-  '例如：周会纪要 · 12 月第 1 周': '例：週次会議 · 12月第1週',
   '创建并打开': '作成して開く',
   '笔记本名': 'ノートブック名',
   '父笔记本': '親ノートブック',
-  '留空表示根层，例如：工作/2026': '空欄なら最上位、例：仕事/2026',
-  '父笔记本必须已存在；重名会提示已存在。':
-    '親ノートブックが存在する必要があります。同名はエラーになります。',
-  '笔记本为单层，重名会提示已存在。':
-    'ノートブックは1階層のみです。同名はエラーになります。',
   '例如：项目A': '例：プロジェクトA',
   '创建笔记本': 'ノートブックを作成',
   '笔记本已创建': 'ノートブックを作成しました',
   '笔记本已创建；当前笔记尚未保存，已留在本页':
     'ノートブックを作成しました。現在のノートが未保存のためこのページに留まります',
-  '笔记已创建': 'ノートを作成しました',
-  '已在共享笔记本新建笔记': '共有ノートブックにノートを作成しました',
-  '笔记已创建；当前笔记尚未保存，已留在本页':
-    'ノートを作成しました。現在のノートが未保存のためこのページに留まります',
   '当前笔记有未保存的修改，确定离开吗？': '未保存の変更があります。移動しますか？',
   '调整笔记列表宽度': 'ノートリストの幅を調整',
 
@@ -505,8 +430,6 @@ const ja: Dict = {
   '导出与图片': 'エクスポートと画像',
   '共享内容不可导出': '共有された内容はエクスポートできません',
   '更多操作': 'その他の操作',
-  '设为私有': '非公開にする',
-  '设为公开': '公開する',
   '删除（移入回收站）': '削除（ゴミ箱へ）',
   '删除笔记': 'ノートを削除',
   '导出 Markdown': 'Markdown をエクスポート',
@@ -533,8 +456,6 @@ const ja: Dict = {
   '笔记已移入回收站': 'ノートをゴミ箱に移動しました',
   '「{title}」会移入回收站，30 天后自动清理。共享给其他成员的内容也会同步失效。':
     '「{title}」はゴミ箱に移動し、30 日後に完全削除されます。他のメンバーへの共有も解除されます。',
-  '输入停止 5 秒后写入本地草稿，上限 256KB；支持内联 SVG 与 svg 代码块，草稿不会上传到服务器。':
-    '入力停止から 5 秒後にローカル下書きを保存します（最大 256KB）。インライン SVG と svg コードブロックに対応し、下書きはサーバーに送信されません。',
   '共享为只读，服务端会拒绝任何写操作。':
     'この共有は読み取り専用です。書き込みはサーバー側で拒否されます。',
 
@@ -542,30 +463,19 @@ const ja: Dict = {
   '偏好会同步到你的所有设备。': '設定はすべての端末に同期されます。',
   '通用': '一般',
   '编辑器': 'エディタ',
-  '账户安全': 'アカウントセキュリティ',
   '头像': 'アバター',
   '上传头像': 'アバターをアップロード',
   '移除': '削除',
-  '支持 PNG / JPG / WebP，自动裁剪为 128×128；保存设置后生效。':
-    'PNG / JPG / WebP に対応。128×128 に拡大縮小し、保存後に反映されます。',
-  '保存后生效，日期与数字按所选语言格式化。':
-    '保存後に反映され、日付と数値は選択した言語で表示されます。',
   '时区': 'タイムゾーン',
   '主题': 'テーマ',
   '账户': 'アカウント',
   '外观与语言': '外観と言語',
-  '自动裁剪为 128×128，保存后生效。': '128×128 に自動で切り抜き、保存後に反映されます。',
-  '浅色（默认）': 'ライト（既定）',
   '浅色': 'ライト',
   '跟随系统': 'システム',
   '暗色': 'ダーク',
-  '切换立即预览，保存后同步到其他设备。':
-    '切り替えるとすぐにプレビューされ、保存後に他の端末へ同期されます。',
   '编辑器与列表': 'エディタとリスト',
   '默认编辑模式': '既定の編集モード',
   '所见即所得': 'WYSIWYG',
-  '即时渲染': 'インスタントレンダリング',
-  '分屏预览': '分割プレビュー',
   '列表默认排序': '既定の並び順',
   '更新时间': '更新日時',
   '创建时间': '作成日時',

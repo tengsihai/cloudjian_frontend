@@ -12,7 +12,3 @@ export const JOB_TYPE_LABELS: Record<string, string> = {
   export_dir: '正在导出笔记本…',
   rebuild_index: '正在重建索引…',
 };
-
-export function jobLabel(type: string): string {
-  return JOB_TYPE_LABELS[type] ?? '处理中…';
-}

@@ -184,11 +184,6 @@ export interface AccessLogItem {
   location: string;
 }
 
-export interface AccessLogPage {
-  current: { ip: string; location: string };
-  items: AccessLogItem[];
-}
-
 export interface Job {
   job_id: string;
   type: string;
@@ -216,10 +211,4 @@ export interface PublicNote {
   /** null 表示永不过期。 */
   expires_at: number | null;
   content: string;
-}
-
-export interface ApiErrorShape {
-  status: number;
-  message: string;
-  code?: string;
 }

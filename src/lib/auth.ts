@@ -6,7 +6,7 @@ import {
   type CognitoUserSession,
 } from 'amazon-cognito-identity-js';
 import { CLIENT_ID, USER_POOL_ID, useCognito } from './config';
-import type { Role, SessionUser } from './types';
+import type { SessionUser } from './types';
 
 const AUTH_KEY = ['cloudjian', 'auth', 'v1'].join('.');
 /** 供多标签页通过 storage 事件同步登录态。 */
@@ -176,10 +176,6 @@ export function getSession(): AuthSession | null {
   }
 }
 
-export function getAccessToken(): string | null {
-  return getSession()?.accessToken ?? null;
-}
-
 let refreshInFlight: Promise<AuthSession | null> | null = null;
 
 function publishSession(session: AuthSession): AuthSession {
@@ -303,11 +299,6 @@ export function onPasswordChangeRequired() {
     window.location.assign('/change-password');
   }
 }
-
-export function roleFromSession(session: AuthSession | null): Role {
-  return session?.user.role ?? 'user';
-}
-
 /** 8–20 位，含大写、小写、数字；不强制符号（03-需求文档「认证与账号」）。 */
 export function validatePassword(
   password: string,
