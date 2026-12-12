@@ -503,6 +503,27 @@ const ja: Dict = {
 };
 
 const enExtra: Dict = {
+  '文件': 'Files',
+  '上传文件': 'Upload file',
+  '上传中…': 'Uploading…',
+  '文件库仅本人可见；笔记里插入的链接，访问时需要登录。单个文件最大 50MB。':
+    'Files are private. Links inserted in notes require sign-in. Max 50MB per file.',
+  '还没有文件': 'No files yet',
+  '上传后可以在笔记里插入下载链接。': 'Upload a file to insert a download link in a note.',
+  '插入链接': 'Insert link',
+  '下载': 'Download',
+  '删除文件': 'Delete file',
+  '「{name}」会被永久删除，笔记里已插入的链接将失效。':
+    '“{name}” will be permanently deleted; existing links will stop working.',
+  '单个文件不能超过 50MB': 'Each file must be 50MB or smaller',
+  '已上传 {count} 个文件': 'Uploaded {count} files',
+  '上传失败：{msg}': 'Upload failed: {msg}',
+  '下载失败：{msg}': 'Download failed: {msg}',
+  '文件已删除': 'File deleted',
+  '正在打开文件…': 'Opening file…',
+  '文件不存在': 'File not found',
+  '任务列表': 'Task list',
+  '插入文件链接': 'Insert file link',
   '自动保存中…': 'Autosaving…',
   '保存成功': 'Saved successfully',
   '已完成': 'Completed',
@@ -963,6 +984,27 @@ const enExtra: Dict = {
 };
 
 const jaExtra: Dict = {
+  '文件': 'ファイル',
+  '上传文件': 'ファイルをアップロード',
+  '上传中…': 'アップロード中…',
+  '文件库仅本人可见；笔记里插入的链接，访问时需要登录。单个文件最大 50MB。':
+    'ファイルは本人のみ閲覧できます。ノートに挿入したリンクはログインが必要です。1 ファイル最大 50MB。',
+  '还没有文件': 'ファイルはまだありません',
+  '上传后可以在笔记里插入下载链接。': 'アップロード後、ノートにダウンロードリンクを挿入できます。',
+  '插入链接': 'リンクを挿入',
+  '下载': 'ダウンロード',
+  '删除文件': 'ファイルを削除',
+  '「{name}」会被永久删除，笔记里已插入的链接将失效。':
+    '「{name}」は完全に削除され、ノートに挿入したリンクは無効になります。',
+  '单个文件不能超过 50MB': '1 ファイルは 50MB 以下にしてください',
+  '已上传 {count} 个文件': '{count} 個のファイルをアップロードしました',
+  '上传失败：{msg}': 'アップロードに失敗しました：{msg}',
+  '下载失败：{msg}': 'ダウンロードに失敗しました：{msg}',
+  '文件已删除': 'ファイルを削除しました',
+  '正在打开文件…': 'ファイルを開いています…',
+  '文件不存在': 'ファイルが存在しません',
+  '任务列表': 'タスクリスト',
+  '插入文件链接': 'ファイルリンクを挿入',
   '自动保存中…': '自動保存中…',
   '保存成功': '保存しました',
   '已完成': '完了',

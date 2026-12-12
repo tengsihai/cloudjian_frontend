@@ -4,6 +4,7 @@ import type {
   AdminUser,
   AssetItem,
   DirItem,
+  FileItem,
   Job,
   NoteDetail,
   NotePage,
@@ -584,6 +585,80 @@ export const realApi = {
 
   async deleteAsset(assetId: string): Promise<void> {
     await request<null>('DELETE', `/assets/${encodeURIComponent(assetId)}`);
+  },
+
+  async presignFile(input: {
+    filename: string;
+    size: number;
+    content_type: string;
+  }): Promise<{
+    file_id: string;
+    key: string;
+    upload_url: string;
+    method: 'PUT';
+    headers: Record<string, string>;
+    expires_in: number;
+    expires_at: number;
+  }> {
+    const res = await request<{
+      file_id: string;
+      key: string;
+      upload_url: string;
+      method: 'PUT';
+      headers: Record<string, string>;
+      expires_in: number;
+      expires_at: number;
+    }>('POST', '/files/presign', {
+      body: { filename: input.filename, size: input.size, content_type: input.content_type },
+    });
+    return res.data;
+  },
+
+  async registerFile(input: {
+    file_id: string;
+    key: string;
+    filename: string;
+    size: number;
+    content_type: string;
+  }): Promise<FileItem> {
+    const res = await request<FileItem>('POST', '/files/register', {
+      body: {
+        file_id: input.file_id,
+        key: input.key,
+        filename: input.filename,
+        size: input.size,
+        content_type: input.content_type,
+      },
+    });
+    return res.data;
+  },
+
+  async listFiles(): Promise<{ items: FileItem[] }> {
+    const res = await request<{ items: FileItem[] }>('GET', '/files');
+    return { items: res.data.items };
+  },
+
+  async deleteFile(fileId: string): Promise<void> {
+    await request<null>('DELETE', `/files/${encodeURIComponent(fileId)}`);
+  },
+
+  async getFileUrl(fileId: string): Promise<{
+    file_id: string;
+    filename: string;
+    size: number;
+    content_type: string;
+    url: string;
+    expires_at: number;
+  }> {
+    const res = await request<{
+      file_id: string;
+      filename: string;
+      size: number;
+      content_type: string;
+      url: string;
+      expires_at: number;
+    }>('GET', `/files/${encodeURIComponent(fileId)}/url`);
+    return res.data;
   },
 
   async rebuildIndex(input: { user_uuid?: string } = {}): Promise<{ job_id: string }> {

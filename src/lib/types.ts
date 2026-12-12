@@ -204,6 +204,14 @@ export interface AssetItem {
   url: string | null;
 }
 
+export interface FileItem {
+  file_id: string;
+  filename: string;
+  size: number;
+  content_type: string;
+  created_at: number;
+}
+
 export interface PublicNote {
   token: string;
   title: string;
