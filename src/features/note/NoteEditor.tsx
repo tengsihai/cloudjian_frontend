@@ -31,6 +31,7 @@ import {
 } from '../../lib/mindmap';
 import { formatDateTime, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
+import { hydrateMermaid } from '../../lib/mermaid';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
 import { livePreview } from '../../lib/livePreview';
 import { isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
@@ -135,7 +136,7 @@ export function NoteEditor({
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { profile, uiLang } = usePreferences();
+  const { profile, uiLang, resolvedTheme } = usePreferences();
   const { toast } = useToast();
   const { t } = useI18n();
   const isLocalNew = isLocalNoteId(noteId);
@@ -402,6 +403,7 @@ export function NoteEditor({
       if (!previewRef.current) return;
       void hydrateAssetImages(previewRef.current, noteId);
       mountMindMaps(previewRef.current);
+      void hydrateMermaid(previewRef.current, resolvedTheme);
       if (!canEdit) return;
       previewRef.current.querySelectorAll<HTMLElement>('.md-mindmap-preview, .md-svg.md-mindmap-svg').forEach((node, index) => {
         if (node.querySelector('[data-mindmap-edit]')) return;
@@ -422,7 +424,7 @@ export function NoteEditor({
       window.clearTimeout(id);
       destroyMindMaps(container);
     };
-  }, [previewSource, previewHtml, mode, noteId, canEdit, t]);
+  }, [previewSource, previewHtml, mode, noteId, canEdit, t, resolvedTheme]);
 
   // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
   useEffect(() => {

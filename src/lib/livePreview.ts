@@ -8,6 +8,8 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import * as katex from 'katex';
+import 'katex/contrib/mhchem';
+import { hydrateMermaid } from './mermaid';
 import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
 import { sanitizeInlineHtml } from './markdown';
@@ -148,6 +150,41 @@ class MathWidget extends WidgetType {
       node.textContent = this.display ? `$$${this.tex}$$` : `$${this.tex}$`;
     }
     return node;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class MermaidWidget extends WidgetType {
+  private disposed = false;
+
+  constructor(private readonly source: string) {
+    super();
+  }
+
+  eq(other: MermaidWidget) {
+    return other.source === this.source;
+  }
+
+  toDOM() {
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-lp-mermaid';
+    const holder = document.createElement('div');
+    holder.className = 'md-mermaid';
+    holder.dataset.mermaid = encodeURIComponent(this.source);
+    wrap.appendChild(holder);
+    window.requestAnimationFrame(() => {
+      if (this.disposed || !holder.isConnected) return;
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      void hydrateMermaid(wrap, theme);
+    });
+    return wrap;
+  }
+
+  destroy() {
+    this.disposed = true;
   }
 
   ignoreEvent() {
@@ -392,6 +429,46 @@ function collectMindmaps(doc: EditorView['state']['doc']) {
   return blocks;
 }
 
+function collectTaggedFences(
+  doc: EditorView['state']['doc'],
+  languages: Set<string>,
+): Array<{ start: number; end: number; from: number; to: number; source: string }> {
+  const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
+  for (let index = 1; index <= doc.lines; index += 1) {
+    const open = doc.line(index);
+    const fence = open.text.match(/^\s*(```|~~~)\s*([^\s]+)/);
+    if (!fence || !languages.has(fence[2].toLowerCase())) continue;
+    let end = index + 1;
+    while (end <= doc.lines && !/^\s*(```|~~~)\s*$/.test(doc.line(end).text)) end += 1;
+    if (end > doc.lines) continue;
+    const parts: string[] = [];
+    for (let row = index + 1; row < end; row += 1) parts.push(doc.line(row).text);
+    blocks.push({
+      start: index,
+      end,
+      from: open.from,
+      to: doc.line(end).to,
+      source: parts.join('\n'),
+    });
+    index = end;
+  }
+  return blocks;
+}
+
+function collectMathFences(doc: EditorView['state']['doc']): MathBlock[] {
+  return collectTaggedFences(doc, new Set(['math', 'latex', 'tex'])).map((block) => ({
+    start: block.start,
+    end: block.end,
+    from: block.from,
+    to: block.to,
+    tex: block.source,
+  }));
+}
+
+function collectMermaidFences(doc: EditorView['state']['doc']) {
+  return collectTaggedFences(doc, new Set(['mermaid']));
+}
+
 function collectMathBlocks(doc: EditorView['state']['doc']): MathBlock[] {
   const blocks: MathBlock[] = [];
   let inFence = false;
@@ -493,8 +570,9 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
   const fences = collectFences(doc);
   const tables = collectTableBlocks(doc);
-  const mathBlocks = collectMathBlocks(doc);
+  const mathBlocks = [...collectMathBlocks(doc), ...collectMathFences(doc)];
   const mindmaps = collectMindmaps(doc);
+  const mermaids = collectMermaidFences(doc);
 
   // 跨行强调：只在没有空行、且续行不是新块时生效。
   const multiClaims: Array<[number, number]> = [];
@@ -550,6 +628,43 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       continue;
     }
 
+    // Mermaid 围栏：光标不在块内时整块渲染。
+    const mermaidBlock = mermaids.find((block) => block.start === index);
+    if (mermaidBlock && !cursorIn(mermaidBlock.from, mermaidBlock.to)) {
+      entries.push({
+        from: mermaidBlock.from,
+        to: mermaidBlock.from,
+        decoration: Decoration.widget({ widget: new MermaidWidget(mermaidBlock.source), side: -1 }),
+      });
+      for (let row = mermaidBlock.start; row <= mermaidBlock.end; row += 1) {
+        const sourceLine = doc.line(row);
+        addReplace(sourceLine.from, sourceLine.to);
+        if (row > mermaidBlock.start) addLine(sourceLine.from, 'cm-lp-mermaid-hidden');
+      }
+      index = mermaidBlock.end;
+      continue;
+    }
+
+    // 多行块级公式（$$ 或 ```math）
+    const mathBlock = mathBlocks.find((block) => block.start === index);
+    if (mathBlock && !cursorIn(mathBlock.from, mathBlock.to)) {
+      entries.push({
+        from: mathBlock.from,
+        to: mathBlock.from,
+        decoration: Decoration.widget({
+          widget: new MathWidget(mathBlock.tex, true),
+          side: -1,
+        }),
+      });
+      for (let row = mathBlock.start; row <= mathBlock.end; row += 1) {
+        const sourceLine = doc.line(row);
+        addReplace(sourceLine.from, sourceLine.to);
+        if (row > mathBlock.start) addLine(sourceLine.from, 'cm-lp-math-hidden');
+      }
+      index = mathBlock.end;
+      continue;
+    }
+
     // 代码围栏：光标不在围栏行时才隐藏；光标在行内要保留字号和行高，否则光标会「消失」。
     if (/^\s*(```|~~~)/.test(text)) {
       if (!cursorIn(line.from, line.to)) {
@@ -562,23 +677,6 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     if (inFence) {
       addLine(line.from, 'cm-lp-codeblock');
       continue;
-    }
-
-    // 多行块级公式
-    const mathBlock = mathBlocks.find((block) => block.start === index);
-    if (mathBlock) {
-      if (!cursorIn(mathBlock.from, mathBlock.to)) {
-        entries.push({
-          from: mathBlock.from,
-          to: mathBlock.to,
-          decoration: Decoration.replace({
-            widget: new MathWidget(mathBlock.tex, true),
-            block: true,
-          }),
-        });
-        index = mathBlock.end;
-        continue;
-      }
     }
 
     // 引用式链接定义行：收起为不可见定义。

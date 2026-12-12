@@ -3875,3 +3875,51 @@ input[type="checkbox"] {
   align-items: center;
   gap: 2px;
 }
+
+/* ── 数学公式与 Mermaid ─────────────────────────────────────── */
+.md-math-block {
+  margin: 10px 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.md-math-block .katex-display {
+  margin: 0;
+}
+
+.md-mermaid-figure {
+  margin: 12px 0;
+  padding: 10px;
+  overflow-x: auto;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.md-mermaid {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+}
+
+.md-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.md-mermaid.mermaid-error {
+  padding: 12px;
+  color: var(--danger-ink);
+  font-size: var(--text-callout);
+}
+
+.cm-lp-mermaid {
+  padding: 8px 0;
+  overflow-x: auto;
+}
+
+.cm-lp-math-hidden,
+.cm-lp-mermaid-hidden {
+  display: none;
+}

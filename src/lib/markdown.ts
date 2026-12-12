@@ -1,8 +1,46 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
+import * as katex from 'katex';
+import 'katex/contrib/mhchem';
 
 marked.setOptions({ gfm: true, breaks: false });
+
+/** 行内公式 $...$；不匹配货币符号与跨行片段。 */
+const inlineMath = {
+  name: 'inlineMath',
+  level: 'inline' as const,
+  start(src: string) {
+    return src.indexOf('$');
+  },
+  tokenizer(src: string) {
+    const match = /^\$(?![\s$])((?:\\.|[^$\n])+?)(?<![\s\\])\$(?!\$)/.exec(src);
+    if (!match) return undefined;
+    return { type: 'inlineMath', raw: match[0], text: match[1] };
+  },
+  renderer(token: { text: string }) {
+    return katex.renderToString(token.text, { displayMode: false, throwOnError: false });
+  },
+};
+
+/** 块级公式 $$...$$；fenced ```math 在 code renderer 里处理。 */
+const blockMath = {
+  name: 'blockMath',
+  level: 'block' as const,
+  start(src: string) {
+    return src.indexOf('$$');
+  },
+  tokenizer(src: string) {
+    const match = /^\$\$([\s\S]+?)\$\$(?:\n|$)/.exec(src);
+    if (!match) return undefined;
+    return { type: 'blockMath', raw: match[0], text: match[1] };
+  },
+  renderer(token: { text: string }) {
+    return `<div class="md-math-block">${katex.renderToString(token.text, { displayMode: true, throwOnError: false })}</div>`;
+  },
+};
+
+marked.use({ extensions: [inlineMath, blockMath] });
 
 const SVG_TAGS = [
   'svg',
@@ -139,6 +177,36 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'span',
     'figure',
     'div',
+    'math',
+    'semantics',
+    'annotation',
+    'mrow',
+    'mi',
+    'mo',
+    'mn',
+    'ms',
+    'mtext',
+    'msup',
+    'msub',
+    'msubsup',
+    'mfrac',
+    'msqrt',
+    'mroot',
+    'munder',
+    'mover',
+    'munderover',
+    'mtable',
+    'mtr',
+    'mtd',
+    'mspace',
+    'mstyle',
+    'mpadded',
+    'mphantom',
+    'menclose',
+    'mmultiscripts',
+    'mprescripts',
+    'none',
+    'merror',
     ...SVG_TAGS,
   ],
   ALLOWED_ATTR: [
@@ -153,6 +221,37 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'disabled',
     'data-asset-id',
     'data-mindmap',
+    'style',
+    'encoding',
+    'mathvariant',
+    'displaystyle',
+    'scriptlevel',
+    'stretchy',
+    'fence',
+    'separator',
+    'lspace',
+    'rspace',
+    'accent',
+    'accentunder',
+    'columnalign',
+    'rowspacing',
+    'columnspacing',
+    'columnlines',
+    'rowlines',
+    'frame',
+    'framespacing',
+    'equalrows',
+    'equalcolumns',
+    'linethickness',
+    'movablelimits',
+    'largeop',
+    'symmetric',
+    'minsize',
+    'maxsize',
+    'voffset',
+    'depth',
+    'lquote',
+    'rquote',
     ...SVG_ATTRS,
   ],
   ADD_ATTR: ['target', 'rel'],
@@ -195,6 +294,22 @@ svgRenderer.code = ({ text, lang }) => {
       '<figure class="md-mindmap">',
       `<pre><code class="language-mindmap">${escapeHtml(text)}</code></pre>`,
       `<div class="md-mindmap-preview" role="img" aria-label="思维导图" data-mindmap="${escapeHtml(encodeURIComponent(text))}"></div>`,
+      '</figure>',
+    ].join('');
+  }
+
+  if (['math', 'latex', 'tex'].includes(normalizedLanguage)) {
+    return [
+      '<div class="md-math-block">',
+      katex.renderToString(text, { displayMode: true, throwOnError: false }),
+      '</div>',
+    ].join('');
+  }
+
+  if (normalizedLanguage === 'mermaid') {
+    return [
+      '<figure class="md-mermaid-figure">',
+      `<div class="md-mermaid" role="img" aria-label="Mermaid 图表" data-mermaid="${escapeHtml(encodeURIComponent(text))}"></div>`,
       '</figure>',
     ].join('');
   }

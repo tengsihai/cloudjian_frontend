@@ -503,6 +503,7 @@ const ja: Dict = {
 };
 
 const enExtra: Dict = {
+  '图表渲染失败': 'Failed to render diagram',
   '文件': 'Files',
   '上传文件': 'Upload file',
   '上传中…': 'Uploading…',
@@ -984,6 +985,7 @@ const enExtra: Dict = {
 };
 
 const jaExtra: Dict = {
+  '图表渲染失败': '図の描画に失敗しました',
   '文件': 'ファイル',
   '上传文件': 'ファイルをアップロード',
   '上传中…': 'アップロード中…',
