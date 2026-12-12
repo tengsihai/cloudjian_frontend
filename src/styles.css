@@ -3995,7 +3995,7 @@ input[type="checkbox"] {
 
 .graph-page {
   display: flex;
-  height: 100%;
+  height: calc(100vh - var(--topbar));
   min-height: 0;
   flex: 1;
   flex-direction: column;
