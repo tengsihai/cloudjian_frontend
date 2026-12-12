@@ -503,6 +503,8 @@ const ja: Dict = {
 };
 
 const enExtra: Dict = {
+  '自动保存中…': 'Autosaving…',
+  '保存成功': 'Saved successfully',
   '已完成': 'Completed',
   '失败': 'Failed',
   '任务中心': 'Task center',
@@ -961,6 +963,8 @@ const enExtra: Dict = {
 };
 
 const jaExtra: Dict = {
+  '自动保存中…': '自動保存中…',
+  '保存成功': '保存しました',
   '已完成': '完了',
   '失败': '失敗',
   '任务中心': 'タスクセンター',

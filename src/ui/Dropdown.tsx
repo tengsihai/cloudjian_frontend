@@ -242,6 +242,9 @@ function renderItem(
         item.danger ? 'text-[var(--danger-ink)]' : 'text-[var(--label)]'
       } hover:bg-[var(--fill-3)]`}
       onClick={(event) => {
+        // 菜单通过 portal 渲染，DOM 上不在触发按钮内部；这里必须停掉 React 合成事件，
+        // 否则点击项会继续冒泡到所在的可点击行（例如侧栏笔记本书签），把导航覆盖掉。
+        event.stopPropagation();
         if (!item.key) return;
         menu.onClick?.({ key: item.key, domEvent: event.nativeEvent });
         close();
