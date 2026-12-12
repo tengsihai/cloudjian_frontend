@@ -40,7 +40,32 @@ const blockMath = {
   },
 };
 
-marked.use({ extensions: [inlineMath, blockMath] });
+/** 双链 [[标题]] / [[标题|显示]]；点击由页面容器委托处理。 */
+const wikiLink = {
+  name: 'wikiLink',
+  level: 'inline' as const,
+  start(src: string) {
+    return src.indexOf('[[');
+  },
+  tokenizer(src: string) {
+    const match = /^\[\[([^[\]\n]+?)\]\]/.exec(src);
+    if (!match) return undefined;
+    const [targetPart, ...labelParts] = match[1].split('|');
+    const target = targetPart.split('#', 1)[0].trim();
+    if (!target) return undefined;
+    return {
+      type: 'wikiLink',
+      raw: match[0],
+      target,
+      label: labelParts.join('|').trim() || target,
+    };
+  },
+  renderer(token: { target: string; label: string }) {
+    return `<a class="wiki-link" href="#" data-wiki-target="${escapeHtml(token.target)}">${escapeHtml(token.label)}</a>`;
+  },
+};
+
+marked.use({ extensions: [inlineMath, blockMath, wikiLink] });
 
 const SVG_TAGS = [
   'svg',

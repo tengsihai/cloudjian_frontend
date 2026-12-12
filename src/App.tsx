@@ -6,6 +6,7 @@ import { AdminUsersPage } from './pages/AdminUsersPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ForbiddenPage, NotFoundPage } from './pages/ErrorPages';
 import { FileLinkPage } from './pages/FileLinkPage';
+import { GraphPage } from './pages/GraphPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotesPage } from './pages/NotesPage';
 import { NotebookManagePage } from './pages/NotebookManagePage';
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/shared" element={<NotesPage scope="shared" />} />
           <Route path="/shared/:noteId" element={<NotesPage scope="shared" />} />
           <Route path="/notebooks/manage" element={<NotebookManagePage />} />
+          <Route path="/graph" element={<GraphPage />} />
           <Route path="/settings" element={<SettingsPage />} />
 
           <Route element={<RequireAdmin />}>

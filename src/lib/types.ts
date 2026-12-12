@@ -212,6 +212,19 @@ export interface FileItem {
   created_at: number;
 }
 
+export interface GraphNote {
+  note_id: string;
+  title: string;
+  slug: string;
+  category_path: string;
+  updated_at: number;
+  links: string[];
+}
+
+export interface GraphData {
+  notes: GraphNote[];
+}
+
 export interface PublicNote {
   token: string;
   title: string;

@@ -5,6 +5,7 @@ import type {
   AssetItem,
   DirItem,
   FileItem,
+  GraphData,
   Job,
   NoteDetail,
   NotePage,
@@ -670,6 +671,11 @@ export const realApi = {
 
   async getJob(jobId: string): Promise<Job> {
     const res = await request<Job>('GET', `/jobs/${encodeURIComponent(jobId)}`);
+    return res.data;
+  },
+
+  async getGraph(): Promise<GraphData> {
+    const res = await request<GraphData>('GET', '/graph');
     return res.data;
   },
 

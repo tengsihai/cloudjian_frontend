@@ -12,7 +12,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from '../../ui';
-import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, Maximize2, Image, Info, Link, Pencil, Trash2, Users, X } from 'lucide-react';
+import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, Maximize2, Image, Info, Link, Pencil, Trash2, Network, Users, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -32,6 +32,7 @@ import {
 import { formatDateTime, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { hydrateMermaid } from '../../lib/mermaid';
+import { resolveWikiLink } from '../../lib/wikiLinks';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
 import { livePreview } from '../../lib/livePreview';
 import { isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
@@ -44,6 +45,7 @@ import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
 import { FileDrawer } from './FileDrawer';
+import { BacklinksDrawer } from './BacklinksDrawer';
 import { FindPopover } from './FindPopover';
 import { insertBlock, insertFileLink } from './editorCommands';
 import { PublicShareDialog } from './PublicShareDialog';
@@ -189,6 +191,7 @@ export function NoteEditor({
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
+  const [backlinksOpen, setBacklinksOpen] = useState(false);
   const [mindMapOpen, setMindMapOpen] = useState(false);
   const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
   const openMindmapRef = useRef<(source?: string, index?: number) => void>(() => {});
@@ -391,6 +394,26 @@ export function NoteEditor({
     return () => observer.disconnect();
   }, [uiLang, mode, canEdit]);
 
+  const graphQuery = useQuery({
+    queryKey: ['graph'],
+    queryFn: () => api.getGraph(),
+    staleTime: 30_000,
+  });
+  const graphNotes = graphQuery.data?.notes ?? [];
+  const graphNote = graphNotes.find((entry) => entry.note_id === noteId);
+  const openWikiLinkRef = useRef<(target: string) => void>(() => {});
+  openWikiLinkRef.current = (target: string) => {
+    void (async () => {
+      let notes = queryClient.getQueryData<{ notes: typeof graphNotes }>(['graph'])?.notes;
+      if (!notes) {
+        notes = (await queryClient.fetchQuery({ queryKey: ['graph'], queryFn: () => api.getGraph() })).notes;
+      }
+      const found = resolveWikiLink(target, notes, note?.category_path);
+      if (found) navigate(`/notes/${found.note_id}`);
+      else toast(t('笔记不存在'), 'error');
+    })();
+  };
+
   const previewHtml = useMemo(
     () => renderMarkdown(previewSource || t('_还没有内容_')),
     [previewSource, t],
@@ -551,6 +574,7 @@ export function NoteEditor({
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['versions', noteId] }),
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
       return true;
     } catch (err) {
@@ -897,6 +921,7 @@ export function NoteEditor({
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['trash'] }),
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
       toast(t('笔记已移入回收站'));
       setConfirmDelete(false);
@@ -1104,6 +1129,13 @@ export function NoteEditor({
                 {saveError || saving || dirty ? <CloudUpload size={15} /> : <CloudCheck size={15} />}
                 {saveState}
               </button>
+              {!isLocalNew && (
+                <Tooltip title={t('反向链接')} side="bottom">
+                  <IconButton label={t('反向链接')} onClick={() => setBacklinksOpen(true)}>
+                    <Network size={16} />
+                  </IconButton>
+                </Tooltip>
+              )}
               {isOwner && !isLocalNew && (
                 <>
                   <Tooltip title={t('分享链接')} side="bottom">
@@ -1204,6 +1236,7 @@ export function NoteEditor({
                             onFullscreen: (src, alt) => setLightbox({ src, alt }),
                             onDelete: (src, _alt, assetId) => void deleteImageReference(src, assetId),
                             onEditMindmap: (source) => openMindmapRef.current(source),
+                            onWikiLink: (target) => openWikiLinkRef.current(target),
                           }),
                         ]
                       : []),
@@ -1223,7 +1256,13 @@ export function NoteEditor({
               <div
                 ref={previewRef}
                 className="md-preview"
-                dangerouslySetInnerHTML={{ __html: previewHtml }}
+                onClick={(event) => {
+                const link = (event.target as HTMLElement).closest<HTMLElement>('[data-wiki-target]');
+                if (!link) return;
+                event.preventDefault();
+                openWikiLinkRef.current(link.dataset.wikiTarget ?? '');
+              }}
+              dangerouslySetInnerHTML={{ __html: previewHtml }}
               />
             )}
             {showEdit && (
@@ -1338,6 +1377,22 @@ export function NoteEditor({
         isOwner={isOwner}
         onInsert={insertImages}
         onClose={() => setImageOpen(false)}
+      />
+
+      <BacklinksDrawer
+        open={backlinksOpen}
+        note={graphNote}
+        notes={graphNotes}
+        loading={graphQuery.isLoading}
+        onOpenNote={(id) => {
+          setBacklinksOpen(false);
+          navigate(`/notes/${id}`);
+        }}
+        onOpenGraph={() => {
+          setBacklinksOpen(false);
+          navigate('/graph');
+        }}
+        onClose={() => setBacklinksOpen(false)}
       />
 
       <FileDrawer

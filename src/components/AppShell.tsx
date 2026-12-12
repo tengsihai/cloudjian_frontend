@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, IconButton, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
-import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
+import { Contrast, Database, FileText, Network, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
@@ -73,6 +73,7 @@ export function AppShell() {
 
   const section = useMemo(() => {
     if (location.pathname.startsWith('/shared')) return 'shared';
+    if (location.pathname.startsWith('/graph')) return 'graph';
     if (location.pathname.startsWith('/settings')) return 'settings';
     if (location.pathname.startsWith('/admin')) return 'admin';
     return 'notes';
@@ -270,6 +271,18 @@ export function AppShell() {
             >
               <Share2 size={15} />
               <span className="nav-label">{t('共享给我')}</span>
+            </Link>
+          </Tooltip>
+          <Tooltip title={rail ? t('双链图谱') : undefined}>
+            <Link
+              to="/graph"
+              className={section === 'graph' ? 'on' : ''}
+              onClick={(event) => {
+                if (!canNavigate()) event.preventDefault();
+              }}
+            >
+              <Network size={15} />
+              <span className="nav-label">{t('双链图谱')}</span>
             </Link>
           </Tooltip>
           {isAdmin && (
