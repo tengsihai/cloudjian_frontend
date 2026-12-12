@@ -228,6 +228,7 @@ export const realApi = {
     note_ids?: string[];
     category_path?: string;
     recursive?: boolean;
+    format?: 'md' | 'pdf';
   }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
     const res = await request<{ job_id?: string; download_url?: string; expires_at?: number }>(
       'POST',
