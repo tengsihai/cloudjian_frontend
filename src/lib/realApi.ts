@@ -56,10 +56,6 @@ async function findAdminUser(userUuid: string): Promise<AdminUser | null> {
 }
 
 export const realApi = {
-  reset() {
-    // 真实接口没有本地数据可重置
-  },
-
   async getProfile(): Promise<Profile> {
     const res = await request<Profile>('GET', '/profile');
     return res.data;

@@ -40,15 +40,6 @@ export function formatBytes(size: number) {
   return `${(size / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function initials(name: string) {
-  return name
-    .split(/[.\s_-]/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
-}
-
 export function percent(done: number, total: number) {
   if (!total) return 0;
   return Math.min(100, Math.round((done / total) * 100));

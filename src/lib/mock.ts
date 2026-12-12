@@ -740,11 +740,6 @@ function sharedItems(db: MockDb, share: ShareItem, path: string, depth: number):
 }
 
 export const mockApi = {
-  reset(): void {
-    localStorage.removeItem(DB_KEY);
-    seed();
-  },
-
   async getProfile(): Promise<Profile> {
     await delay();
     return loadDb().profile;
