@@ -1358,7 +1358,6 @@ body.pane-resizing {
   top: 48px;
   z-index: 5;
   flex: none;
-  margin-top: 10px;
   border-radius: 0;
   background: var(--material-strong);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
