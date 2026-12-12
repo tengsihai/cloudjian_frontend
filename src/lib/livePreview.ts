@@ -10,6 +10,7 @@ import {
 import * as katex from 'katex';
 import 'katex/contrib/mhchem';
 import { hydrateMermaid } from './mermaid';
+import { parseWikiLink } from './wikiLinks';
 import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
 import { sanitizeInlineHtml } from './markdown';
@@ -24,6 +25,7 @@ export interface LivePreviewHandlers {
   onFullscreen: (src: string, alt: string) => void;
   onDelete: (src: string, alt: string, assetId: string | null) => void;
   onEditMindmap?: (source: string) => void;
+  onWikiLink?: (target: string) => void;
 }
 
 type IconNode = ReadonlyArray<readonly [string, Record<string, string>]>;
@@ -150,6 +152,39 @@ class MathWidget extends WidgetType {
       node.textContent = this.display ? `$$${this.tex}$$` : `$${this.tex}$`;
     }
     return node;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class WikiLinkWidget extends WidgetType {
+  constructor(
+    private readonly target: string,
+    private readonly label: string,
+    private readonly onOpen: (target: string) => void,
+  ) {
+    super();
+  }
+
+  eq(other: WikiLinkWidget) {
+    return other.target === this.target && other.label === this.label;
+  }
+
+  toDOM() {
+    const link = document.createElement('a');
+    link.className = 'cm-lp-wiki-link';
+    link.href = '#';
+    link.textContent = this.label;
+    link.title = this.target;
+    link.addEventListener('mousedown', (event) => event.preventDefault());
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.onOpen(this.target);
+    });
+    return link;
   }
 
   ignoreEvent() {
@@ -577,6 +612,33 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   // 跨行强调：只在没有空行、且续行不是新块时生效。
   const multiClaims: Array<[number, number]> = [];
   const fullText = doc.toString();
+
+  // 双链：[[目标]] / [[目标|显示]]；光标进入片段时显示源码便于编辑。
+  const wikiRanges: Array<[number, number]> = [];
+  const wikiRegex = /\[\[([^[\]\n]+?)\]\]/g;
+  let wikiMatch: RegExpExecArray | null;
+  while ((wikiMatch = wikiRegex.exec(fullText))) {
+    const start = wikiMatch.index;
+    const end = start + wikiMatch[0].length;
+    if (fences.some(([from, to]) => start >= from && start < to)) continue;
+    if (tables.some((table) => start >= table.from && start < table.to)) continue;
+    const lineStart = fullText.lastIndexOf('\n', start) + 1;
+    const before = fullText.slice(lineStart, start);
+    if ((before.match(/`/g) ?? []).length % 2 === 1) continue;
+    const parsed = parseWikiLink(wikiMatch[1]);
+    if (!parsed) continue;
+    wikiRanges.push([start, end]);
+    if (!cursorIn(start, end)) {
+      entries.push({
+        from: start,
+        to: end,
+        decoration: Decoration.replace({
+          widget: new WikiLinkWidget(parsed.target, parsed.label, handlers.onWikiLink ?? (() => {})),
+        }),
+      });
+    }
+  }
+
   const multiSpecs: Array<{ regex: RegExp; mark: string; marker: number }> = [
     { regex: /\*\*([^*]+?)\*\*/gs, mark: 'cm-lp-strong', marker: 2 },
     { regex: /~~([^~]+?)~~/gs, mark: 'cm-lp-strike', marker: 2 },
@@ -591,6 +653,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       const end = start + match[0].length;
       if (!isMultiLineSafe(match[1])) continue;
       if (fences.some(([from, to]) => start >= from && start < to)) continue;
+      if (wikiRanges.some(([from, to]) => start < to && end > from)) continue;
       if (tables.some((table) => start >= table.from && start < table.to)) continue;
       // 跳过列表项开头的 *（它是无序列表标记，不是斜体起始符）。
       const lineStart = fullText.lastIndexOf('\n', start) + 1;

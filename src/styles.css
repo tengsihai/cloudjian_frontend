@@ -3923,3 +3923,125 @@ input[type="checkbox"] {
 .cm-lp-mermaid-hidden {
   display: none;
 }
+
+/* ── 双链与图谱 ─────────────────────────────────────────────── */
+.wiki-link,
+.cm-lp-wiki-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.cm-lp-wiki-link {
+  padding: 0 1px;
+}
+
+.link-section + .link-section {
+  margin-top: 22px;
+}
+
+.link-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: var(--text-title3);
+  font-weight: 600;
+}
+
+.link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.link-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  text-align: left;
+}
+
+.link-row:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.link-row:disabled {
+  opacity: 0.62;
+}
+
+.link-row > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.link-title {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-path {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-caption);
+}
+
+.graph-page {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 28px 24px;
+}
+
+.graph-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.graph-head h1 {
+  font-size: var(--text-title1);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.graph-canvas-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.graph-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.graph-canvas:active {
+  cursor: grabbing;
+}
+
+.graph-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}

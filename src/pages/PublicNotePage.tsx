@@ -8,13 +8,14 @@ import { renderMarkdown } from '../lib/markdown';
 import { hydrateMermaid } from '../lib/mermaid';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
-import { errorText } from '../app/ToastContext';
+import { errorText, useToast } from '../app/ToastContext';
 import { EmptyState } from '../components/EmptyState';
 
 export function PublicNotePage() {
   const { token = '' } = useParams();
   const { uiLang, resolvedTheme } = usePreferences();
   const { t } = useI18n();
+  const { toast } = useToast();
   const previewRef = useRef<HTMLDivElement>(null);
   const query = useQuery({
     queryKey: ['public-note', token],
@@ -85,6 +86,12 @@ export function PublicNotePage() {
           ref={previewRef}
           className="md-preview"
           style={{ padding: 0, fontSize: 16, lineHeight: 1.85 }}
+          onClick={(event) => {
+            const link = (event.target as HTMLElement).closest<HTMLElement>('[data-wiki-target]');
+            if (!link) return;
+            event.preventDefault();
+            toast(t('双链笔记需要登录后查看'));
+          }}
           dangerouslySetInnerHTML={{ __html: renderMarkdown(query.data.content) }}
         />
       </article>

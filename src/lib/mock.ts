@@ -1,11 +1,13 @@
 import { ApiError } from './errors';
 import { regionOfIp } from './ipLocation';
+import { parseWikiLinks } from './wikiLinks';
 import type {
   AccessLogItem,
   AssetItem,
   AdminUser,
   DirItem,
   FileItem,
+  GraphData,
   Job,
   Level,
   NoteDetail,
@@ -2138,6 +2140,23 @@ export const mockApi = {
     const entry = mockFiles.get(fileId);
     if (!entry || !entry.url) throw new ApiError(404, '文件不存在或仅在当前会话可用', 'FILE_NOT_FOUND');
     return { ...entry.item, url: entry.url, expires_at: Date.now() + 300_000 };
+  },
+
+  async getGraph(): Promise<GraphData> {
+    await delay(80);
+    const db = loadDb();
+    const notes = db.notes
+      .filter((item) => item.owner_uuid === db.me.user_uuid)
+      .map((item) => ({
+        note_id: item.note_id,
+        title: item.title,
+        slug: item.slug,
+        category_path: item.category_path,
+        updated_at: item.updated_at,
+        links: parseWikiLinks(item.content),
+      }))
+      .sort((a, b) => a.note_id.localeCompare(b.note_id));
+    return { notes };
   },
 
   async getPublicNote(token: string): Promise<PublicNote> {

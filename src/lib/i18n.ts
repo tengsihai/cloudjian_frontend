@@ -503,6 +503,17 @@ const ja: Dict = {
 };
 
 const enExtra: Dict = {
+  '双链笔记需要登录后查看': 'Sign in to view linked notes',
+  '双链': 'Links',
+  '双链图谱': 'Link graph',
+  '反向链接': 'Backlinks',
+  '出链': 'Outgoing links',
+  '打开双链图谱': 'Open link graph',
+  '暂无出链': 'No outgoing links',
+  '未找到': 'Not found',
+  '还没有笔记链接到这里': 'No notes link here yet',
+  '在笔记里用 [[标题]] 建立双链。': 'Create links with [[Title]] in a note.',
+  '{notes} 篇笔记 · {links} 条双链': '{notes} notes · {links} links',
   '图表渲染失败': 'Failed to render diagram',
   '文件': 'Files',
   '上传文件': 'Upload file',
@@ -985,6 +996,17 @@ const enExtra: Dict = {
 };
 
 const jaExtra: Dict = {
+  '双链笔记需要登录后查看': 'リンクされたノートはログイン後に表示できます',
+  '双链': 'リンク',
+  '双链图谱': 'リンクグラフ',
+  '反向链接': 'バックリンク',
+  '出链': '発リンク',
+  '打开双链图谱': 'リンクグラフを開く',
+  '暂无出链': '発リンクはありません',
+  '未找到': '見つかりません',
+  '还没有笔记链接到这里': 'ここにリンクしているノートはありません',
+  '在笔记里用 [[标题]] 建立双链。': 'ノート内で [[タイトル]] と書くとリンクになります。',
+  '{notes} 篇笔记 · {links} 条双链': '{notes} 件のノート · {links} 件のリンク',
   '图表渲染失败': '図の描画に失敗しました',
   '文件': 'ファイル',
   '上传文件': 'ファイルをアップロード',
