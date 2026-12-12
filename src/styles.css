@@ -1372,6 +1372,7 @@ body.pane-resizing {
   padding: 6px 2px;
   /* 窄屏时按钮不换行，整行横向滚动，避免工具栏变高继续挤占正文高度。 */
   overflow-x: auto;
+  overflow-y: hidden;
   white-space: nowrap;
   border: 0;
   border-bottom: 1px solid var(--subtle);
