@@ -5,6 +5,7 @@ import type {
   AssetItem,
   AdminUser,
   DirItem,
+  FileItem,
   Job,
   Level,
   NoteDetail,
@@ -87,6 +88,14 @@ interface MockAsset {
 }
 
 const me = { user_uuid: 'u-me', username: 'zhang.wei', role: 'admin' as const };
+
+interface MockFileEntry {
+  item: FileItem;
+  url: string;
+}
+
+const mockFiles = new Map<string, MockFileEntry>();
+let mockFileSeq = 0;
 
 function etagOf(version: number) {
   return `"v${version}"`;
@@ -2054,6 +2063,81 @@ export const mockApi = {
     const job = db.jobs.find((entry) => entry.job_id === jobId);
     if (!job) throw new ApiError(404, '任务不存在', 'JOB_NOT_FOUND');
     return job;
+  },
+
+  async presignFile(input: {
+    filename: string;
+    size: number;
+    content_type: string;
+  }): Promise<{
+    file_id: string;
+    key: string;
+    upload_url: string;
+    method: 'PUT';
+    headers: Record<string, string>;
+    expires_in: number;
+    expires_at: number;
+  }> {
+    await delay(60);
+    const file_id = `file-${Date.now()}-${++mockFileSeq}`;
+    return {
+      file_id,
+      key: `mock/${file_id}/${input.filename}`,
+      upload_url: 'mock://upload',
+      method: 'PUT',
+      headers: { 'Content-Type': input.content_type },
+      expires_in: 300,
+      expires_at: Date.now() + 300_000,
+    };
+  },
+
+  async registerFile(input: {
+    file_id: string;
+    key: string;
+    filename: string;
+    size: number;
+    content_type: string;
+    local_url?: string;
+  }): Promise<FileItem> {
+    await delay(80);
+    const item: FileItem = {
+      file_id: input.file_id,
+      filename: input.filename,
+      size: input.size,
+      content_type: input.content_type,
+      created_at: Date.now(),
+    };
+    mockFiles.set(input.file_id, { item, url: input.local_url ?? '' });
+    return item;
+  },
+
+  async listFiles(): Promise<{ items: FileItem[] }> {
+    await delay(60);
+    const items = [...mockFiles.values()].map((entry) => entry.item);
+    items.sort((a, b) => b.created_at - a.created_at);
+    return { items };
+  },
+
+  async deleteFile(fileId: string): Promise<void> {
+    await delay(60);
+    const entry = mockFiles.get(fileId);
+    if (!entry) throw new ApiError(404, '文件不存在', 'FILE_NOT_FOUND');
+    if (entry.url.startsWith('blob:')) URL.revokeObjectURL(entry.url);
+    mockFiles.delete(fileId);
+  },
+
+  async getFileUrl(fileId: string): Promise<{
+    file_id: string;
+    filename: string;
+    size: number;
+    content_type: string;
+    url: string;
+    expires_at: number;
+  }> {
+    await delay(60);
+    const entry = mockFiles.get(fileId);
+    if (!entry || !entry.url) throw new ApiError(404, '文件不存在或仅在当前会话可用', 'FILE_NOT_FOUND');
+    return { ...entry.item, url: entry.url, expires_at: Date.now() + 300_000 };
   },
 
   async getPublicNote(token: string): Promise<PublicNote> {

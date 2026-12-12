@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { Code, SquareCode, Image, Link, List, ListOrdered, Quote, Table, Bold, Heading1, Heading2, Italic, Strikethrough, Network } from 'lucide-react';
-import { insertCodeBlock, insertLink, toggleHeading, toggleLinePrefix, wrapInline } from './editorCommands';
+import { Code, SquareCode, Image, Link, List, ListOrdered, ListTodo, Paperclip, Quote, Table, Bold, Heading1, Heading2, Italic, Strikethrough, Network } from 'lucide-react';
+import { insertCodeBlock, insertLink, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
 import { useI18n } from '../../app/useI18n';
 
 const TABLE_GRID_MAX = 8;
@@ -45,10 +45,12 @@ export function EditorToolbar({
   getView,
   onImage,
   onMindmap,
+  onFile,
 }: {
   getView: () => EditorView | null;
   onImage: () => void;
   onMindmap: () => void;
+  onFile: () => void;
 }) {
   const { t } = useI18n();
   const [tableOpen, setTableOpen] = useState(false);
@@ -85,6 +87,12 @@ export function EditorToolbar({
       icon: <ListOrdered size={15} />,
       action: run((view) => toggleLinePrefix(view, '1. ')),
     },
+    {
+      key: 'task',
+      title: t('任务列表'),
+      icon: <ListTodo size={15} />,
+      action: run((view) => toggleTaskList(view)),
+    },
     { key: 'code', title: t('行内代码'), icon: <Code size={15} />, action: run((view) => wrapInline(view, '`', '`', t('文本'))) },
     {
       key: 'codeblock',
@@ -97,6 +105,7 @@ export function EditorToolbar({
     // 表格按钮使用行列选择器，action 仅用于保持按钮数组形状一致。
     { key: 'table', title: t('插入表格'), icon: <Table size={15} />, action: () => {} },
     { key: 'image', title: t('插入图片'), icon: <Image size={15} />, action: onImage },
+    { key: 'file', title: t('插入文件链接'), icon: <Paperclip size={15} />, action: onFile },
     { key: 'mindmap', title: t('插入思维导图'), icon: <Network size={15} />, action: onMindmap },
   ];
 
@@ -112,6 +121,7 @@ export function EditorToolbar({
               key="table"
               title={button.title}
               mouseEnterDelay={0.4}
+              side="bottom"
               open={tableOpen ? false : undefined}
             >
               <span>
@@ -149,7 +159,7 @@ export function EditorToolbar({
           );
         }
         return (
-          <Tooltip key={button.key} title={button.title} mouseEnterDelay={0.4}>
+          <Tooltip key={button.key} title={button.title} mouseEnterDelay={0.4} side="bottom">
             <Button
               type="button"
               variant="ghost"

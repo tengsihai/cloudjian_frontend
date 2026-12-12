@@ -3826,3 +3826,52 @@ input[type="checkbox"] {
   object-fit: contain;
   border-radius: var(--r-sm);
 }
+
+/* ── 文件库 ─────────────────────────────────────────────────── */
+.file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.file-row > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.file-meta {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.file-meta b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-meta span {
+  color: var(--ink-3);
+  font-size: var(--text-caption);
+}
+
+.file-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}

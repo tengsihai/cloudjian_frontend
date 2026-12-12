@@ -42,6 +42,27 @@ export function toggleLinePrefix(view: EditorView, prefix: string) {
   view.focus();
 }
 
+/** 任务列表：全部已是任务项时移除标记，否则给每行补 `- [ ] `。 */
+export function toggleTaskList(view: EditorView) {
+  const task = /^\s*[-*+]\s+\[[ xX]\]\s+/;
+  const lines = selectedLines(view);
+  const allTasks = lines.every((line) => task.test(line.text));
+  const changes = lines.map((line) => {
+    const match = task.exec(line.text);
+    if (allTasks && match) {
+      return { from: line.from, to: line.from + match[0].length, insert: '' };
+    }
+    return match ? null : { from: line.from, insert: '- [ ] ' };
+  }).filter((change): change is { from: number; to?: number; insert: string } => !!change);
+  const mapped = view.state.changes(changes);
+  const selection = EditorSelection.create(
+    view.state.selection.ranges.map((range) => range.map(mapped, 1)),
+    view.state.selection.mainIndex,
+  );
+  view.dispatch({ changes, selection });
+  view.focus();
+}
+
 /** 标题：同一级别再点一次取消，跨级别直接替换。 */
 export function toggleHeading(view: EditorView, level: number) {
   const prefix = `${'#'.repeat(level)} `;
@@ -79,6 +100,16 @@ export function insertBlock(view: EditorView, block: string) {
     changes: { from, to, insert: content },
     selection: { anchor: from + content.length },
   });
+  view.focus();
+}
+
+/** 插入文件链接：有选区用选区作文本，否则用文件名。 */
+export function insertFileLink(view: EditorView, filename: string, url: string) {
+  const { from, to } = view.state.selection.main;
+  const text = view.state.sliceDoc(from, to) || filename;
+  const insert = `[${text}](${url})`;
+  const anchor = from + insert.length;
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor } });
   view.focus();
 }
 

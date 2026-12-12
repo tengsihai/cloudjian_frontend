@@ -5,6 +5,7 @@ import { AdminIndexPage } from './pages/AdminIndexPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ForbiddenPage, NotFoundPage } from './pages/ErrorPages';
+import { FileLinkPage } from './pages/FileLinkPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotesPage } from './pages/NotesPage';
 import { NotebookManagePage } from './pages/NotebookManagePage';
@@ -21,6 +22,7 @@ export default function App() {
       <Route path="/404" element={<NotFoundPage />} />
 
       <Route element={<RequireAuth />}>
+        <Route path="/files/:fileId" element={<FileLinkPage />} />
         <Route element={<AppShell />}>
           <Route path="/" element={<Navigate to="/notes" replace />} />
           <Route path="/notes" element={<NotesPage scope="mine" />} />

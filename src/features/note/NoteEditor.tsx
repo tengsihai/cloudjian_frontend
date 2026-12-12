@@ -42,8 +42,9 @@ import { ConfirmDialog, Modal } from '../../components/Overlays';
 import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
+import { FileDrawer } from './FileDrawer';
 import { FindPopover } from './FindPopover';
-import { insertBlock } from './editorCommands';
+import { insertBlock, insertFileLink } from './editorCommands';
 import { PublicShareDialog } from './PublicShareDialog';
 import { ShareDrawer } from './ShareDrawer';
 import { VersionDrawer } from './VersionDrawer';
@@ -186,6 +187,7 @@ export function NoteEditor({
   const [linkOpen, setLinkOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
+  const [fileOpen, setFileOpen] = useState(false);
   const [mindMapOpen, setMindMapOpen] = useState(false);
   const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
   const openMindmapRef = useRef<(source?: string, index?: number) => void>(() => {});
@@ -1102,12 +1104,12 @@ export function NoteEditor({
               </button>
               {isOwner && !isLocalNew && (
                 <>
-                  <Tooltip title={t('分享链接')}>
+                  <Tooltip title={t('分享链接')} side="bottom">
                     <IconButton label={t('分享链接')} onClick={() => setLinkOpen(true)}>
                       <Link size={16} />
                     </IconButton>
                   </Tooltip>
-                  <Tooltip title={t('共享给内部成员')}>
+                  <Tooltip title={t('共享给内部成员')} side="bottom">
                     <IconButton label={t('共享给内部成员')} onClick={() => setShareOpen(true)}>
                       <Users size={16} />
                     </IconButton>
@@ -1115,7 +1117,7 @@ export function NoteEditor({
                 </>
               )}
               {!isLocalNew && (
-                <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')}>
+                <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')} side="bottom">
                   <span>
                     <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
                       <IconButton label={t('更多操作')}>
@@ -1126,7 +1128,7 @@ export function NoteEditor({
                 </Tooltip>
               )}
               {isOwner && !isLocalNew && (
-                <Tooltip title={t('删除（移入回收站）')}>
+                <Tooltip title={t('删除（移入回收站）')} side="bottom">
                   <IconButton label={t('删除笔记')} onClick={() => setConfirmDelete(true)}>
                     <Trash2 size={15} />
                   </IconButton>
@@ -1145,6 +1147,7 @@ export function NoteEditor({
                   setImageOpen(true);
                 }}
                 onMindmap={() => openMindmap()}
+                onFile={() => setFileOpen(true)}
               />
             )}
           </div>
@@ -1333,6 +1336,17 @@ export function NoteEditor({
         isOwner={isOwner}
         onInsert={insertImages}
         onClose={() => setImageOpen(false)}
+      />
+
+      <FileDrawer
+        open={fileOpen}
+        canEdit={canEdit}
+        onInsert={(file) => {
+          const view = viewRef.current;
+          if (view) insertFileLink(view, file.filename, `/files/${file.file_id}`);
+          setFileOpen(false);
+        }}
+        onClose={() => setFileOpen(false)}
       />
 
       <MindMapModal
