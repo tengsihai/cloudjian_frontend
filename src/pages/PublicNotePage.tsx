@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { destroyMindMaps, mountMindMaps } from '../lib/mindmapView';
 import { renderMarkdown } from '../lib/markdown';
+import { hydrateMermaid } from '../lib/mermaid';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
 import { errorText } from '../app/ToastContext';
@@ -12,7 +13,7 @@ import { EmptyState } from '../components/EmptyState';
 
 export function PublicNotePage() {
   const { token = '' } = useParams();
-  const { uiLang } = usePreferences();
+  const { uiLang, resolvedTheme } = usePreferences();
   const { t } = useI18n();
   const previewRef = useRef<HTMLDivElement>(null);
   const query = useQuery({
@@ -25,13 +26,16 @@ export function PublicNotePage() {
     const container = previewRef.current;
     if (!query.data?.content || !container) return undefined;
     const id = window.setTimeout(() => {
-      if (previewRef.current) mountMindMaps(previewRef.current);
+      if (previewRef.current) {
+        mountMindMaps(previewRef.current);
+        void hydrateMermaid(previewRef.current, resolvedTheme);
+      }
     }, 0);
     return () => {
       window.clearTimeout(id);
       destroyMindMaps(container);
     };
-  }, [query.data?.content]);
+  }, [query.data?.content, resolvedTheme]);
 
   if (query.isLoading) {
     return (
