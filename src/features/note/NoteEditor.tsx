@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
-import { Input } from 'vitrea-ui/form';
 import CodeMirror from '@uiw/react-codemirror';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { TableStyle, TableTheme, markdownTables } from 'codemirror-markdown-tables';
@@ -13,7 +12,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from '../../ui';
-import { ArrowLeftRight, History, CloudDownload, Copy, Ellipsis, Eye, FileText, Maximize2, Save, Image, Info, Link, Pencil, Trash2, Users, X } from 'lucide-react';
+import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, Maximize2, Image, Info, Link, Pencil, Trash2, Users, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -34,7 +33,6 @@ import { formatDateTime, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
 import { livePreview } from '../../lib/livePreview';
-import { sharedLocation } from '../../lib/paths';
 import { isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
 import type { EditorMode, NoteDetail } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -180,7 +178,6 @@ export function NoteEditor({
   } | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
-  const [tagInput, setTagInput] = useState('');
   const [conflict, setConflict] = useState<LoadedNote | null>(null);
   const [draft, setDraft] = useState<DraftPayload | null>(null);
   // 分屏时预览等输入停顿再更新，避免每敲一个字整块 HTML（含图片）重建造成闪屏。
@@ -617,15 +614,15 @@ export function NoteEditor({
     }
   }
 
-  async function saveLocal() {
-    if (!localMeta || saving) return;
+  async function saveLocal(): Promise<boolean> {
+    if (!localMeta || saving) return false;
     const nextTitle = (titleDraft ?? title).trim();
     persistLocalDraft();
     // 没有标题：只留在本地，不创建后端笔记。
     if (!nextTitle) {
       setDirty(false);
       setSaveError(null);
-      return;
+      return true;
     }
     setSaving(true);
     setSaveError(null);
@@ -680,22 +677,22 @@ export function NoteEditor({
         replace: true,
         state: { editNew: true },
       });
+      return true;
     } catch (err) {
       setSaveError(errorText(err));
       toast(t('保存失败：{msg}', { msg: errorText(err) }), 'error');
+      return false;
     } finally {
       setSaving(false);
     }
   }
 
-  async function saveNow() {
-    if (saving) return;
-    if (isLocalNew) {
-      await saveLocal();
-      return;
-    }
-    if (!etag || !canEdit || !dirty) return;
-    await commit({ title: documentTitle(), content, tags, etag });
+  async function saveNow(): Promise<boolean> {
+    if (saving) return false;
+    if (isLocalNew) return saveLocal();
+    if (!etag || !canEdit) return false;
+    if (!dirty) return true;
+    return commit({ title: documentTitle(), content, tags, etag });
   }
 
   const saveRef = useRef(saveNow);
@@ -712,13 +709,11 @@ export function NoteEditor({
   }, []);
 
   useEffect(() => {
-    if (!loaded || !canEdit) return undefined;
-    const id = window.setInterval(() => {
-      // 只在停顿 3 秒后自动保存，避免连续输入时被保存响应打断。
-      if (dirty && Date.now() - lastEditRef.current > 3_000) void saveRef.current();
-    }, 60_000);
-    return () => window.clearInterval(id);
-  }, [loaded, canEdit, dirty]);
+    if (!loaded || !canEdit || !dirty) return undefined;
+    // 停顿 3 秒后自动保存；连续输入会不断重置计时，避免保存响应打断输入。
+    const id = window.setTimeout(() => void saveRef.current(), 3_000);
+    return () => window.clearTimeout(id);
+  }, [loaded, canEdit, dirty, content, title, titleDraft, tags]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -754,12 +749,15 @@ export function NoteEditor({
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        void saveRef.current();
+        // 只有手动保存才提示，避免自动保存频繁打断写作。
+        void saveRef.current().then((ok) => {
+          if (ok) toast(t('保存成功'));
+        });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [t, toast]);
 
   async function applyMerged(merged: string) {
     if (!conflict) return;
@@ -790,26 +788,6 @@ export function NoteEditor({
     setConflict(null);
     setDraft(null);
     localStorage.removeItem(draftKey);
-  }
-
-  function addTag(raw: string) {
-    const value = raw.trim().replace(/[,.，。]$/, '');
-    if (!value) return;
-    if (value.length > 24) {
-      toast(t('单个标签不能超过 24 个字符'), 'error');
-      return;
-    }
-    if (tags.includes(value)) {
-      toast(t('标签已存在'), 'error');
-      return;
-    }
-    if (tags.length >= 20) {
-      toast(t('单篇笔记最多 20 个标签'), 'error');
-      return;
-    }
-    lastEditRef.current = Date.now();
-    setTags((prev) => [...prev, value]);
-    setDirty(true);
   }
 
   function insertImages(blocks: string) {
@@ -979,9 +957,6 @@ export function NoteEditor({
     );
   }
 
-  const locationText = isOwner
-    ? note.category_path || t('未分类')
-    : sharedLocation(note.relative_path, note.share_root_name, t('共享笔记'));
   const showEdit = mode !== 'preview' && canEdit;
   const showPreview = mode === 'preview' || mode === 'split' || !canEdit;
   const derivedTitle = titleDraft ?? (
@@ -990,16 +965,14 @@ export function NoteEditor({
   // 正在输入标题时以输入值为准，避免每次按键都被正文推导结果覆盖光标。
   const displayTitle = titleDraft ?? derivedTitle;
   const titleEditable = canEdit && mode !== 'preview';
-  const saveState = saving
-    ? t('保存中…')
-    : saveError
-      ? t('保存失败')
-      : dirty
-        ? t('有未保存修改')
-        : isLocalNew
-          ? t('已保存到本地')
-          : t('已保存');
-  const saveClass = saving ? '' : saveError ? 'dirty' : dirty ? 'dirty' : 'saved';
+  const saveState = saveError
+    ? t('保存失败')
+    : saving || dirty
+      ? t('自动保存中…')
+      : isLocalNew
+        ? t('已保存到本地')
+        : t('已保存');
+  const saveClass = saveError ? 'error' : saving || dirty ? 'saving' : 'saved';
 
   return (
     <>
@@ -1084,70 +1057,6 @@ export function NoteEditor({
             )}
           </div>
 
-          <div className="editor-meta">
-            <span className="chip">
-              <FileText size={15} /> {locationText}
-            </span>
-            {note.level === 'owner' && note.share_link && (
-              <span className="badge info">{t('已分享')}</span>
-            )}
-            {note.level === 'read' && <span className="badge warn">{t('只读')}</span>}
-            {note.level === 'edit' && <span className="badge ok">{t('可编辑')}</span>}
-            <span>{t('更新于 {time}', { time: formatDateTime(updatedAt, uiLang) })}</span>
-            <span>v{version}</span>
-          </div>
-
-          <div className="editor-meta" style={{ marginTop: -6 }}>
-            {tags.map((tag) => (
-              <span className="chip" key={tag}>
-                {tag}
-                {canEdit && (
-                  <button
-                    type="button"
-                    aria-label={t('删除标签 {tag}', { tag })}
-                    style={{ color: 'var(--ink-3)' }}
-                    onClick={() => {
-                      lastEditRef.current = Date.now();
-                      setTags((prev) => prev.filter((entry) => entry !== tag));
-                      setDirty(true);
-                    }}
-                  >
-                    <X size={13} />
-                  </button>
-                )}
-              </span>
-            ))}
-            {canEdit && (
-              <Input
-                className="w-[150px]"
-                style={{ minHeight: 28, padding: '2px 8px', fontSize: 12.5 }}
-                placeholder={t('添加标签，回车确认')}
-                value={tagInput}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  if (value.endsWith(',') || value.endsWith('，')) {
-                    addTag(value);
-                    setTagInput('');
-                  } else {
-                    setTagInput(value);
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    addTag(tagInput);
-                    setTagInput('');
-                  }
-                  if (event.key === 'Backspace' && !tagInput && tags.length > 0) {
-                    lastEditRef.current = Date.now();
-                    setTags((prev) => prev.slice(0, -1));
-                    setDirty(true);
-                  }
-                }}
-              />
-            )}
-          </div>
-
           {saveError && (
             <div className="banner error" style={{ margin: '12px 0', borderRadius: 'var(--r-sm)', border: 0 }}>
               {saveError}
@@ -1180,26 +1089,17 @@ export function NoteEditor({
                 <span className="badge warn">{t('只读共享 · 仅可阅读')}</span>
               )}
               <span className="sp" />
-              <span className={`save-state ${saveClass}`}>{saveState}</span>
-              {canEdit && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => void saveNow()}
-                  disabled={saving || !dirty}
-                >
-                  <Save size={14} /> {t('保存')}
-                  <span className="kbd">Ctrl S</span>
-                </Button>
-              )}
-              {!isLocalNew && (
-                <Tooltip title={t('版本历史')}>
-                  <IconButton label={t('版本历史')} onClick={() => setVersionOpen(true)}>
-                    <History size={16} />
-                  </IconButton>
-                </Tooltip>
-              )}
+              <button
+                type="button"
+                className={`save-pill ${saveClass}`}
+                onClick={() => {
+                  if (!isLocalNew) setVersionOpen(true);
+                }}
+                title={isLocalNew ? undefined : t('版本历史')}
+              >
+                {saveError || saving || dirty ? <CloudUpload size={15} /> : <CloudCheck size={15} />}
+                {saveState}
+              </button>
               {isOwner && !isLocalNew && (
                 <>
                   <Tooltip title={t('分享链接')}>

@@ -1924,6 +1924,36 @@ body.pane-resizing {
   color: var(--success-ink);
 }
 
+.save-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--fill-3);
+  color: var(--ink-2);
+  font-size: var(--text-callout);
+  cursor: pointer;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.save-pill:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.save-pill.saving {
+  color: var(--warning-ink);
+}
+
+.save-pill.saved {
+  color: var(--success-ink);
+}
+
+.save-pill.error {
+  color: var(--danger-ink);
+}
+
 .empty-state {
   display: grid;
   place-items: center;
