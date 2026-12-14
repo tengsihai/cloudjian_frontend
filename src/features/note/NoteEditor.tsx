@@ -12,7 +12,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from '../../ui';
-import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, Maximize2, Image, Info, Link, Pencil, Trash2, Network, Users, X } from 'lucide-react';
+import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, FileDown, Maximize2, Image, Info, Link, Pencil, Trash2, Network, Users, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -29,7 +29,7 @@ import {
   mindmapSvgBlock,
   type MindMapDoc,
 } from '../../lib/mindmap';
-import { formatDateTime, titleFromMarkdown } from '../../lib/format';
+import { formatDateTime, downloadUrl, titleFromMarkdown } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { hydrateMermaid } from '../../lib/mermaid';
 import { resolveWikiLink } from '../../lib/wikiLinks';
@@ -40,6 +40,7 @@ import type { EditorMode, NoteDetail } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
+import { useTaskCenter } from '../../app/TaskCenter';
 import { ConfirmDialog, Modal } from '../../components/Overlays';
 import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
@@ -140,6 +141,7 @@ export function NoteEditor({
   const navigate = useNavigate();
   const { profile, uiLang, resolvedTheme } = usePreferences();
   const { toast } = useToast();
+  const { track } = useTaskCenter();
   const { t } = useI18n();
   const isLocalNew = isLocalNoteId(noteId);
   const draftKey = `cloudjian.draft.${noteId}`;
@@ -199,6 +201,7 @@ export function NoteEditor({
   const [statsOpen, setStatsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [exportConfirm, setExportConfirm] = useState(false);
+  const [pdfConfirm, setPdfConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   // 保存是异步的：响应回来时若用户已继续输入，不能用旧快照覆盖编辑器。
@@ -943,11 +946,35 @@ export function NoteEditor({
     URL.revokeObjectURL(url);
   }
 
+  async function exportPdf() {
+    if (isLocalNew) return;
+    try {
+      const result = await api.createExport({ note_id: noteId, format: 'pdf' });
+      if (result.job_id) {
+        const jobId = result.job_id;
+        track(jobId, t('正在生成 PDF…'), () => {
+          void api
+            .getExport(jobId)
+            .then((done) => {
+              if (done.download_url) downloadUrl(done.download_url);
+            })
+            .catch(() => undefined);
+        });
+        toast(t('已开始生成 PDF'));
+      } else if (result.download_url) {
+        downloadUrl(result.download_url);
+      }
+    } catch (err) {
+      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
+    }
+  }
+
   const moreMenu: MenuProps = {
     items: [
       ...(isOwner
         ? [
             { key: 'export', icon: <CloudDownload size={15} />, label: t('导出 Markdown') },
+            { key: 'export-pdf', icon: <FileDown size={15} />, label: t('导出 PDF') },
             { key: 'move', icon: <ArrowLeftRight size={15} />, label: t('移动到其他笔记本') },
             { key: 'copy', icon: <Copy size={15} />, label: t('复制到其他笔记本') },
           ]
@@ -958,6 +985,7 @@ export function NoteEditor({
     ],
     onClick: ({ key }) => {
       if (key === 'export') setExportConfirm(true);
+      if (key === 'export-pdf') setPdfConfirm(true);
       if (key === 'move') setTransferMode('move');
       if (key === 'copy') setTransferMode('copy');
       if (key === 'image') setImageOpen(true);
@@ -1433,6 +1461,19 @@ export function NoteEditor({
         onConfirm={() => {
           setExportConfirm(false);
           exportMarkdown();
+        }}
+      />
+
+      <ConfirmDialog
+        open={pdfConfirm}
+        title={t('导出 PDF')}
+        body={t('将把「{title}」导出为 PDF 文件，是否继续？', { title: displayTitle })}
+        confirmText={t('导出')}
+        danger={false}
+        onClose={() => setPdfConfirm(false)}
+        onConfirm={() => {
+          setPdfConfirm(false);
+          void exportPdf();
         }}
       />
 

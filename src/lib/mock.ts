@@ -30,6 +30,9 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const T = Date.now();
 const DB_KEY = ['cloudjian', 'mock', 'v1'].join('.');
+/** mock 模式下的占位 PDF，用于走通任务中心与自动下载。 */
+const MOCK_PDF_URL =
+  'data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL01lZGlhQm94WzAgMCAzMDAgMjAwXS9Db250ZW50cyA0IDAgUi9SZXNvdXJjZXM8PC9Gb250PDwvRjEgNSAwIFI+Pj4+Pj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDQ5Pj5zdHJlYW0KQlQgL0YxIDE0IFRmIDQwIDEwMCBUZCAoQ2xvdWRKaWFuIFBERiBtb2NrKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU0IDAwMDAwIG4gCjAwMDAwMDAxMDUgMDAwMDAgbiAKMDAwMDAwMDIxNyAwMDAwMCBuIAowMDAwMDAwMzEzIDAwMDAwIG4gCnRyYWlsZXIKPDwvU2l6ZSA2L1Jvb3QgMSAwIFI+PgpzdGFydHhyZWYKMzc2CiUlRU9GCg==';
 
 interface MockNote {
   note_id: string;
@@ -1265,6 +1268,7 @@ export const mockApi = {
     note_ids?: string[];
     category_path?: string;
     recursive?: boolean;
+    format?: 'md' | 'pdf';
   }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
     await delay(120);
     const db = loadDb();
@@ -1307,6 +1311,28 @@ export const mockApi = {
       const item = db.notes.find((entry) => entry.note_id === input.note_id);
       if (!item) throw new ApiError(404, '笔记不存在或已删除', 'NOTE_NOT_FOUND');
       if (item.owner_uuid !== db.me.user_uuid) throw new ApiError(403, '不能导出共享内容', 'EXPORT_FORBIDDEN');
+      if (input.format === 'pdf') {
+        const job: Job = {
+          job_id: uid('job'),
+          type: 'export_pdf',
+          status: 'running',
+          progress: 0,
+          total: 1,
+        };
+        db.jobs.push(job);
+        saveDb(db);
+        window.setTimeout(() => {
+          const next = loadDb();
+          const target = next.jobs.find((entry) => entry.job_id === job.job_id);
+          if (target) {
+            target.status = 'done';
+            target.progress = 1;
+            target.result = { download_url: MOCK_PDF_URL };
+            saveDb(next);
+          }
+        }, 1400);
+        return { job_id: job.job_id };
+      }
       const markdown = resolveAssetPlaceholders(db, item.content);
       return {
         download_url: `data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`,

@@ -68,7 +68,11 @@ export function NoteListPane({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [exportingSelected, setExportingSelected] = useState(false);
   const [exportRequest, setExportRequest] = useState<
-    { kind: 'note'; note: NoteSummary } | { kind: 'selected' } | { kind: 'notebook' } | null
+    | { kind: 'note'; note: NoteSummary }
+    | { kind: 'note-pdf'; note: NoteSummary }
+    | { kind: 'selected' }
+    | { kind: 'notebook' }
+    | null
   >(null);
 
   useEffect(() => {
@@ -219,6 +223,28 @@ export function NoteListPane({
       .catch((err) => toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error'));
   }
 
+  async function exportNotePdf(note: NoteSummary) {
+    try {
+      const result = await api.createExport({ note_id: note.note_id, format: 'pdf' });
+      if (result.job_id) {
+        const jobId = result.job_id;
+        track(jobId, t('正在生成 PDF…'), () => {
+          void api
+            .getExport(jobId)
+            .then((done) => {
+              if (done.download_url) downloadUrl(done.download_url);
+            })
+            .catch(() => undefined);
+        });
+        toast(t('已开始生成 PDF'));
+      } else if (result.download_url) {
+        downloadUrl(result.download_url);
+      }
+    } catch (err) {
+      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
+    }
+  }
+
   function enterSelecting() {
     setSelecting(true);
     setSelectedIds([]);
@@ -301,6 +327,7 @@ export function NoteListPane({
     setExportRequest(null);
     if (!request) return;
     if (request.kind === 'note') exportNote(request.note);
+    else if (request.kind === 'note-pdf') void exportNotePdf(request.note);
     else if (request.kind === 'selected') void exportSelected();
     else void exportNotebook();
   }
@@ -433,6 +460,7 @@ export function NoteListPane({
                       items: [
                         { key: 'rename', label: t('重命名') },
                         { key: 'export', label: t('导出 Markdown') },
+                        { key: 'export-pdf', label: t('导出 PDF') },
                         { type: 'divider' as const },
                         { key: 'move', label: t('移动到其他笔记本') },
                         { key: 'copy', label: t('复制到其他笔记本') },
@@ -443,6 +471,7 @@ export function NoteListPane({
                         domEvent.stopPropagation();
                         if (key === 'rename') startRename(item);
                         else if (key === 'export') setExportRequest({ kind: 'note', note: item });
+                        else if (key === 'export-pdf') setExportRequest({ kind: 'note-pdf', note: item });
                         else if (key === 'delete') setDeleteTarget(item);
                         else setTransfer({ mode: key === 'move' ? 'move' : 'copy', note: item });
                       },
@@ -510,8 +539,14 @@ export function NoteListPane({
 
       <ConfirmDialog
         open={exportRequest !== null}
-        title={t('导出')}
-        body={t('确定要导出吗？')}
+        title={exportRequest?.kind === 'note-pdf' ? t('导出 PDF') : t('导出')}
+        body={
+          exportRequest?.kind === 'note-pdf'
+            ? t('将把「{title}」导出为 PDF 文件，是否继续？', {
+                title: exportRequest.note.title || t('无标题文档'),
+              })
+            : t('确定要导出吗？')
+        }
         confirmText={t('导出')}
         danger={false}
         onConfirm={confirmExport}
