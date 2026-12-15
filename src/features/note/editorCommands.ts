@@ -1,5 +1,6 @@
 import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { mermaidTemplateBlock } from '../../lib/mermaidTemplates';
 
 /** 选区包裹：选中文本加前后标记；无选区时插入占位文本并选中。 */
 export function wrapInline(view: EditorView, before: string, after = before, placeholder = '文本') {
@@ -112,6 +113,13 @@ export function insertBlock(view: EditorView, block: string) {
     selection: { anchor: from + content.length },
   });
   view.focus();
+}
+
+/** 插入 Mermaid 图表模板：在光标处插入带围栏的块，光标落在块后方便立刻看到渲染结果。 */
+export function insertDiagram(view: EditorView, key: string) {
+  const block = mermaidTemplateBlock(key);
+  if (!block) return;
+  insertBlock(view, block);
 }
 
 /** 数学公式：单行选区包成 `$...$`，否则插入 `$$` 块级公式并把公式体选中，输入即替换。 */
