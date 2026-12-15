@@ -90,15 +90,74 @@ export function insertCodeBlock(view: EditorView) {
   view.focus();
 }
 
-/** 在光标处插入一段独立的块（如思维导图），自动与上下文空行分隔。 */
-export function insertBlock(view: EditorView, block: string) {
+/** 计算插入独立块时与上下文之间的空行分隔。 */
+function blockPadding(view: EditorView) {
   const { from, to } = view.state.selection.main;
   const before = from > 0 ? view.state.sliceDoc(from - 1, from) : '';
   const after = to < view.state.doc.length ? view.state.sliceDoc(to, to + 1) : '';
-  const content = `${before && before !== '\n' ? '\n\n' : ''}${block}${after && after !== '\n' ? '\n\n' : '\n'}`;
+  return {
+    from,
+    to,
+    prefix: before && before !== '\n' ? '\n\n' : '',
+    suffix: after && after !== '\n' ? '\n\n' : '\n',
+  };
+}
+
+/** 在光标处插入一段独立的块（如思维导图），自动与上下文空行分隔。 */
+export function insertBlock(view: EditorView, block: string) {
+  const { from, to, prefix, suffix } = blockPadding(view);
+  const content = `${prefix}${block}${suffix}`;
   view.dispatch({
     changes: { from, to, insert: content },
     selection: { anchor: from + content.length },
+  });
+  view.focus();
+}
+
+/** 数学公式：单行选区包成 `$...$`，否则插入 `$$` 块级公式并把公式体选中，输入即替换。 */
+export function insertMathFormula(view: EditorView, example = 'E = mc^2') {
+  const { from, to } = view.state.selection.main;
+  const selected = view.state.sliceDoc(from, to);
+  if (selected && !selected.includes('\n')) {
+    view.dispatch({
+      changes: { from, to, insert: `$${selected}$` },
+      selection: { anchor: from + 1, head: from + 1 + selected.length },
+    });
+    view.focus();
+    return;
+  }
+  const body = selected || example;
+  const { from: start, to: end, prefix, suffix } = blockPadding(view);
+  const insert = `${prefix}$$\n${body}\n$$${suffix}`;
+  const bodyStart = start + prefix.length + 3;
+  view.dispatch({
+    changes: { from: start, to: end, insert },
+    selection: { anchor: bodyStart, head: bodyStart + body.length },
+  });
+  view.focus();
+}
+
+/** 化学公式（mhchem `\ce{}`）：单行选区包成行内公式，否则插入块级公式并选中示例式量。 */
+export function insertChemistryFormula(view: EditorView, example = 'H2O') {
+  const { from, to } = view.state.selection.main;
+  const selected = view.state.sliceDoc(from, to);
+  if (selected && !selected.includes('\n')) {
+    const insert = `$\\ce{${selected}}$`;
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from + 5, head: from + 5 + selected.length },
+    });
+    view.focus();
+    return;
+  }
+  const body = `\\ce{${selected || example}}`;
+  const { from: start, to: end, prefix, suffix } = blockPadding(view);
+  const insert = `${prefix}$$\n${body}\n$$${suffix}`;
+  const bodyStart = start + prefix.length + 3;
+  const selectFrom = bodyStart + 4;
+  view.dispatch({
+    changes: { from: start, to: end, insert },
+    selection: { anchor: selectFrom, head: selectFrom + (selected || example).length },
   });
   view.focus();
 }
