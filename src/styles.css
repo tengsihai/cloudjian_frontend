@@ -3883,6 +3883,134 @@ input[type="checkbox"] {
   border-radius: var(--r-sm);
 }
 
+/* ── 媒体嵌入（iframe / video / audio） ─────────────────────── */
+.md-preview iframe,
+.cm-lp-embed iframe {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  margin: 12px 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--hover);
+}
+
+.md-preview video,
+.cm-lp-embed video {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  max-height: 480px;
+  margin: 12px 0;
+  border-radius: var(--r-sm);
+  background: #000;
+}
+
+.md-preview audio,
+.cm-lp-embed audio {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  margin: 12px 0;
+}
+
+.md-media-error {
+  margin: 6px 0 10px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--hover);
+  color: var(--ink-3);
+  font-size: var(--text-caption);
+}
+
+.cm-lp-embed {
+  display: block;
+  max-width: 100%;
+  margin: 6px 0;
+}
+
+.cm-lp-embed.md-embed-invalid {
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--hover);
+  color: var(--ink-3);
+  font-size: var(--text-caption);
+}
+
+.cm-lp-embed-hidden {
+  display: none;
+}
+
+/* ── 笔记末尾的引用本笔记列表 ───────────────────────────────── */
+.note-backlinks {
+  margin: 20px 0 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--subtle);
+}
+
+.note-backlinks-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.note-backlinks-title > svg {
+  color: var(--ink-3);
+}
+
+.note-backlinks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.note-backlink-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink-1);
+  text-align: left;
+}
+
+.note-backlink-row:hover {
+  background: var(--hover);
+}
+
+.note-backlink-row > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.note-backlink-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-backlink-path {
+  flex: 0 1 auto;
+  max-width: 36%;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ── 文件库 ─────────────────────────────────────────────────── */
 .file-list {
   display: flex;
@@ -4050,6 +4178,7 @@ input[type="checkbox"] {
 }
 
 .graph-page {
+  position: relative;
   display: flex;
   height: calc(100vh - var(--topbar));
   min-height: 0;
@@ -4064,6 +4193,12 @@ input[type="checkbox"] {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+}
+
+.graph-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .graph-head h1 {
@@ -4100,4 +4235,146 @@ input[type="checkbox"] {
   flex: 1;
   align-items: center;
   justify-content: center;
+}
+
+.graph-canvas:focus {
+  outline: none;
+}
+
+.graph-settings-panel {
+  position: absolute;
+  top: 72px;
+  right: 28px;
+  z-index: 30;
+  display: flex;
+  width: 310px;
+  max-height: calc(100% - 96px);
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.graph-settings-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.graph-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--subtle);
+}
+
+.graph-settings-section h3 {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.graph-search-input {
+  width: 100%;
+}
+
+.graph-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-1);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.graph-toggle-row input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.graph-range-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px 42px;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-1);
+  font-size: 12px;
+}
+
+.graph-range-row input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.graph-setting-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-range-value {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.graph-color-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.graph-color-group .lq-field {
+  min-width: 0;
+  flex: 1;
+}
+
+.graph-color-group input[type='color'] {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--subtle);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.graph-context-menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 176px;
+  padding: 4px;
+  border: 1px solid var(--subtle);
+  border-radius: 10px;
+  background: var(--elevated);
+  box-shadow: var(--shadow-pop);
+}
+
+.graph-context-menu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--ink-1);
+  font-size: var(--text-callout);
+  text-align: left;
+}
+
+.graph-context-menu button:hover {
+  background: var(--hover);
+}
+
+.link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

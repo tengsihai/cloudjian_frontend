@@ -254,6 +254,7 @@ function MineDirNode({
     void queryClient.invalidateQueries({ queryKey: ['notes'] });
     void queryClient.invalidateQueries({ queryKey: ['trash'] });
     void queryClient.invalidateQueries({ queryKey: ['shares'] });
+    void queryClient.invalidateQueries({ queryKey: ['graph'] });
   }
 
   function startRename() {

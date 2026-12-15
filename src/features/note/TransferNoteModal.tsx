@@ -74,6 +74,7 @@ export function TransferNoteModal({
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['note'] }),
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
       toast(
         mode === 'move'

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileText, Paperclip, Trash2, Upload } from 'lucide-react';
+import { Download, FileText, Music, Paperclip, Trash2, Upload, Video } from 'lucide-react';
 import { api } from '../../lib/api';
+import { mediaKindForFile } from '../../lib/embeds';
+import { forgetFileUrl } from '../../lib/fileMedia';
 import { MAX_FILE_SIZE, uploadFile } from '../../lib/files';
 import { formatBytes, formatDateTime } from '../../lib/format';
 import type { FileItem } from '../../lib/types';
@@ -14,11 +16,13 @@ export function FileDrawer({
   open,
   canEdit,
   onInsert,
+  onEmbed,
   onClose,
 }: {
   open: boolean;
   canEdit: boolean;
   onInsert: (file: FileItem) => void;
+  onEmbed: (file: FileItem) => void;
   onClose: () => void;
 }) {
   const { t, lang } = useI18n();
@@ -51,7 +55,7 @@ export function FileDrawer({
         done += 1;
       }
       await queryClient.invalidateQueries({ queryKey: ['files'] });
-      toast(t('已上传 {count} 个文件', { count: done }));
+      toast(t('已上传 {count} 个附件', { count: done }));
     } catch (err) {
       toast(t('上传失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
@@ -75,8 +79,9 @@ export function FileDrawer({
     setDeleting(true);
     try {
       await api.deleteFile(pendingDelete.file_id);
+      forgetFileUrl(pendingDelete.file_id);
       await queryClient.invalidateQueries({ queryKey: ['files'] });
-      toast(t('文件已删除'));
+      toast(t('附件已删除'));
       setPendingDelete(null);
     } catch (err) {
       toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
@@ -91,7 +96,7 @@ export function FileDrawer({
     <>
       <Drawer
         open={open}
-        title={t('文件')}
+        title={t('附件')}
         onClose={onClose}
         footer={
           canEdit ? (
@@ -110,26 +115,29 @@ export function FileDrawer({
                 disabled={uploading}
                 onClick={() => inputRef.current?.click()}
               >
-                <Upload size={14} /> {uploading ? t('上传中…') : t('上传文件')}
+                <Upload size={14} /> {uploading ? t('上传中…') : t('上传附件')}
               </Button>
             </>
           ) : undefined
         }
       >
         <p className="caption" style={{ marginBottom: 12 }}>
-          {t('文件库仅本人可见；笔记里插入的链接，访问时需要登录。单个文件最大 50MB。')}
+          {t('附件仅本人可见；下载链接访问时需要登录，音频/视频附件可在文档中嵌入播放。单个文件最大 50MB。')}
         </p>
         {items.length === 0 ? (
           <div className="empty-state" style={{ padding: '36px 0' }}>
             <Paperclip size={22} />
-            <p>{filesQuery.isLoading ? t('加载中…') : t('还没有文件')}</p>
-            {canEdit && <p className="caption">{t('上传后可以在笔记里插入下载链接。')}</p>}
+            <p>{filesQuery.isLoading ? t('加载中…') : t('还没有附件')}</p>
+            {canEdit && <p className="caption">{t('上传后可以插入下载链接，音视频附件还可以嵌入文档播放。')}</p>}
           </div>
         ) : (
           <div className="file-list">
-            {items.map((file) => (
+            {items.map((file) => {
+              const mediaKind = mediaKindForFile(file);
+              const FileIcon = mediaKind === 'video' ? Video : mediaKind === 'audio' ? Music : FileText;
+              return (
               <div className="file-row" key={file.file_id}>
-                <FileText size={16} />
+                <FileIcon size={16} />
                 <div className="file-meta">
                   <b title={file.filename}>{file.filename}</b>
                   <span>
@@ -137,6 +145,11 @@ export function FileDrawer({
                   </span>
                 </div>
                 <div className="file-actions">
+                  {canEdit && mediaKind && (
+                    <Button type="button" variant="ghost" size="xs" onClick={() => onEmbed(file)}>
+                      {t('嵌入播放')}
+                    </Button>
+                  )}
                   {canEdit && (
                     <Button type="button" variant="ghost" size="xs" onClick={() => onInsert(file)}>
                       {t('插入链接')}
@@ -154,14 +167,15 @@ export function FileDrawer({
                   </Tooltip>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Drawer>
       <ConfirmDialog
         open={!!pendingDelete}
-        title={t('删除文件')}
-        body={t('「{name}」会被永久删除，笔记里已插入的链接将失效。', { name: pendingDelete?.filename ?? '' })}
+        title={t('删除附件')}
+        body={t('「{name}」会被永久删除，笔记里已插入的链接和媒体嵌入将失效。', { name: pendingDelete?.filename ?? '' })}
         confirmText={t('删除')}
         busy={deleting}
         onConfirm={() => void confirmDelete()}

@@ -2,9 +2,10 @@ import { useState, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Heading1, Heading2, Image, Italic, Link, List, ListOrdered, ListTodo, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Waypoints, Workflow } from 'lucide-react';
+import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading1, Heading2, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Video, Waypoints, Workflow } from 'lucide-react';
 import { insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
 import { MERMAID_TEMPLATES } from '../../lib/mermaidTemplates';
+import type { EmbedKind } from '../../lib/embeds';
 import { useI18n } from '../../app/useI18n';
 
 const TABLE_GRID_MAX = 8;
@@ -66,15 +67,18 @@ export function EditorToolbar({
   onImage,
   onMindmap,
   onFile,
+  onEmbed,
 }: {
   getView: () => EditorView | null;
   onImage: () => void;
   onMindmap: () => void;
   onFile: () => void;
+  onEmbed: (kind: EmbedKind) => void;
 }) {
   const { t } = useI18n();
   const [tableOpen, setTableOpen] = useState(false);
   const [diagramOpen, setDiagramOpen] = useState(false);
+  const [embedOpen, setEmbedOpen] = useState(false);
   function run(action: (view: EditorView) => void) {
     return () => {
       const view = getView();
@@ -138,7 +142,9 @@ export function EditorToolbar({
     // 表格按钮使用行列选择器，action 仅用于保持按钮数组形状一致。
     { key: 'table', title: t('插入表格'), icon: <Table size={15} />, action: () => {} },
     { key: 'image', title: t('插入图片'), icon: <Image size={15} />, action: onImage },
-    { key: 'file', title: t('插入文件链接'), icon: <Paperclip size={15} />, action: onFile },
+    { key: 'file', title: t('附件'), icon: <Paperclip size={15} />, action: onFile },
+    // 嵌入按钮使用类型下拉菜单，action 仅用于保持按钮数组形状一致。
+    { key: 'embed', title: t('嵌入媒体'), icon: <MonitorPlay size={15} />, action: () => {} },
     { key: 'mindmap', title: t('插入思维导图'), icon: <GitFork size={15} />, action: onMindmap },
     // 图表按钮使用类型下拉菜单，action 仅用于保持按钮数组形状一致。
     { key: 'diagram', title: t('插入图表'), icon: <Workflow size={15} />, action: () => {} },
@@ -187,6 +193,47 @@ export function EditorToolbar({
                     onMouseDown={(event) => event.preventDefault()}
                   >
                     <Table size={15} />
+                  </Button>
+                </Dropdown>
+              </span>
+            </Tooltip>
+          );
+        }
+        if (button.key === 'embed') {
+          return (
+            <Tooltip
+              key="embed"
+              title={button.title}
+              mouseEnterDelay={0.4}
+              side="bottom"
+              open={embedOpen ? false : undefined}
+            >
+              <span>
+                <Dropdown
+                  open={embedOpen}
+                  onOpenChange={setEmbedOpen}
+                  placement="bottomLeft"
+                  menu={{
+                    items: [
+                      { key: 'iframe', label: t('嵌入 IFrame'), icon: <Globe size={14} /> },
+                      { key: 'video', label: t('嵌入视频'), icon: <Video size={14} /> },
+                      { key: 'audio', label: t('嵌入音频'), icon: <Music size={14} /> },
+                    ],
+                    onClick: ({ key }) => {
+                      setEmbedOpen(false);
+                      onEmbed(key as EmbedKind);
+                    },
+                  }}
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="!h-6 !w-6 !p-0"
+                    aria-label={button.title}
+                    onMouseDown={(event) => event.preventDefault()}
+                  >
+                    <MonitorPlay size={15} />
                   </Button>
                 </Dropdown>
               </span>

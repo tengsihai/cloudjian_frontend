@@ -6,6 +6,7 @@ import { formatDateTime } from '../lib/format';
 import { destroyMindMaps, mountMindMaps } from '../lib/mindmapView';
 import { renderMarkdown } from '../lib/markdown';
 import { hydrateMermaid } from '../lib/mermaid';
+import { hydrateFileMedia } from '../lib/fileMedia';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
 import { errorText, useToast } from '../app/ToastContext';
@@ -29,6 +30,8 @@ export function PublicNotePage() {
     const id = window.setTimeout(() => {
       if (previewRef.current) {
         mountMindMaps(previewRef.current);
+        // 公开页不调用登录态换签接口；用户上传的音视频附件由服务端在响应正文时解析。
+        void hydrateFileMedia(previewRef.current, { skipFetch: true });
         void hydrateMermaid(previewRef.current, resolvedTheme);
       }
     }, 0);

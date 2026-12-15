@@ -1,6 +1,7 @@
 import { ApiError } from './errors';
 import { regionOfIp } from './ipLocation';
 import { parseWikiLinks } from './wikiLinks';
+import { fileIdsInContent } from './embeds';
 import type {
   AccessLogItem,
   AssetItem,
@@ -146,7 +147,7 @@ function seed(): MockDb {
       owner_uuid: me.user_uuid,
       owner_name: me.username,
       content:
-        '# 2026 Q4 华东区客户拜访纪要\n\n## 结论\n\n- 先做最小闭环，再补自动化。\n- 客户最关心的是权限边界与审计记录。\n\n## 跟进\n\n1. 本周五前给出共享笔记本的只读方案。\n2. 下周补一版导出样例。\n\n> 参会人：张伟、李娜、王博',
+        '# 2026 Q4 华东区客户拜访纪要\n\n## 结论\n\n- 先做最小闭环，再补自动化。\n- 客户最关心的是权限边界与审计记录。\n\n## 跟进\n\n1. 本周五前给出共享笔记本的只读方案。\n2. 下周补一版导出样例。\n\n> 参会人：张伟、李娜、王博\n\n相关：[[Security Review Follow-ups]]',
     }),
     note({
       note_id: 'n-2',
@@ -238,7 +239,8 @@ function seed(): MockDb {
       version: 4,
       owner_uuid: me.user_uuid,
       owner_name: me.username,
-      content: '# Security review\n\n- Confirm token audience.\n- Add audit log fields.',
+      content:
+        '# Security review\n\n- Confirm token audience.\n- Add audit log fields.\n\n相关：[[2026 Q4 华东区客户拜访纪要（第三轮）与后续跟进计划]]',
     }),
     note({
       note_id: 'n-s1',
@@ -551,6 +553,19 @@ function resolveAssetPlaceholders(db: MockDb, content: string) {
     const asset = db.assets[assetId];
     return asset ? assetUrl(asset) ?? placeholder : placeholder;
   });
+}
+
+/** 公开笔记里嵌入的本地音视频附件替换为 mock 对象 URL，模拟服务端内联解析。 */
+function resolveMockMediaFileSrcs(content: string) {
+  return content.replace(
+    /(<(?:video|audio|source)\b[^>]*?\bsrc\s*=\s*["'])\/files\/([^"']+)(["'])/gi,
+    (match, before: string, fileId: string, after: string) => {
+      const entry = mockFiles.get(fileId);
+      const contentType = entry?.item.content_type.toLowerCase() ?? '';
+      const isMedia = contentType.startsWith('video/') || contentType.startsWith('audio/');
+      return entry?.url && isMedia ? `${before}${entry.url}${after}` : match;
+    },
+  );
 }
 
 function basename(path: string) {
@@ -2154,7 +2169,7 @@ export const mockApi = {
     mockFiles.delete(fileId);
   },
 
-  async getFileUrl(fileId: string): Promise<{
+  async getFileUrl(fileId: string, options?: { inline?: boolean }): Promise<{
     file_id: string;
     filename: string;
     size: number;
@@ -2165,7 +2180,10 @@ export const mockApi = {
     await delay(60);
     const entry = mockFiles.get(fileId);
     if (!entry || !entry.url) throw new ApiError(404, '文件不存在或仅在当前会话可用', 'FILE_NOT_FOUND');
-    return { ...entry.item, url: entry.url, expires_at: Date.now() + 300_000 };
+    const contentType = entry.item.content_type.toLowerCase();
+    const isMedia = contentType.startsWith('video/') || contentType.startsWith('audio/');
+    const expiresIn = options?.inline && isMedia ? 3_600_000 : 300_000;
+    return { ...entry.item, url: entry.url, expires_at: Date.now() + expiresIn };
   },
 
   async getGraph(): Promise<GraphData> {
@@ -2178,8 +2196,11 @@ export const mockApi = {
         title: item.title,
         slug: item.slug,
         category_path: item.category_path,
+        tags: item.tags,
+        created_at: item.created_at,
         updated_at: item.updated_at,
         links: parseWikiLinks(item.content),
+        files: fileIdsInContent(item.content),
       }))
       .sort((a, b) => a.note_id.localeCompare(b.note_id));
     return { notes };
@@ -2197,7 +2218,7 @@ export const mockApi = {
       title: item.title,
       updated_at: item.updated_at,
       expires_at: item.public_expires_at,
-      content: resolveAssetPlaceholders(db, item.content),
+      content: resolveMockMediaFileSrcs(resolveAssetPlaceholders(db, item.content)),
     };
   },
 };
