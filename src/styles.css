@@ -3663,6 +3663,14 @@ input[type="checkbox"] {
 .cm-lp-strong { font-weight: 700; }
 .cm-lp-em { font-style: italic; }
 .cm-lp-strike { text-decoration: line-through; color: var(--ink-3); }
+.cm-lp-mark,
+.md-preview mark,
+.cm-lp-html mark {
+  border-radius: 3px;
+  padding: 0 2px;
+  background: color-mix(in srgb, var(--warning) 30%, transparent);
+  color: var(--ink-1);
+}
 .cm-lp-code {
   padding: 1px 4px;
   border-radius: 4px;

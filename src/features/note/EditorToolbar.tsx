@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading1, Heading2, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Video, Waypoints, Workflow } from 'lucide-react';
+import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading1, Heading2, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Video, Waypoints, Workflow } from 'lucide-react';
 import { insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
 import { MERMAID_TEMPLATES } from '../../lib/mermaidTemplates';
 import type { EmbedKind } from '../../lib/embeds';
@@ -94,6 +94,12 @@ export function EditorToolbar({
       title: t('删除线'),
       icon: <Strikethrough size={15} />,
       action: run((view) => wrapInline(view, '~~', '~~', t('文本'))),
+    },
+    {
+      key: 'mark',
+      title: t('文字高亮'),
+      icon: <Highlighter size={15} />,
+      action: run((view) => wrapInline(view, '==', '==', t('文本'))),
     },
     { key: 'sep1', separator: true },
     { key: 'h1', title: t('一级标题'), icon: <Heading1 size={15} />, action: run((view) => toggleHeading(view, 1)) },
