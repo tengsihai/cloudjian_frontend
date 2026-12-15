@@ -38,6 +38,7 @@ import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
 import { livePreview } from '../../lib/livePreview';
 import { buildMediaEmbedForFile, type EmbedKind } from '../../lib/embeds';
 import { hydrateFileMedia } from '../../lib/fileMedia';
+import { hydrateCodeCopyButtons } from '../../lib/codeCopy';
 import { isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
 import type { EditorMode, NoteDetail } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -462,6 +463,7 @@ export function NoteEditor({
       if (!previewRef.current) return;
       void hydrateAssetImages(previewRef.current, noteId);
       void hydrateFileMedia(previewRef.current);
+      hydrateCodeCopyButtons(previewRef.current);
       mountMindMaps(previewRef.current);
       void hydrateMermaid(previewRef.current, resolvedTheme);
       if (!canEdit) return;

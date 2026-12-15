@@ -1722,6 +1722,7 @@ Object.assign(en, {
   '复制失败：{msg}': 'Copy failed: {msg}',
   '刷新': 'Refresh',
   '重置缩放': 'Reset zoom',
+  '复制代码': 'Copy code',
 } as Dict);
 Object.assign(ja, {
   '附件': '添付ファイル',
@@ -1794,6 +1795,7 @@ Object.assign(ja, {
   '复制失败：{msg}': 'コピーに失敗しました：{msg}',
   '刷新': '更新',
   '重置缩放': 'ズームをリセット',
+  '复制代码': 'コードをコピー',
 } as Dict);
 
 let activeLang: UiLang = 'zh-CN';
