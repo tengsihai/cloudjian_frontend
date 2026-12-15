@@ -1698,6 +1698,60 @@ body.pane-resizing {
   background: none;
 }
 
+/* 预览区代码块：顶部工具条与复制按钮 */
+.md-code-block {
+  margin: 1em 0;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--hover);
+}
+
+.md-code-block > pre {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.md-code-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px 8px 0;
+}
+
+.md-code-copy {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--subtle);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-caption);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.md-code-copy:hover {
+  background: var(--elevated);
+  color: var(--ink-1);
+}
+
+.md-code-copy[data-state='copied'] {
+  color: var(--success-ink);
+}
+
+.md-code-copy[data-state='error'] {
+  color: var(--danger-ink);
+}
+
+.md-preview .md-svg > .md-code-block {
+  margin: 0 0 8px;
+}
+
 /* 预览区代码高亮：与源码视图同一套主题变量 */
 .md-preview .hljs-keyword,
 .md-preview .hljs-selector-tag,
