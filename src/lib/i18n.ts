@@ -1721,6 +1721,7 @@ Object.assign(en, {
   '已复制双链': 'Wiki link copied',
   '复制失败：{msg}': 'Copy failed: {msg}',
   '刷新': 'Refresh',
+  '重置缩放': 'Reset zoom',
 } as Dict);
 Object.assign(ja, {
   '附件': '添付ファイル',
@@ -1792,6 +1793,7 @@ Object.assign(ja, {
   '已复制双链': 'ウィキリンクをコピーしました',
   '复制失败：{msg}': 'コピーに失敗しました：{msg}',
   '刷新': '更新',
+  '重置缩放': 'ズームをリセット',
 } as Dict);
 
 let activeLang: UiLang = 'zh-CN';

@@ -3872,12 +3872,55 @@ input[type="checkbox"] {
 
 /* 全屏看图：铺满视口可用区域，图片按比例尽量放大（小图同样放大，不受正文 #width 限制）。 */
 
+.image-lightbox-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.image-lightbox-toolbar button {
+  display: inline-flex;
+  min-width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-callout);
+}
+
+.image-lightbox-toolbar button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.image-lightbox-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.image-lightbox-zoom {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-lightbox-viewport {
+  display: flex;
+  width: 100%;
+  height: max(200px, calc(96vh - 170px));
+  overflow: auto;
+  border-radius: var(--r-sm);
+}
+
 .image-lightbox {
   display: block;
-  width: 100%;
-  height: max(180px, calc(96vh - 120px));
-  max-width: 100%;
-  margin: 0 auto;
+  flex: none;
+  margin: auto;
+  max-width: none;
+  max-height: none;
   object-fit: contain;
   object-position: center;
   border-radius: var(--r-sm);
