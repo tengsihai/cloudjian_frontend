@@ -55,6 +55,21 @@ function bindCopy(button: HTMLButtonElement, getText: () => string) {
   });
 }
 
+/** 创建带复制交互的代码块按钮，供预览区与所见即所得共用。 */
+export function createCodeCopyButton(getText: () => string): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'md-code-copy';
+  button.dataset.state = 'idle';
+  button.textContent = localize('复制');
+  button.setAttribute('aria-label', localize('复制代码'));
+  button.title = localize('复制代码');
+  // 阻止按钮抢走编辑器焦点 / 移动光标。
+  button.addEventListener('mousedown', (event) => event.preventDefault());
+  bindCopy(button, getText);
+  return button;
+}
+
 /**
  * 给预览区（笔记预览 / 分屏预览 / 公开分享页）的代码块添加复制按钮。
  * 可重复调用：已包裹的代码块只更新按钮文案。
@@ -84,17 +99,14 @@ export function hydrateCodeCopyButtons(container: HTMLElement): void {
     }
     let button = toolbar.querySelector<HTMLButtonElement>(':scope > .md-code-copy');
     if (!button) {
-      button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'md-code-copy';
-      button.dataset.state = 'idle';
-      button.textContent = localize('复制');
-      bindCopy(button, () => pre.querySelector('code')?.textContent ?? '');
+      button = createCodeCopyButton(() => pre.querySelector('code')?.textContent ?? '');
       toolbar.appendChild(button);
-    } else if (button.dataset.state === 'idle' || !button.dataset.state) {
-      button.textContent = localize('复制');
+    } else {
+      if (button.dataset.state === 'idle' || !button.dataset.state) {
+        button.textContent = localize('复制');
+      }
+      button.setAttribute('aria-label', localize('复制代码'));
+      button.title = localize('复制代码');
     }
-    button.setAttribute('aria-label', localize('复制代码'));
-    button.title = localize('复制代码');
   }
 }

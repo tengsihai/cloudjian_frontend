@@ -18,6 +18,7 @@ import { hydrateFileMedia } from './fileMedia';
 import { sanitizeEmbedHtml, sanitizeInlineHtml } from './markdown';
 import { parseMindMapSource, sanitizeMindMapDoc } from './mindmap';
 import { createMindMap } from './mindmapView';
+import { createCodeCopyButton } from './codeCopy';
 import type MindMap from 'simple-mind-map';
 import { __iconNode as maximizeIconNode } from 'lucide-react/dist/esm/icons/maximize-2.js';
 import { __iconNode as xIconNode } from 'lucide-react/dist/esm/icons/x.js';
@@ -94,6 +95,26 @@ class TextWidget extends WidgetType {
     span.className = this.className;
     span.textContent = this.text;
     return span;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class CodeCopyWidget extends WidgetType {
+  constructor(private readonly code: string) {
+    super();
+  }
+
+  eq(other: CodeCopyWidget) {
+    return other.code === this.code;
+  }
+
+  toDOM() {
+    const button = createCodeCopyButton(() => this.code);
+    button.classList.add('cm-lp-code-copy');
+    return button;
   }
 
   ignoreEvent() {
@@ -579,6 +600,37 @@ function collectFences(lines: LineInfo[]) {
   return ranges;
 }
 
+/** 代码围栏内容（按起始行号索引），供所见即所得复制按钮使用。 */
+function collectCodeFences(lines: LineInfo[]) {
+  const blocks = new Map<number, { code: string; endLine: number }>();
+  let openIndex = -1;
+  const pushBlock = (fromIndex: number, toIndex: number) => {
+    const openLine = lines[fromIndex];
+    const indent = /^\s*/.exec(openLine.text)?.[0].length ?? 0;
+    const content = lines.slice(fromIndex + 1, toIndex).map((line) => {
+      let removed = 0;
+      while (removed < indent && line.text[removed] === ' ') removed += 1;
+      return line.text.slice(removed);
+    });
+    // endLine 为结束围栏的 1-based 行号；未闭合围栏为 0。
+    blocks.set(fromIndex + 1, {
+      code: content.join('\n'),
+      endLine: toIndex < lines.length ? toIndex + 1 : 0,
+    });
+  };
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!/^\s*(```|~~~)/.test(lines[index].text)) continue;
+    if (openIndex < 0) {
+      openIndex = index;
+    } else {
+      pushBlock(openIndex, index);
+      openIndex = -1;
+    }
+  }
+  if (openIndex >= 0) pushBlock(openIndex, lines.length);
+  return blocks;
+}
+
 function collectEmbedBlocks(lines: LineInfo[]) {
   const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
   let inFence = false;
@@ -784,6 +836,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   }
 
   const fences = collectFences(lineInfos);
+  const codeFences = collectCodeFences(lineInfos);
   const tables = collectTableBlocks(lineInfos);
   const mathBlocks = [...collectMathBlocks(lineInfos), ...collectMathFences(lineInfos)];
   const mindmaps = collectMindmaps(lineInfos);
@@ -854,6 +907,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   }
 
   let inFence = false;
+  let codeCopyPending = false;
   for (let index = 1; index <= lineInfos.length; index += 1) {
     const line = lineInfos[index - 1];
     const text = line.text;
@@ -937,12 +991,30 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       if (!cursorIn(line.from, line.to)) {
         addLine(line.from, 'cm-lp-fence');
         addReplace(line.from, line.to);
+        const fenceBlock = codeFences.get(index);
+        const closeLine = fenceBlock?.endLine ? lineInfos[fenceBlock.endLine - 1] : null;
+        if (fenceBlock && (!closeLine || !cursorIn(closeLine.from, closeLine.to))) {
+          entries.push({
+            from: line.to,
+            to: line.to,
+            decoration: Decoration.widget({
+              widget: new CodeCopyWidget(fenceBlock.code),
+              side: 1,
+            }),
+          });
+          codeCopyPending = true;
+        } else {
+          codeCopyPending = false;
+        }
+      } else {
+        codeCopyPending = false;
       }
       inFence = !inFence;
       continue;
     }
     if (inFence) {
-      addLine(line.from, 'cm-lp-codeblock');
+      addLine(line.from, codeCopyPending ? 'cm-lp-codeblock cm-lp-codeblock-first' : 'cm-lp-codeblock');
+      codeCopyPending = false;
       continue;
     }
 

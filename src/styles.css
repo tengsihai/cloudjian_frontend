@@ -3689,12 +3689,19 @@ input[type="checkbox"] {
 .cm-lp-bullet,
 .cm-lp-checkbox { color: var(--accent); }
 .cm-lp-number { font-variant-numeric: tabular-nums; }
-.cm-lp-fence { font-size: 0; line-height: 0; }
+.cm-lp-fence { position: relative; font-size: 0; line-height: 0; }
 .cm-lp-codeblock {
   padding-left: 10px;
   background: var(--hover);
   font-family: var(--mono);
   font-size: 0.92em;
+}
+.cm-lp-codeblock-first { padding-top: 30px; }
+.cm-lp-code-copy {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 2;
 }
 .cm-lp-mindmap-hidden {
   display: none;
@@ -3967,6 +3974,17 @@ input[type="checkbox"] {
   height: max(200px, calc(96vh - 170px));
   overflow: auto;
   border-radius: var(--r-sm);
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+}
+
+.image-lightbox-viewport.is-zoomed {
+  cursor: grab;
+}
+
+.image-lightbox-viewport.is-dragging {
+  cursor: grabbing;
 }
 
 .image-lightbox {
