@@ -3870,16 +3870,16 @@ input[type="checkbox"] {
   touch-action: none;
 }
 
-/* 全屏看图：铺满视口可用区域，图片按比例尽量放大。 */
+/* 全屏看图：铺满视口可用区域，图片按比例尽量放大（小图同样放大，不受正文 #width 限制）。 */
 
 .image-lightbox {
   display: block;
-  width: auto;
-  height: auto;
+  width: 100%;
+  height: max(180px, calc(96vh - 120px));
   max-width: 100%;
-  max-height: calc(94vh - 92px);
   margin: 0 auto;
   object-fit: contain;
+  object-position: center;
   border-radius: var(--r-sm);
 }
 
