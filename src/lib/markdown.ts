@@ -1,5 +1,6 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
+import { parseImageSrc } from './imageSize';
 import hljs from 'highlight.js/lib/common';
 import * as katex from 'katex';
 import 'katex/contrib/mhchem';
@@ -368,15 +369,16 @@ svgRenderer.code = ({ text, lang }) => {
 };
 
 svgRenderer.image = ({ href, title, text }) => {
-  const assetId = href?.match(/^asset:\/\/([^/?#]+)/i)?.[1];
+  const { src, width } = parseImageSrc(href ?? '');
+  const assetId = src.match(/^asset:\/\/([^/?#]+)/i)?.[1];
   const alt = escapeHtml(text ?? title ?? '');
-  const label = title ? ` title="${escapeHtml(title)}"` : '';
+  const label = `${width ? ` width="${width}"` : ''}${title ? ` title="${escapeHtml(title)}"` : ''}`;
 
   if (assetId) {
     return `<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="${alt}" data-asset-id="${escapeHtml(assetId)}"${label} />`;
   }
 
-  return `<img src="${escapeHtml(href ?? '')}" alt="${alt}"${label} />`;
+  return `<img src="${escapeHtml(src)}" alt="${alt}"${label} />`;
 };
 
 export function sanitizeSvg(source: string) {

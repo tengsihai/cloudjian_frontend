@@ -13,6 +13,7 @@ import { hydrateMermaid } from './mermaid';
 import { parseWikiLink } from './wikiLinks';
 import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
+import { clampImageWidth, parseImageSrc } from './imageSize';
 import { sanitizeInlineHtml } from './markdown';
 import { parseMindMapSource, sanitizeMindMapDoc } from './mindmap';
 import { createMindMap } from './mindmapView';
@@ -24,6 +25,7 @@ export interface LivePreviewHandlers {
   noteId: string;
   onFullscreen: (src: string, alt: string) => void;
   onDelete: (src: string, alt: string, assetId: string | null) => void;
+  onResize?: (from: number, to: number, src: string, alt: string, width: number) => void;
   onEditMindmap?: (source: string) => void;
   onWikiLink?: (target: string) => void;
 }
@@ -339,6 +341,8 @@ class FootnoteRefWidget extends WidgetType {
 }
 
 class ImageWidget extends WidgetType {
+  private cleanupDrag: (() => void) | null = null;
+
   constructor(
     private readonly src: string,
     private readonly alt: string,
@@ -346,12 +350,22 @@ class ImageWidget extends WidgetType {
     private readonly noteId: string,
     private readonly onFullscreen: FullscreenHandler,
     private readonly onDelete: DeleteHandler,
+    private readonly width: number | null,
+    private readonly from: number,
+    private readonly to: number,
+    private readonly onResize?: (from: number, to: number, src: string, alt: string, width: number) => void,
   ) {
     super();
   }
 
   eq(other: ImageWidget) {
-    return other.src === this.src && other.alt === this.alt;
+    return (
+      other.src === this.src &&
+      other.alt === this.alt &&
+      other.width === this.width &&
+      other.from === this.from &&
+      other.to === this.to
+    );
   }
 
   toDOM() {
@@ -359,6 +373,12 @@ class ImageWidget extends WidgetType {
     wrap.className = 'cm-lp-image';
     const image = document.createElement('img');
     image.alt = this.alt;
+    image.draggable = false;
+    if (this.width) {
+      image.style.width = `${this.width}px`;
+      // 显式宽度下取消 max-height，避免高度被单独截断后图片比例失真。
+      image.style.maxHeight = 'none';
+    }
     if (/^asset:\/\//i.test(this.src)) {
       if (this.assetId) void resolveAssetPreview(this.assetId, this.noteId).then((url) => {
         if (url) image.src = url;
@@ -393,7 +413,68 @@ class ImageWidget extends WidgetType {
     });
     actions.append(full, remove);
     wrap.append(image, actions);
+
+    if (this.onResize) {
+      const handle = document.createElement('span');
+      handle.className = 'cm-lp-image-resize';
+      handle.title = localize('拖拽调整大小');
+      handle.setAttribute('aria-label', localize('拖拽调整大小'));
+      handle.addEventListener('mousedown', (event) => event.preventDefault());
+      handle.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      handle.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const startX = event.clientX;
+        const startWidth = Math.round(image.getBoundingClientRect().width);
+        let nextWidth = startWidth;
+        let moved = false;
+        let began = false;
+        wrap.classList.add('cm-lp-image-resizing');
+        const onMove = (moveEvent: PointerEvent) => {
+          const delta = moveEvent.clientX - startX;
+          if (delta === 0) return;
+          moved = true;
+          nextWidth = clampImageWidth(startWidth + delta);
+          if (!began) {
+            // 第一次真正移动时才取消 max-height 并锁定当前显示宽度，避免比例突变。
+            began = true;
+            image.style.maxHeight = 'none';
+            image.style.width = `${startWidth}px`;
+          }
+          image.style.width = `${nextWidth}px`;
+        };
+        const finish = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', finish);
+          window.removeEventListener('pointercancel', finish);
+          this.cleanupDrag = null;
+          wrap.classList.remove('cm-lp-image-resizing');
+          if (moved && nextWidth !== startWidth) {
+            this.onResize?.(this.from, this.to, this.src, this.alt, nextWidth);
+          }
+        };
+        this.cleanupDrag?.();
+        this.cleanupDrag = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', finish);
+          window.removeEventListener('pointercancel', finish);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', finish);
+        window.addEventListener('pointercancel', finish);
+      });
+      wrap.appendChild(handle);
+    }
     return wrap;
+  }
+
+  destroy() {
+    this.cleanupDrag?.();
+    this.cleanupDrag = null;
   }
 
   ignoreEvent() {
@@ -890,18 +971,23 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       const to = from + match[0].length;
       claim(from, to);
       if (cursorIn(from, to)) continue;
-      const assetId = match[2].match(/^asset:\/\/([^/?#]+)/i)?.[1] ?? null;
+      const parsed = parseImageSrc(match[2]);
+      const assetId = parsed.src.match(/^asset:\/\/([^/?#]+)/i)?.[1] ?? null;
       entries.push({
         from,
         to,
         decoration: Decoration.replace({
           widget: new ImageWidget(
-            match[2],
+            parsed.src,
             match[1],
             assetId,
             handlers.noteId,
             handlers.onFullscreen,
             handlers.onDelete,
+            parsed.width,
+            from,
+            to,
+            handlers.onResize,
           ),
         }),
       });
@@ -915,11 +1001,22 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       const to = from + match[0].length;
       claim(from, to);
       if (cursorIn(from, to)) continue;
+      const parsedRef = parseImageSrc(ref.url);
       entries.push({
         from,
         to,
         decoration: Decoration.replace({
-          widget: new ImageWidget(ref.url, match[1], null, handlers.noteId, handlers.onFullscreen, handlers.onDelete),
+          widget: new ImageWidget(
+            parsedRef.src,
+            match[1],
+            null,
+            handlers.noteId,
+            handlers.onFullscreen,
+            handlers.onDelete,
+            parsedRef.width,
+            from,
+            to,
+          ),
         }),
       });
     }

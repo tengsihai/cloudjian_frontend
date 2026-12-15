@@ -1,12 +1,32 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { Code, SquareCode, Image, Link, List, ListOrdered, ListTodo, Paperclip, Quote, Table, Bold, Heading1, Heading2, Italic, Strikethrough, GitFork, Sigma, FlaskConical } from 'lucide-react';
-import { insertChemistryFormula, insertCodeBlock, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
+import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Heading1, Heading2, Image, Italic, Link, List, ListOrdered, ListTodo, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Waypoints, Workflow } from 'lucide-react';
+import { insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
+import { MERMAID_TEMPLATES } from '../../lib/mermaidTemplates';
 import { useI18n } from '../../app/useI18n';
 
 const TABLE_GRID_MAX = 8;
+
+const DIAGRAM_ICONS: Record<string, ReactNode> = {
+  flowchart: <Workflow size={14} />,
+  sequence: <ArrowLeftRight size={14} />,
+  class: <Shapes size={14} />,
+  state: <Waypoints size={14} />,
+  er: <Network size={14} />,
+  gantt: <GanttChart size={14} />,
+  pie: <ChartPie size={14} />,
+  git: <GitBranch size={14} />,
+  timeline: <Presentation size={14} />,
+  quadrant: <ChartNoAxesColumn size={14} />,
+  xychart: <ChartColumn size={14} />,
+  sankey: <Cable size={14} />,
+  architecture: <Blocks size={14} />,
+  kanban: <Package size={14} />,
+  block: <Blocks size={14} />,
+  packet: <FileChartColumn size={14} />,
+};
 
 /** 插入表格前的行列选择器：鼠标滑过格子即预览大小，点击插入。 */
 function TableSizePicker({ onPick }: { onPick: (rows: number, cols: number) => void }) {
@@ -54,6 +74,7 @@ export function EditorToolbar({
 }) {
   const { t } = useI18n();
   const [tableOpen, setTableOpen] = useState(false);
+  const [diagramOpen, setDiagramOpen] = useState(false);
   function run(action: (view: EditorView) => void) {
     return () => {
       const view = getView();
@@ -119,6 +140,8 @@ export function EditorToolbar({
     { key: 'image', title: t('插入图片'), icon: <Image size={15} />, action: onImage },
     { key: 'file', title: t('插入文件链接'), icon: <Paperclip size={15} />, action: onFile },
     { key: 'mindmap', title: t('插入思维导图'), icon: <GitFork size={15} />, action: onMindmap },
+    // 图表按钮使用类型下拉菜单，action 仅用于保持按钮数组形状一致。
+    { key: 'diagram', title: t('插入图表'), icon: <Workflow size={15} />, action: () => {} },
   ];
 
   return (
@@ -164,6 +187,50 @@ export function EditorToolbar({
                     onMouseDown={(event) => event.preventDefault()}
                   >
                     <Table size={15} />
+                  </Button>
+                </Dropdown>
+              </span>
+            </Tooltip>
+          );
+        }
+        if (button.key === 'diagram') {
+          return (
+            <Tooltip
+              key="diagram"
+              title={button.title}
+              mouseEnterDelay={0.4}
+              side="bottom"
+              open={diagramOpen ? false : undefined}
+            >
+              <span>
+                <Dropdown
+                  open={diagramOpen}
+                  onOpenChange={setDiagramOpen}
+                  placement="bottomLeft"
+                  menu={{
+                    scrollable: true,
+                    items: MERMAID_TEMPLATES.map((template) => ({
+                      key: template.key,
+                      label: t(template.label),
+                      icon: DIAGRAM_ICONS[template.key],
+                    })),
+                    onClick: ({ key }) => {
+                      const view = getView();
+                      if (!view) return;
+                      insertDiagram(view, key);
+                      view.focus();
+                    },
+                  }}
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="!h-6 !w-6 !p-0"
+                    aria-label={button.title}
+                    onMouseDown={(event) => event.preventDefault()}
+                  >
+                    <Workflow size={15} />
                   </Button>
                 </Dropdown>
               </span>

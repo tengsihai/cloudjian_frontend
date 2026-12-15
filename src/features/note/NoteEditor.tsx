@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
@@ -30,6 +30,7 @@ import {
   type MindMapDoc,
 } from '../../lib/mindmap';
 import { formatDateTime, downloadUrl, titleFromMarkdown } from '../../lib/format';
+import { clampImageWidth, parseImageSrc, replaceImageWidthInMarkdown, rewriteImageMarkdownWidth } from '../../lib/imageSize';
 import { renderMarkdown } from '../../lib/markdown';
 import { hydrateMermaid } from '../../lib/mermaid';
 import { resolveWikiLink } from '../../lib/wikiLinks';
@@ -191,7 +192,11 @@ export function NoteEditor({
     assetId: string | null;
     left: number;
     top: number;
+    right: number;
+    bottom: number;
   } | null>(null);
+  const activeImageElRef = useRef<HTMLImageElement | null>(null);
+  const previewResizeCleanupRef = useRef<(() => void) | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [conflict, setConflict] = useState<LoadedNote | null>(null);
@@ -208,6 +213,7 @@ export function NoteEditor({
   const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
   const openMindmapRef = useRef<(source?: string, index?: number) => void>(() => {});
   const deleteImageRef = useRef<(src: string, assetId: string | null) => void>(() => {});
+  const resizeImageRef = useRef<(from: number, to: number, src: string, alt: string, width: number) => void>(() => {});
   const [transferMode, setTransferMode] = useState<'move' | 'copy' | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -470,17 +476,21 @@ export function NoteEditor({
     const onClick = (event: MouseEvent) => {
       const image = (event.target as HTMLElement | null)?.closest('img');
       if (!image) {
+        activeImageElRef.current = null;
         setActiveImage(null);
         return;
       }
       const rect = image.getBoundingClientRect();
       const src = image.getAttribute('src') ?? '';
+      activeImageElRef.current = image;
       setActiveImage({
         src,
         alt: image.alt,
         assetId: image.dataset.assetId ?? assetIdForUrl(src),
         left: rect.left,
         top: Math.max(8, rect.top - 40),
+        right: rect.right,
+        bottom: rect.bottom,
       });
     };
     node.addEventListener('click', onClick);
@@ -489,7 +499,11 @@ export function NoteEditor({
 
   useEffect(() => {
     if (!activeImage) return undefined;
-    const clear = () => setActiveImage(null);
+    const clear = () => {
+      previewResizeCleanupRef.current?.();
+      activeImageElRef.current = null;
+      setActiveImage(null);
+    };
     window.addEventListener('scroll', clear, true);
     window.addEventListener('resize', clear);
     return () => {
@@ -497,6 +511,60 @@ export function NoteEditor({
       window.removeEventListener('resize', clear);
     };
   }, [activeImage]);
+
+  useEffect(() => () => previewResizeCleanupRef.current?.(), []);
+
+  function resizePreviewImage(src: string, alt: string, assetId: string | null, width: number) {
+    if (!canEdit) return;
+    let result = replaceImageWidthInMarkdown(content, src, alt, width);
+    if (!result && assetId) {
+      result = replaceImageWidthInMarkdown(content, `asset://${assetId}`, alt, width);
+    }
+    if (!result) return;
+    setContent(result.next);
+    setDirty(true);
+  }
+
+  function startPreviewImageResize(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    active: NonNullable<typeof activeImage>,
+  ) {
+    if (event.button !== 0) return;
+    const image = activeImageElRef.current;
+    if (!image) return;
+    event.preventDefault();
+    event.stopPropagation();
+    previewResizeCleanupRef.current?.();
+    const startX = event.clientX;
+    const startWidth = Math.round(image.getBoundingClientRect().width);
+    let nextWidth = startWidth;
+    let moved = false;
+    const onMove = (moveEvent: PointerEvent) => {
+      const delta = moveEvent.clientX - startX;
+      if (!delta) return;
+      moved = true;
+      nextWidth = clampImageWidth(startWidth + delta);
+      image.style.width = `${nextWidth}px`;
+    };
+    const finish = () => {
+      previewResizeCleanupRef.current?.();
+      previewResizeCleanupRef.current = null;
+      activeImageElRef.current = null;
+      setActiveImage(null);
+      if (moved && nextWidth !== startWidth) {
+        resizePreviewImage(active.src, active.alt, active.assetId, nextWidth);
+      }
+    };
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+    };
+    previewResizeCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  }
 
   async function deleteImageReference(src: string, assetId: string | null) {
     if (!canEdit || imageBusy) return;
@@ -539,6 +607,18 @@ export function NoteEditor({
     void deleteImageReference(src, assetId);
   };
 
+  resizeImageRef.current = (from, to, src, _alt, width) => {
+    const view = viewRef.current;
+    if (!view) return;
+    if (from < 0 || to > view.state.doc.length || from >= to) return;
+    const current = view.state.sliceDoc(from, to);
+    const match = /^!\[[^\]]*\]\(([^)\s]+)/.exec(current);
+    if (!match || parseImageSrc(match[1]).src !== src) return;
+    const next = rewriteImageMarkdownWidth(current, width);
+    if (!next || next === current) return;
+    view.dispatch({ changes: { from, to, insert: next } });
+  };
+
   // livePreview 的 handlers 走 ref 转发，保证扩展实例只随 noteId 重建，而不是每次渲染重建。
   const livePreviewExtension = useMemo(
     () =>
@@ -546,6 +626,7 @@ export function NoteEditor({
         noteId,
         onFullscreen: (src, alt) => setLightbox({ src, alt }),
         onDelete: (src, _alt, assetId) => deleteImageRef.current(src, assetId),
+        onResize: (from, to, src, alt, width) => resizeImageRef.current(from, to, src, alt, width),
         onEditMindmap: (source) => openMindmapRef.current(source),
         onWikiLink: (target) => openWikiLinkRef.current(target),
       }),
@@ -1377,6 +1458,17 @@ export function NoteEditor({
             </button>
           </Tooltip>
         </div>
+      )}
+
+      {activeImage && canEdit && (
+        <button
+          type="button"
+          className="md-image-resize"
+          style={{ left: activeImage.right - 14, top: activeImage.bottom - 14 }}
+          aria-label={t('拖拽调整大小')}
+          title={t('拖拽调整大小')}
+          onPointerDown={(event) => startPreviewImageResize(event, activeImage)}
+        />
       )}
 
       <Modal

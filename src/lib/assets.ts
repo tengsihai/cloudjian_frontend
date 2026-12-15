@@ -172,7 +172,7 @@ export function removeImageReference(content: string, src: string, assetId?: str
   let next = content;
   for (const candidate of candidates) {
     const pattern = new RegExp(
-      `!\\[[^\\]]*\\]\\(${escapeRegExp(candidate)}(?:\\s+"[^"]*")?\\)[ \\t]*\\n?`,
+      `!\\[[^\\]]*\\]\\(${escapeRegExp(candidate)}(?:#width=\\d+)?(?:\\s+"[^"]*")?\\)[ \\t]*\\n?`,
       'g',
     );
     next = next.replace(pattern, '');

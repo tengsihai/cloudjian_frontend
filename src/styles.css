@@ -1359,9 +1359,8 @@ body.pane-resizing {
   z-index: 5;
   flex: none;
   border-radius: 0;
-  background: var(--material-strong);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+  /* 工具栏吸顶后不能半透明，否则滚到底部时正文会透出来导致按钮和提示看不清。 */
+  background: var(--surface);
 }
 
 .editor-toolbar {
@@ -1762,6 +1761,7 @@ body.pane-resizing {
 
 .md-preview img {
   max-width: 100%;
+  height: auto;
   border-radius: var(--r-sm);
 }
 
@@ -2151,6 +2151,28 @@ body.pane-resizing {
   gap: 8px;
   padding: 12px 16px;
   border-top: 1px solid var(--subtle);
+}
+
+/* 工具栏 / 图标提示：玻璃材质半透明时叠在正文上对比度不足，固定使用不透明浮层。 */
+.app-tooltip {
+  z-index: 90;
+  max-width: 280px;
+  padding: 5px 9px;
+  border: 1px solid var(--subtle);
+  border-radius: 7px;
+  background: var(--elevated);
+  color: var(--ink-1);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-callout);
+  line-height: 1.35;
+  pointer-events: none;
+  /* TooltipContent 仍带 lq-glass，覆盖掉模糊材质，确保提示完全不透明。 */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.app-tooltip::before {
+  display: none;
 }
 
 .toast {
@@ -3562,9 +3584,7 @@ input[type="checkbox"] {
   align-items: center;
   gap: 10px;
   height: 48px;
-  background: var(--material-strong);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+  background: var(--surface);
 }
 
 .editor-title-bar .editor-title {
@@ -3749,8 +3769,30 @@ input[type="checkbox"] {
 
 .cm-lp-image img {
   max-width: 100%;
+  height: auto;
   max-height: 420px;
   border-radius: var(--r-sm);
+}
+
+.cm-lp-image-resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--surface);
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: var(--shadow-pop);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.cm-lp-image:hover .cm-lp-image-resize,
+.cm-lp-image-resizing .cm-lp-image-resize {
+  display: block;
 }
 
 .cm-lp-image-actions {
@@ -3812,6 +3854,20 @@ input[type="checkbox"] {
 
 .md-image-actions button:disabled {
   opacity: 0.5;
+}
+
+.md-image-resize {
+  position: fixed;
+  z-index: 60;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--surface);
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: var(--shadow-pop);
+  cursor: nwse-resize;
+  touch-action: none;
 }
 
 /* 全屏看图：铺满视口可用区域，图片按比例尽量放大。 */
