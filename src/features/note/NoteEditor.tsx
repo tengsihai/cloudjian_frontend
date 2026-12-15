@@ -605,20 +605,26 @@ export function NoteEditor({
     viewport.scrollTop += rect.top + anchor.fy * rect.height - anchor.clientY;
   }, [lightbox, lightboxZoom]);
 
-  // 滚轮以指针位置为中心缩放全屏预览图片。
-  useEffect(() => {
-    if (!lightbox) return undefined;
-    const viewport = lightboxViewportRef.current;
-    if (!viewport) return undefined;
-    const onWheel = (event: WheelEvent) => {
-      if (!event.deltaY) return;
-      event.preventDefault();
-      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
-      applyLightboxZoom(lightboxZoomRef.current * factor, event.clientX, event.clientY);
-    };
-    viewport.addEventListener('wheel', onWheel, { passive: false });
-    return () => viewport.removeEventListener('wheel', onWheel);
-  }, [lightbox, applyLightboxZoom]);
+  // 滚轮以指针位置为中心缩放全屏预览图片。用回调 ref 绑定：弹窗内容经 Portal / Presence
+  // 挂载，effect 首次执行时 viewport 节点还不存在，回调 ref 能在节点真正挂载时拿到它。
+  const lightboxWheelCleanupRef = useRef<(() => void) | null>(null);
+  const attachLightboxViewport = useCallback(
+    (node: HTMLDivElement | null) => {
+      lightboxWheelCleanupRef.current?.();
+      lightboxWheelCleanupRef.current = null;
+      lightboxViewportRef.current = node;
+      if (!node) return;
+      const onWheel = (event: WheelEvent) => {
+        if (!event.deltaY) return;
+        event.preventDefault();
+        const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+        applyLightboxZoom(lightboxZoomRef.current * factor, event.clientX, event.clientY);
+      };
+      node.addEventListener('wheel', onWheel, { passive: false });
+      lightboxWheelCleanupRef.current = () => node.removeEventListener('wheel', onWheel);
+    },
+    [applyLightboxZoom],
+  );
 
   function startLightboxDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
@@ -1662,7 +1668,7 @@ export function NoteEditor({
             </div>
             <div
               className={`image-lightbox-viewport${lightboxZoom > 1 ? ' is-zoomed' : ''}${lightboxDragging ? ' is-dragging' : ''}`}
-              ref={lightboxViewportRef}
+              ref={attachLightboxViewport}
               onPointerDown={startLightboxDrag}
               onPointerMove={moveLightboxDrag}
               onPointerUp={endLightboxDrag}

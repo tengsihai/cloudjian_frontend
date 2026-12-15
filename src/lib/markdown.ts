@@ -1,4 +1,4 @@
-import { marked, Renderer } from 'marked';
+import { marked, Renderer, type RendererThis, type TokenizerThis, type Tokens } from 'marked';
 import DOMPurify from 'dompurify';
 import { parseImageSrc } from './imageSize';
 import { fileIdFromEmbedSrc, isHttpUrl } from './embeds';
@@ -67,7 +67,29 @@ const wikiLink = {
   },
 };
 
-marked.use({ extensions: [inlineMath, blockMath, wikiLink] });
+/** 文字高亮 ==文字==；三连等号（Setext 标题下划线）不匹配。 */
+const highlightMark = {
+  name: 'highlightMark',
+  level: 'inline' as const,
+  start(src: string) {
+    return src.indexOf('==');
+  },
+  tokenizer(this: TokenizerThis, src: string) {
+    const match = /^==(?!=)((?:\\.|[^=\n])+?)==(?!==)/.exec(src);
+    if (!match) return undefined;
+    return {
+      type: 'highlightMark',
+      raw: match[0],
+      text: match[1],
+      tokens: this.lexer.inlineTokens(match[1]),
+    };
+  },
+  renderer(this: RendererThis, token: Tokens.Generic) {
+    return `<mark>${this.parser.parseInline(token.tokens ?? [])}</mark>`;
+  },
+};
+
+marked.use({ extensions: [inlineMath, blockMath, wikiLink, highlightMark] });
 
 const SVG_TAGS = [
   'svg',
@@ -209,6 +231,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'strong',
     'em',
     'del',
+    'mark',
     'code',
     'pre',
     'blockquote',

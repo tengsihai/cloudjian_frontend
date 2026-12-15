@@ -1303,11 +1303,12 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     }
 
     // 单行强调
-    if (/[*~_`]/.test(text)) {
+    if (/[*~_`=]/.test(text)) {
     const patterns: Array<{ regex: RegExp; mark: string }> = [
       { regex: /\*\*\*([^*\n]+)\*\*\*/g, mark: 'cm-lp-strong cm-lp-em' },
       { regex: /\*\*([^*\n]+)\*\*/g, mark: 'cm-lp-strong' },
       { regex: /~~([^~\n]+)~~/g, mark: 'cm-lp-strike' },
+      { regex: /==(?!=)([^=\n]+?)==(?!==)/g, mark: 'cm-lp-mark' },
       { regex: /(?<!\*)\*([^*\n]+)\*(?!\*)/g, mark: 'cm-lp-em' },
       { regex: /(?<!_)_([^_\n]+)_(?!_)/g, mark: 'cm-lp-em' },
       { regex: /`([^`\n]+)`/g, mark: 'cm-lp-code' },
