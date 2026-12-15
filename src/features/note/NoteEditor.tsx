@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
@@ -12,7 +12,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from '../../ui';
-import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, FileDown, Maximize2, Image, Info, Link, Pencil, Trash2, Network, Users, X } from 'lucide-react';
+import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, FileDown, Maximize2, Image, Info, Pencil, Share2, Trash2, Network, Users, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -118,6 +118,16 @@ const codeHighlight = HighlightStyle.define([
   { tag: [t.operator, t.punctuation, t.bracket, t.separator], color: 'var(--ink-2)' },
   { tag: t.link, color: 'var(--info)', textDecoration: 'underline' },
 ]);
+
+// CodeMirror 配置里这些扩展对象必须保持引用稳定：@uiw/react-codemirror 会在
+// extensions / basicSetup / onChange 引用变化时 dispatch reconfigure，逐字重建
+// 整个编辑器配置（语法树、表格、所见即所得插件），输入会明显卡顿。
+const markdownExtension = markdown({ codeLanguages: languages, base: markdownLanguage });
+const highlightExtension = syntaxHighlighting(codeHighlight);
+const findHighlightExtension = findHighlight();
+const tablesExtension = markdownTables({ theme: tableTheme, style: tableStyle });
+const lineWrappingExtension = EditorView.lineWrapping;
+
 type LoadedNote = NoteDetail & { etag: string };
 
 interface DraftPayload {
@@ -197,6 +207,7 @@ export function NoteEditor({
   const [mindMapOpen, setMindMapOpen] = useState(false);
   const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
   const openMindmapRef = useRef<(source?: string, index?: number) => void>(() => {});
+  const deleteImageRef = useRef<(src: string, assetId: string | null) => void>(() => {});
   const [transferMode, setTransferMode] = useState<'move' | 'copy' | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -350,10 +361,8 @@ export function NoteEditor({
   }, [loaded, canEdit]);
 
   useEffect(() => {
-    if (mode !== 'split') {
-      setPreviewSource(content);
-      return undefined;
-    }
+    // 只有分屏才会展示预览；所见即所得 / 代码模式不做多余的预览状态同步和 Markdown 渲染。
+    if (mode !== 'split') return undefined;
     const id = window.setTimeout(() => setPreviewSource(content), 200);
     return () => window.clearTimeout(id);
   }, [content, mode]);
@@ -417,9 +426,11 @@ export function NoteEditor({
     })();
   };
 
+  const previewText = mode === 'split' ? previewSource : content;
+  const showPreviewHtml = mode === 'preview' || mode === 'split' || !canEdit;
   const previewHtml = useMemo(
-    () => renderMarkdown(previewSource || t('_还没有内容_')),
-    [previewSource, t],
+    () => (showPreviewHtml ? renderMarkdown(previewText || t('_还没有内容_')) : ''),
+    [showPreviewHtml, previewText, t],
   );
 
   useEffect(() => {
@@ -450,7 +461,7 @@ export function NoteEditor({
       window.clearTimeout(id);
       destroyMindMaps(container);
     };
-  }, [previewSource, previewHtml, mode, noteId, canEdit, t, resolvedTheme]);
+  }, [previewText, previewHtml, mode, noteId, canEdit, t, resolvedTheme]);
 
   // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
   useEffect(() => {
@@ -523,6 +534,60 @@ export function NoteEditor({
       setImageBusy(false);
     }
   }
+
+  deleteImageRef.current = (src, assetId) => {
+    void deleteImageReference(src, assetId);
+  };
+
+  // livePreview 的 handlers 走 ref 转发，保证扩展实例只随 noteId 重建，而不是每次渲染重建。
+  const livePreviewExtension = useMemo(
+    () =>
+      livePreview({
+        noteId,
+        onFullscreen: (src, alt) => setLightbox({ src, alt }),
+        onDelete: (src, _alt, assetId) => deleteImageRef.current(src, assetId),
+        onEditMindmap: (source) => openMindmapRef.current(source),
+        onWikiLink: (target) => openWikiLinkRef.current(target),
+      }),
+    [noteId],
+  );
+
+  const editorExtensions = useMemo(
+    () => [
+      findHighlightExtension,
+      markdownExtension,
+      highlightExtension,
+      lineWrappingExtension,
+      editorTheme,
+      // 只有所见即所得使用可交互表格；分屏左侧与代码模式都必须保持 Markdown 源码。
+      ...(mode === 'wysiwyg' ? [tablesExtension, livePreviewExtension] : []),
+    ],
+    [livePreviewExtension, mode],
+  );
+
+  const editorBasicSetup = useMemo(
+    () => ({
+      lineNumbers: mode !== 'wysiwyg',
+      foldGutter: false,
+      autocompletion: false,
+      highlightActiveLine: true,
+      bracketMatching: true,
+      closeBrackets: true,
+      // 正文搜索由自定义浮窗接管，禁用 CodeMirror 自带的 Mod-F 面板。
+      searchKeymap: false,
+    }),
+    [mode],
+  );
+
+  const handleCreateEditor = useCallback((view: EditorView) => {
+    viewRef.current = view;
+  }, []);
+
+  const handleEditorChange = useCallback((value: string) => {
+    lastEditRef.current = Date.now();
+    setContent(value);
+    setDirty(true);
+  }, []);
 
   async function refetchServer() {
     const fresh = await api.getNote(noteId);
@@ -1016,6 +1081,11 @@ export function NoteEditor({
 
   const showEdit = mode !== 'preview' && canEdit;
   const showPreview = mode === 'preview' || mode === 'split' || !canEdit;
+  const changeMode = (next: ViewMode) => {
+    // 切入分屏时立刻同步当前正文，避免等 200ms 防抖期间显示旧预览或空白。
+    if (next === 'split') setPreviewSource(latestRef.current.content);
+    setMode(next);
+  };
   const derivedTitle = titleDraft ?? (
     isLocalNew ? title : (title.trim() || titleFromMarkdown(content, t('无标题文档')))
   );
@@ -1101,7 +1171,7 @@ export function NoteEditor({
                   <Button
                     type="button"
                     variant="primary"
-                    onClick={() => setMode(initialMode(profile.editor_mode))}
+                    onClick={() => changeMode(initialMode(profile.editor_mode))}
                   >
                     <Pencil size={14} /> {t('编辑')}
                   </Button>
@@ -1134,7 +1204,7 @@ export function NoteEditor({
                     >
                       {t('所见即所得')}
                     </button>
-                    <button type="button" className={mode === 'split' ? 'on' : ''} onClick={() => setMode('split')}>
+                    <button type="button" className={mode === 'split' ? 'on' : ''} onClick={() => changeMode('split')}>
                       {t('分屏')}
                     </button>
                     <button type="button" className={mode === 'code' ? 'on' : ''} onClick={() => setMode('code')}>
@@ -1168,7 +1238,7 @@ export function NoteEditor({
                 <>
                   <Tooltip title={t('分享链接')} side="bottom">
                     <IconButton label={t('分享链接')} onClick={() => setLinkOpen(true)}>
-                      <Link size={16} />
+                      <Share2 size={16} />
                     </IconButton>
                   </Tooltip>
                   <Tooltip title={t('共享给内部成员')} side="bottom">
@@ -1190,7 +1260,7 @@ export function NoteEditor({
                 </Tooltip>
               )}
               {isOwner && !isLocalNew && (
-                <Tooltip title={t('删除（移入回收站）')} side="bottom">
+                <Tooltip title={t('删除')} side="bottom">
                   <IconButton label={t('删除笔记')} onClick={() => setConfirmDelete(true)}>
                     <Trash2 size={15} />
                   </IconButton>
@@ -1239,44 +1309,10 @@ export function NoteEditor({
                   value={content}
                   height="100%"
                   theme="none"
-                  basicSetup={{
-                    lineNumbers: mode !== 'wysiwyg',
-                    foldGutter: false,
-                    autocompletion: false,
-                    highlightActiveLine: true,
-                    bracketMatching: true,
-                    closeBrackets: true,
-                    // 正文搜索由自定义浮窗接管，禁用 CodeMirror 自带的 Mod-F 面板。
-                    searchKeymap: false,
-                  }}
-                  extensions={[
-                    findHighlight(),
-                    markdown({ codeLanguages: languages, base: markdownLanguage }),
-                    syntaxHighlighting(codeHighlight),
-                    EditorView.lineWrapping,
-                    editorTheme,
-                    // 只有所见即所得使用可交互表格；分屏左侧与代码模式都必须保持 Markdown 源码。
-                    ...(mode === 'wysiwyg' ? [markdownTables({ theme: tableTheme, style: tableStyle })] : []),
-                    ...(mode === 'wysiwyg'
-                      ? [
-                          livePreview({
-                            noteId,
-                            onFullscreen: (src, alt) => setLightbox({ src, alt }),
-                            onDelete: (src, _alt, assetId) => void deleteImageReference(src, assetId),
-                            onEditMindmap: (source) => openMindmapRef.current(source),
-                            onWikiLink: (target) => openWikiLinkRef.current(target),
-                          }),
-                        ]
-                      : []),
-                  ]}
-                  onCreateEditor={(view) => {
-                    viewRef.current = view;
-                  }}
-                  onChange={(value) => {
-                    lastEditRef.current = Date.now();
-                    setContent(value);
-                    setDirty(true);
-                  }}
+                  basicSetup={editorBasicSetup}
+                  extensions={editorExtensions}
+                  onCreateEditor={handleCreateEditor}
+                  onChange={handleEditorChange}
                 />
               </div>
             )}

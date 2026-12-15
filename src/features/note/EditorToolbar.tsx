@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { Code, SquareCode, Image, Link, List, ListOrdered, ListTodo, Paperclip, Quote, Table, Bold, Heading1, Heading2, Italic, Strikethrough, Network } from 'lucide-react';
-import { insertCodeBlock, insertLink, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
+import { Code, SquareCode, Image, Link, List, ListOrdered, ListTodo, Paperclip, Quote, Table, Bold, Heading1, Heading2, Italic, Strikethrough, GitFork, Sigma, FlaskConical } from 'lucide-react';
+import { insertChemistryFormula, insertCodeBlock, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
 import { useI18n } from '../../app/useI18n';
 
 const TABLE_GRID_MAX = 8;
@@ -100,13 +100,25 @@ export function EditorToolbar({
       icon: <SquareCode size={15} />,
       action: run((view) => insertCodeBlock(view)),
     },
+    {
+      key: 'math',
+      title: t('插入数学公式'),
+      icon: <Sigma size={15} />,
+      action: run((view) => insertMathFormula(view)),
+    },
+    {
+      key: 'chem',
+      title: t('插入化学公式'),
+      icon: <FlaskConical size={15} />,
+      action: run((view) => insertChemistryFormula(view)),
+    },
     { key: 'sep3', separator: true },
     { key: 'link', title: t('链接'), icon: <Link size={15} />, action: run((view) => insertLink(view, t('链接文字'))) },
     // 表格按钮使用行列选择器，action 仅用于保持按钮数组形状一致。
     { key: 'table', title: t('插入表格'), icon: <Table size={15} />, action: () => {} },
     { key: 'image', title: t('插入图片'), icon: <Image size={15} />, action: onImage },
     { key: 'file', title: t('插入文件链接'), icon: <Paperclip size={15} />, action: onFile },
-    { key: 'mindmap', title: t('插入思维导图'), icon: <Network size={15} />, action: onMindmap },
+    { key: 'mindmap', title: t('插入思维导图'), icon: <GitFork size={15} />, action: onMindmap },
   ];
 
   return (
