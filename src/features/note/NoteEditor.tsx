@@ -12,7 +12,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from '../../ui';
-import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, FileDown, Maximize2, Image, Info, Pencil, Share2, Trash2, Network, Users, X } from 'lucide-react';
+import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, FileDown, Maximize2, Image, Info, Pencil, Share2, Trash2, Network, Users, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -202,6 +202,8 @@ export function NoteEditor({
   const activeImageElRef = useRef<HTMLImageElement | null>(null);
   const previewResizeCleanupRef = useRef<(() => void) | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+  const [lightboxZoom, setLightboxZoom] = useState(1);
+  const lightboxViewportRef = useRef<HTMLDivElement | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [conflict, setConflict] = useState<LoadedNote | null>(null);
   const [draft, setDraft] = useState<DraftPayload | null>(null);
@@ -528,6 +530,15 @@ export function NoteEditor({
   }, [activeImage]);
 
   useEffect(() => () => previewResizeCleanupRef.current?.(), []);
+
+  // 放大后重新居中滚动位置，方便从图片中心继续查看。
+  useEffect(() => {
+    if (!lightbox) return;
+    const viewport = lightboxViewportRef.current;
+    if (!viewport) return;
+    viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
+    viewport.scrollTop = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2);
+  }, [lightbox, lightboxZoom]);
 
   function resizePreviewImage(src: string, alt: string, assetId: string | null, width: number) {
     if (!canEdit) return;
@@ -1466,6 +1477,7 @@ export function NoteEditor({
               aria-label={t('全屏预览')}
               onClick={() => {
                 setLightbox({ src: activeImage.src, alt: activeImage.alt });
+                setLightboxZoom(1);
                 setActiveImage(null);
               }}
             >
@@ -1500,10 +1512,50 @@ export function NoteEditor({
         open={lightbox !== null}
         title={lightbox?.alt || t('图片')}
         className="lightbox-modal"
-        width="min(1600px, 96vw)"
+        width="96vw"
         onClose={() => setLightbox(null)}
       >
-        {lightbox && <img className="image-lightbox" src={lightbox.src} alt={lightbox.alt} />}
+        {lightbox && (
+          <>
+            <div className="image-lightbox-toolbar" role="toolbar" aria-label={t('缩放')}>
+              <button
+                type="button"
+                aria-label={t('缩小')}
+                title={t('缩小')}
+                disabled={lightboxZoom <= 0.25}
+                onClick={() => setLightboxZoom((zoom) => Math.max(0.25, Math.round((zoom - 0.25) * 100) / 100))}
+              >
+                <ZoomOut size={16} />
+              </button>
+              <button
+                type="button"
+                className="image-lightbox-zoom"
+                aria-label={t('重置缩放')}
+                title={t('重置缩放')}
+                onClick={() => setLightboxZoom(1)}
+              >
+                {Math.round(lightboxZoom * 100)}%
+              </button>
+              <button
+                type="button"
+                aria-label={t('放大')}
+                title={t('放大')}
+                disabled={lightboxZoom >= 4}
+                onClick={() => setLightboxZoom((zoom) => Math.min(4, Math.round((zoom + 0.25) * 100) / 100))}
+              >
+                <ZoomIn size={16} />
+              </button>
+            </div>
+            <div className="image-lightbox-viewport" ref={lightboxViewportRef}>
+              <img
+                className="image-lightbox"
+                src={lightbox.src}
+                alt={lightbox.alt}
+                style={{ width: `${lightboxZoom * 100}%`, height: `${lightboxZoom * 100}%` }}
+              />
+            </div>
+          </>
+        )}
       </Modal>
 
       <ConflictPanel
