@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
@@ -125,6 +125,10 @@ const codeHighlight = HighlightStyle.define([
   { tag: t.link, color: 'var(--info)', textDecoration: 'underline' },
 ]);
 
+const LIGHTBOX_MIN_ZOOM = 0.25;
+const LIGHTBOX_MAX_ZOOM = 4;
+const LIGHTBOX_ZOOM_STEP = 0.25;
+
 // CodeMirror 配置里这些扩展对象必须保持引用稳定：@uiw/react-codemirror 会在
 // extensions / basicSetup / onChange 引用变化时 dispatch reconfigure，逐字重建
 // 整个编辑器配置（语法树、表格、所见即所得插件），输入会明显卡顿。
@@ -204,7 +208,17 @@ export function NoteEditor({
   const previewResizeCleanupRef = useRef<(() => void) | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(1);
+  const [lightboxDragging, setLightboxDragging] = useState(false);
   const lightboxViewportRef = useRef<HTMLDivElement | null>(null);
+  const lightboxZoomRef = useRef(1);
+  const lightboxZoomAnchorRef = useRef<{ fx: number; fy: number; clientX: number; clientY: number } | null>(null);
+  const lightboxDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  } | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [conflict, setConflict] = useState<LoadedNote | null>(null);
   const [draft, setDraft] = useState<DraftPayload | null>(null);
@@ -533,14 +547,113 @@ export function NoteEditor({
 
   useEffect(() => () => previewResizeCleanupRef.current?.(), []);
 
-  // 放大后重新居中滚动位置，方便从图片中心继续查看。
+  const applyLightboxZoom = useCallback((nextZoom: number, clientX?: number, clientY?: number) => {
+    const clamped = Math.min(
+      LIGHTBOX_MAX_ZOOM,
+      Math.max(LIGHTBOX_MIN_ZOOM, Math.round(nextZoom * 100) / 100),
+    );
+    if (clamped === lightboxZoomRef.current) return;
+    const viewport = lightboxViewportRef.current;
+    const image = viewport?.querySelector<HTMLImageElement>('.image-lightbox');
+    if (viewport && image) {
+      const rect = image.getBoundingClientRect();
+      const viewportRect = viewport.getBoundingClientRect();
+      const anchorX = clientX ?? viewportRect.left + viewportRect.width / 2;
+      const anchorY = clientY ?? viewportRect.top + viewportRect.height / 2;
+      if (rect.width > 0 && rect.height > 0) {
+        // 记录锚点在图片中的相对位置，渲染后据此调整滚动，使指针下的内容保持不动。
+        lightboxZoomAnchorRef.current = {
+          fx: (anchorX - rect.left) / rect.width,
+          fy: (anchorY - rect.top) / rect.height,
+          clientX: anchorX,
+          clientY: anchorY,
+        };
+      }
+    }
+    lightboxZoomRef.current = clamped;
+    setLightboxZoom(clamped);
+  }, []);
+
+  const openLightbox = useCallback((src: string, alt: string) => {
+    lightboxZoomAnchorRef.current = null;
+    lightboxDragRef.current = null;
+    lightboxZoomRef.current = 1;
+    setLightboxZoom(1);
+    setLightboxDragging(false);
+    setLightbox({ src, alt });
+  }, []);
+
+  const closeLightbox = useCallback(() => {
+    lightboxZoomAnchorRef.current = null;
+    lightboxDragRef.current = null;
+    lightboxZoomRef.current = 1;
+    setLightboxZoom(1);
+    setLightboxDragging(false);
+    setLightbox(null);
+  }, []);
+
+  // 缩放后按锚点调整滚动位置，保持指针（或视口中心）下的图片内容不动。
+  useLayoutEffect(() => {
+    const anchor = lightboxZoomAnchorRef.current;
+    if (!lightbox || !anchor) return;
+    const viewport = lightboxViewportRef.current;
+    const image = viewport?.querySelector<HTMLImageElement>('.image-lightbox');
+    lightboxZoomAnchorRef.current = null;
+    if (!viewport || !image) return;
+    const rect = image.getBoundingClientRect();
+    viewport.scrollLeft += rect.left + anchor.fx * rect.width - anchor.clientX;
+    viewport.scrollTop += rect.top + anchor.fy * rect.height - anchor.clientY;
+  }, [lightbox, lightboxZoom]);
+
+  // 滚轮以指针位置为中心缩放全屏预览图片。
   useEffect(() => {
-    if (!lightbox) return;
+    if (!lightbox) return undefined;
+    const viewport = lightboxViewportRef.current;
+    if (!viewport) return undefined;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.deltaY) return;
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+      applyLightboxZoom(lightboxZoomRef.current * factor, event.clientX, event.clientY);
+    };
+    viewport.addEventListener('wheel', onWheel, { passive: false });
+    return () => viewport.removeEventListener('wheel', onWheel);
+  }, [lightbox, applyLightboxZoom]);
+
+  function startLightboxDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
     const viewport = lightboxViewportRef.current;
     if (!viewport) return;
-    viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
-    viewport.scrollTop = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2);
-  }, [lightbox, lightboxZoom]);
+    if (viewport.scrollWidth <= viewport.clientWidth && viewport.scrollHeight <= viewport.clientHeight) return;
+    event.preventDefault();
+    lightboxDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: viewport.scrollLeft,
+      scrollTop: viewport.scrollTop,
+    };
+    viewport.setPointerCapture(event.pointerId);
+    setLightboxDragging(true);
+  }
+
+  function moveLightboxDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = lightboxDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const viewport = lightboxViewportRef.current;
+    if (!viewport) return;
+    viewport.scrollLeft = drag.scrollLeft - (event.clientX - drag.startX);
+    viewport.scrollTop = drag.scrollTop - (event.clientY - drag.startY);
+  }
+
+  function endLightboxDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = lightboxDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    lightboxDragRef.current = null;
+    const viewport = lightboxViewportRef.current;
+    if (viewport?.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
+    setLightboxDragging(false);
+  }
 
   function resizePreviewImage(src: string, alt: string, assetId: string | null, width: number) {
     if (!canEdit) return;
@@ -652,13 +765,13 @@ export function NoteEditor({
     () =>
       livePreview({
         noteId,
-        onFullscreen: (src, alt) => setLightbox({ src, alt }),
+        onFullscreen: (src, alt) => openLightbox(src, alt),
         onDelete: (src, _alt, assetId) => deleteImageRef.current(src, assetId),
         onResize: (from, to, src, alt, width) => resizeImageRef.current(from, to, src, alt, width),
         onEditMindmap: (source) => openMindmapRef.current(source),
         onWikiLink: (target) => openWikiLinkRef.current(target),
       }),
-    [noteId],
+    [noteId, openLightbox],
   );
 
   const editorExtensions = useMemo(
@@ -1478,8 +1591,7 @@ export function NoteEditor({
               type="button"
               aria-label={t('全屏预览')}
               onClick={() => {
-                setLightbox({ src: activeImage.src, alt: activeImage.alt });
-                setLightboxZoom(1);
+                openLightbox(activeImage.src, activeImage.alt);
                 setActiveImage(null);
               }}
             >
@@ -1515,7 +1627,7 @@ export function NoteEditor({
         title={lightbox?.alt || t('图片')}
         className="lightbox-modal"
         width="96vw"
-        onClose={() => setLightbox(null)}
+        onClose={closeLightbox}
       >
         {lightbox && (
           <>
@@ -1524,8 +1636,8 @@ export function NoteEditor({
                 type="button"
                 aria-label={t('缩小')}
                 title={t('缩小')}
-                disabled={lightboxZoom <= 0.25}
-                onClick={() => setLightboxZoom((zoom) => Math.max(0.25, Math.round((zoom - 0.25) * 100) / 100))}
+                disabled={lightboxZoom <= LIGHTBOX_MIN_ZOOM}
+                onClick={() => applyLightboxZoom(lightboxZoom - LIGHTBOX_ZOOM_STEP)}
               >
                 <ZoomOut size={16} />
               </button>
@@ -1534,7 +1646,7 @@ export function NoteEditor({
                 className="image-lightbox-zoom"
                 aria-label={t('重置缩放')}
                 title={t('重置缩放')}
-                onClick={() => setLightboxZoom(1)}
+                onClick={() => applyLightboxZoom(1)}
               >
                 {Math.round(lightboxZoom * 100)}%
               </button>
@@ -1542,17 +1654,25 @@ export function NoteEditor({
                 type="button"
                 aria-label={t('放大')}
                 title={t('放大')}
-                disabled={lightboxZoom >= 4}
-                onClick={() => setLightboxZoom((zoom) => Math.min(4, Math.round((zoom + 0.25) * 100) / 100))}
+                disabled={lightboxZoom >= LIGHTBOX_MAX_ZOOM}
+                onClick={() => applyLightboxZoom(lightboxZoom + LIGHTBOX_ZOOM_STEP)}
               >
                 <ZoomIn size={16} />
               </button>
             </div>
-            <div className="image-lightbox-viewport" ref={lightboxViewportRef}>
+            <div
+              className={`image-lightbox-viewport${lightboxZoom > 1 ? ' is-zoomed' : ''}${lightboxDragging ? ' is-dragging' : ''}`}
+              ref={lightboxViewportRef}
+              onPointerDown={startLightboxDrag}
+              onPointerMove={moveLightboxDrag}
+              onPointerUp={endLightboxDrag}
+              onPointerCancel={endLightboxDrag}
+            >
               <img
                 className="image-lightbox"
                 src={lightbox.src}
                 alt={lightbox.alt}
+                draggable={false}
                 style={{ width: `${lightboxZoom * 100}%`, height: `${lightboxZoom * 100}%` }}
               />
             </div>
