@@ -14,7 +14,8 @@ import { parseWikiLink } from './wikiLinks';
 import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
 import { clampImageWidth, parseImageSrc } from './imageSize';
-import { sanitizeInlineHtml } from './markdown';
+import { hydrateFileMedia } from './fileMedia';
+import { sanitizeEmbedHtml, sanitizeInlineHtml } from './markdown';
 import { parseMindMapSource, sanitizeMindMapDoc } from './mindmap';
 import { createMindMap } from './mindmapView';
 import type MindMap from 'simple-mind-map';
@@ -315,6 +316,53 @@ class HtmlWidget extends WidgetType {
   }
 }
 
+class EmbedWidget extends WidgetType {
+  private disposed = false;
+
+  constructor(private readonly source: string) {
+    super();
+  }
+
+  eq(other: EmbedWidget) {
+    return other.source === this.source;
+  }
+
+  toDOM() {
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-lp-embed';
+    wrap.innerHTML = sanitizeEmbedHtml(this.source);
+    wrap.contentEditable = 'false';
+    const media = wrap.querySelector<HTMLElement>('iframe,video,audio');
+    const hasSource =
+      !!media &&
+      (media.tagName.toLowerCase() === 'iframe'
+        ? media.hasAttribute('src')
+        : media.hasAttribute('src') ||
+          media.hasAttribute('data-file-id') ||
+          Array.from(media.querySelectorAll('source')).some(
+            (source) => source.hasAttribute('src') || source.hasAttribute('data-file-id'),
+          ));
+    if (!media || !hasSource) {
+      wrap.textContent = localize('无法嵌入：请检查嵌入地址');
+      wrap.classList.add('md-embed-invalid');
+      return wrap;
+    }
+    window.requestAnimationFrame(() => {
+      if (this.disposed || !wrap.isConnected) return;
+      void hydrateFileMedia(wrap);
+    });
+    return wrap;
+  }
+
+  destroy() {
+    this.disposed = true;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
 class FootnoteRefWidget extends WidgetType {
   constructor(
     private readonly label: string,
@@ -531,6 +579,44 @@ function collectFences(lines: LineInfo[]) {
   return ranges;
 }
 
+function collectEmbedBlocks(lines: LineInfo[]) {
+  const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
+  let inFence = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^\s*(```|~~~)/.test(line.text)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const opening = /^\s*<(iframe|video|audio)\b/i.exec(line.text);
+    if (!opening) continue;
+    const tag = opening[1].toLowerCase();
+    const closeRe = new RegExp(`</${tag}\\s*>`, 'i');
+    let end = index;
+    let closeMatch = closeRe.exec(line.text);
+    while (!closeMatch && end < lines.length - 1) {
+      end += 1;
+      if (/^\s*(```|~~~)/.test(lines[end].text)) {
+        end = -1;
+        break;
+      }
+      closeMatch = closeRe.exec(lines[end].text);
+    }
+    if (!closeMatch || end < 0) continue;
+    const trailing = lines[end].text.slice((closeMatch.index ?? 0) + closeMatch[0].length).trim();
+    if (trailing) continue;
+    const source = lines
+      .slice(index, end + 1)
+      .map((entry) => entry.text)
+      .join('\n')
+      .trim();
+    blocks.push({ start: index + 1, end: end + 1, from: line.from, to: lines[end].to, source });
+    index = end;
+  }
+  return blocks;
+}
+
 function collectMindmaps(lines: LineInfo[]) {
   const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
   for (let index = 0; index < lines.length; index += 1) {
@@ -702,10 +788,12 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   const mathBlocks = [...collectMathBlocks(lineInfos), ...collectMathFences(lineInfos)];
   const mindmaps = collectMindmaps(lineInfos);
   const mermaids = collectMermaidFences(lineInfos);
+  const embeds = collectEmbedBlocks(lineInfos);
   const tableByStart = new Map(tables.map((block) => [block.start, block]));
   const mathByStart = new Map(mathBlocks.map((block) => [block.start, block]));
   const mindmapByStart = new Map(mindmaps.map((block) => [block.start, block]));
   const mermaidByStart = new Map(mermaids.map((block) => [block.start, block]));
+  const embedByStart = new Map(embeds.map((block) => [block.start, block]));
 
   // 跨行强调：只在没有空行、且续行不是新块时生效。
   const multiClaims: Array<[number, number]> = [];
@@ -769,6 +857,23 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   for (let index = 1; index <= lineInfos.length; index += 1) {
     const line = lineInfos[index - 1];
     const text = line.text;
+
+    // iframe / video / audio 嵌入块：光标不在块内时整块渲染成可交互媒体。
+    const embedBlock = embedByStart.get(index);
+    if (embedBlock && !cursorIn(embedBlock.from, embedBlock.to)) {
+      entries.push({
+        from: embedBlock.from,
+        to: embedBlock.from,
+        decoration: Decoration.widget({ widget: new EmbedWidget(embedBlock.source), side: -1 }),
+      });
+      for (let row = embedBlock.start; row <= embedBlock.end; row += 1) {
+        const sourceLine = lineInfos[row - 1];
+        addReplace(sourceLine.from, sourceLine.to);
+        if (row > embedBlock.start) addLine(sourceLine.from, 'cm-lp-embed-hidden');
+      }
+      index = embedBlock.end;
+      continue;
+    }
 
     // mindmap 围栏：光标不在块内时整块渲染成 simple-mind-map。
     const mindmap = mindmapByStart.get(index);

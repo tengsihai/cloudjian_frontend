@@ -1,4 +1,4 @@
-import { ArrowUpRight, FileText, Network } from 'lucide-react';
+import { ArrowUpRight, FileText, Focus, Network } from 'lucide-react';
 import { useI18n } from '../../app/useI18n';
 import { Drawer } from '../../components/Overlays';
 import { Button } from '../../ui';
@@ -12,6 +12,7 @@ export function BacklinksDrawer({
   loading,
   onOpenNote,
   onOpenGraph,
+  onOpenLocalGraph,
   onClose,
 }: {
   open: boolean;
@@ -20,6 +21,7 @@ export function BacklinksDrawer({
   loading: boolean;
   onOpenNote: (noteId: string) => void;
   onOpenGraph: () => void;
+  onOpenLocalGraph: () => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -32,9 +34,20 @@ export function BacklinksDrawer({
       title={t('双链')}
       onClose={onClose}
       footer={
-        <Button type="button" variant="secondary" size="sm" onClick={onOpenGraph}>
-          <Network size={14} /> {t('打开双链图谱')}
-        </Button>
+        <div className="link-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={!note}
+            onClick={onOpenLocalGraph}
+          >
+            <Focus size={14} /> {t('局部关系图')}
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onOpenGraph}>
+            <Network size={14} /> {t('打开双链图谱')}
+          </Button>
+        </div>
       }
     >
       <section className="link-section">

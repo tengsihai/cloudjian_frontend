@@ -174,6 +174,7 @@ export function NoteListPane({
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['note', renameTarget.note_id] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
       toast(t('已重命名'));
       setRenameTarget(null);
@@ -193,6 +194,7 @@ export function NoteListPane({
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['trash'] }),
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
       toast(t('笔记已移入回收站'));
       if (activeNoteId === deleteTarget.note_id) {

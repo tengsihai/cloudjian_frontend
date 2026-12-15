@@ -50,23 +50,22 @@ function pathKeys(note: GraphNote): string[] {
   return [fold(`${prefix}${note.title}`), fold(`${prefix}${note.slug}`)];
 }
 
-/** 按标题 / 路径解析双链；同名时优先当前笔记所在笔记本。 */
+/**
+ * 按标题 / 路径解析双链。
+ * 双链只在来源笔记所在笔记本内生效：目标必须与来源笔记 category_path 相同，不能跨笔记本引用。
+ */
 export function resolveWikiLink(
   target: string,
   notes: GraphNote[],
-  currentCategory?: string,
+  currentCategory: string,
 ): GraphNote | null {
   const key = fold(cleanTarget(target));
   if (!key) return null;
+  const scoped = notes.filter((note) => note.category_path === currentCategory);
   if (key.includes('/')) {
-    return notes.find((note) => pathKeys(note).includes(key)) ?? null;
+    return scoped.find((note) => pathKeys(note).includes(key)) ?? null;
   }
-  const matches = notes.filter((note) => fold(note.title) === key);
-  if (!matches.length) return null;
-  if (currentCategory) {
-    const local = matches.find((note) => note.category_path === currentCategory);
-    if (local) return local;
-  }
+  const matches = scoped.filter((note) => fold(note.title) === key);
   return [...matches].sort((a, b) => b.updated_at - a.updated_at)[0] ?? null;
 }
 
@@ -81,12 +80,13 @@ export function outgoingLinks(note: GraphNote | undefined, notes: GraphNote[]): 
   });
 }
 
-/** 笔记的入链：哪些笔记的某条双链解析到了当前笔记。 */
+/** 笔记的入链：同一笔记本内哪些笔记的某条双链解析到了当前笔记。 */
 export function backlinks(note: GraphNote | undefined, notes: GraphNote[]): GraphNote[] {
   if (!note) return [];
   return notes.filter(
     (candidate) =>
       candidate.note_id !== note.note_id &&
+      candidate.category_path === note.category_path &&
       (candidate.links ?? []).some(
         (raw) => resolveWikiLink(raw, notes, candidate.category_path)?.note_id === note.note_id,
       ),

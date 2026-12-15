@@ -66,6 +66,8 @@ export function VersionDrawer({
         queryClient.invalidateQueries({ queryKey: ['versions', noteId] }),
         // 回滚后服务端正文与 ETag 已变，同步详情缓存，避免离开再回来沿用旧 ETag
         queryClient.invalidateQueries({ queryKey: ['note', noteId] }),
+        // 回滚会改正文里的双链，图谱 / 入链需重新拉取
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
     },
     onError: (err) => toast(t('回滚失败：{msg}', { msg: errorText(err) }), 'error'),

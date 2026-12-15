@@ -217,8 +217,12 @@ export interface GraphNote {
   title: string;
   slug: string;
   category_path: string;
+  tags: string[];
+  created_at: number;
   updated_at: number;
   links: string[];
+  /** 正文引用的附件 file_id（Markdown 链接或 HTML src/href）。 */
+  files: string[];
 }
 
 export interface GraphData {

@@ -1,6 +1,7 @@
 import { marked, Renderer } from 'marked';
 import DOMPurify from 'dompurify';
 import { parseImageSrc } from './imageSize';
+import { fileIdFromEmbedSrc, isHttpUrl } from './embeds';
 import hljs from 'highlight.js/lib/common';
 import * as katex from 'katex';
 import 'katex/contrib/mhchem';
@@ -171,6 +172,35 @@ const SVG_SANITIZE_CONFIG = {
   ALLOWED_ATTR: SVG_ATTRS,
 };
 
+const EMBED_TAGS = ['iframe', 'video', 'audio', 'source', 'track'];
+const EMBED_ATTRS = [
+  'src',
+  'title',
+  'width',
+  'height',
+  'allowfullscreen',
+  'allow',
+  'sandbox',
+  'frameborder',
+  'referrerpolicy',
+  'loading',
+  'controls',
+  'preload',
+  'playsinline',
+  'loop',
+  'muted',
+  'autoplay',
+  'poster',
+  'kind',
+  'srclang',
+  'label',
+  'default',
+  'type',
+  'class',
+  'style',
+  'data-file-id',
+];
+
 const MARKDOWN_SANITIZE_CONFIG = {
   ALLOWED_TAGS: [
     'p',
@@ -203,6 +233,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'span',
     'figure',
     'div',
+    ...EMBED_TAGS,
     'math',
     'semantics',
     'annotation',
@@ -247,6 +278,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'disabled',
     'data-asset-id',
     'data-mindmap',
+    ...EMBED_ATTRS,
     'style',
     'encoding',
     'mathvariant',
@@ -283,7 +315,76 @@ const MARKDOWN_SANITIZE_CONFIG = {
   ADD_ATTR: ['target', 'rel'],
 };
 
+function dropNode(node: Element) {
+  node.parentNode?.removeChild(node);
+}
+
+/** 媒体/iframe 嵌入的统一安全处理：限制地址协议、为 iframe 加沙箱并延迟加载附件地址。 */
+function sanitizeEmbedNode(node: Element, tag: string): boolean {
+  if (tag === 'iframe') {
+    const src = (node.getAttribute('src') ?? '').trim();
+    if (!isHttpUrl(src)) {
+      dropNode(node);
+      return true;
+    }
+    let sameOrigin = false;
+    try {
+      sameOrigin =
+        typeof window !== 'undefined' &&
+        new URL(src, window.location.href).origin === window.location.origin;
+    } catch {
+      dropNode(node);
+      return true;
+    }
+    const tokens = [
+      'allow-scripts',
+      'allow-presentation',
+      'allow-popups',
+      'allow-popups-to-escape-sandbox',
+      'allow-forms',
+    ];
+    // 同源 iframe 不授予 allow-same-origin，避免沙箱内脚本逃逸到应用上下文。
+    if (!sameOrigin) tokens.push('allow-same-origin');
+    node.setAttribute('sandbox', tokens.join(' '));
+    node.setAttribute('loading', 'lazy');
+    node.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    node.setAttribute('frameborder', '0');
+    if (!node.getAttribute('allow')) {
+      node.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+    }
+    if (!node.getAttribute('width')) node.setAttribute('width', '640');
+    if (!node.getAttribute('height')) node.setAttribute('height', '360');
+    if (!node.hasAttribute('allowfullscreen')) node.setAttribute('allowfullscreen', '');
+    return true;
+  }
+
+  if (tag === 'video' || tag === 'audio' || tag === 'source') {
+    const src = node.getAttribute('src');
+    if (src !== null) {
+      const fileId = fileIdFromEmbedSrc(src);
+      if (fileId) {
+        // 不在 HTML 注入阶段请求 /files/{id}，由 hydrateFileMedia 换取短期播放地址。
+        node.setAttribute('data-file-id', fileId);
+        node.removeAttribute('src');
+      } else if (!isHttpUrl(src)) {
+        node.removeAttribute('src');
+      }
+    }
+    if (tag === 'video' || tag === 'audio') {
+      if (!node.hasAttribute('controls')) node.setAttribute('controls', '');
+      if (!node.getAttribute('preload')) node.setAttribute('preload', 'metadata');
+      if (tag === 'video' && !node.hasAttribute('playsinline')) node.setAttribute('playsinline', '');
+    }
+    const poster = node.getAttribute('poster');
+    if (poster && !isHttpUrl(poster)) node.removeAttribute('poster');
+    return true;
+  }
+  return false;
+}
+
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  const tag = (node.tagName || '').toLowerCase();
+  if (sanitizeEmbedNode(node, tag)) return;
   if (!(node instanceof SVGElement)) return;
 
   const href = node.getAttribute('href') ?? node.getAttribute('xlink:href');
@@ -383,6 +484,14 @@ svgRenderer.image = ({ href, title, text }) => {
 
 export function sanitizeSvg(source: string) {
   return DOMPurify.sanitize(source, SVG_SANITIZE_CONFIG);
+}
+
+/** 所见即所得里渲染单独的 iframe / video / audio 嵌入式 HTML 时使用。 */
+export function sanitizeEmbedHtml(html: string) {
+  return DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: EMBED_TAGS,
+    ALLOWED_ATTR: EMBED_ATTRS,
+  });
 }
 
 /** 所见即所得里渲染内联 HTML 时使用：只放行常见排版标签与安全属性。 */

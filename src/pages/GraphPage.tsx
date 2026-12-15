@@ -1,58 +1,85 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { RefreshCw, Settings as SettingsGlyph } from 'lucide-react';
 import { api } from '../lib/api';
-import type { GraphNote } from '../lib/types';
-import { resolveWikiLink } from '../lib/wikiLinks';
+import type { FileItem, GraphNote } from '../lib/types';
+import {
+  colorForNote,
+  loadGraphSettings,
+  localGraphNoteIds,
+  matchesGraphQuery,
+  noteEdges,
+  resetGraphSettings,
+  saveGraphSettings,
+  type GraphEdge,
+  type GraphSettings,
+  type RenderGraphNode,
+} from '../lib/graph';
 import { useI18n } from '../app/useI18n';
+import { errorText, useToast } from '../app/ToastContext';
 import { EmptyState } from '../components/EmptyState';
-import { Button } from '../ui';
+import { GraphSettingsPanel } from '../features/graph/GraphSettingsPanel';
+import { Button, IconButton, SelectField, Tooltip } from '../ui';
 
-interface LayoutNode extends GraphNote {
+interface LayoutNode extends RenderGraphNode {
   x: number;
   y: number;
   vx: number;
   vy: number;
 }
 
-interface LayoutEdge {
-  source: string;
-  target: string;
-}
-
-function useGraphData(notes: GraphNote[]) {
-  return useMemo(() => {
-    const edges: LayoutEdge[] = [];
-    const seen = new Set<string>();
-    for (const note of notes) {
-      for (const raw of note.links ?? []) {
-        const target = resolveWikiLink(raw, notes, note.category_path);
-        if (!target || target.note_id === note.note_id) continue;
-        const key = `${note.note_id}>${target.note_id}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        edges.push({ source: note.note_id, target: target.note_id });
-      }
-    }
-    return edges;
-  }, [notes]);
+interface ContextMenuState {
+  x: number;
+  y: number;
+  node: RenderGraphNode;
 }
 
 function GraphCanvas({
-  notes,
+  nodes: sourceNodes,
   edges,
-  onOpenNote,
+  settings,
+  rootId,
+  playKey,
+  onOpenNode,
+  onContextMenuNode,
 }: {
-  notes: GraphNote[];
-  edges: LayoutEdge[];
-  onOpenNote: (noteId: string) => void;
+  nodes: RenderGraphNode[];
+  edges: GraphEdge[];
+  settings: GraphSettings;
+  rootId: string | null;
+  playKey: number;
+  onOpenNode: (node: RenderGraphNode) => void;
+  onContextMenuNode: (node: RenderGraphNode | null, x: number, y: number) => void;
 }) {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const nodesRef = useRef<LayoutNode[]>([]);
   const viewRef = useRef({ scale: 1, x: 0, y: 0 });
+  const drawRef = useRef<() => void>(() => {});
+  const hoverIdRef = useRef<string | null>(null);
+  const animRef = useRef({ progress: 1, raf: 0 });
+  const fitRef = useRef({ structureKey: '', sizeKey: '' });
+  const sourceNodesRef = useRef(sourceNodes);
+  const edgesRef = useRef(edges);
+  const onOpenNodeRef = useRef(onOpenNode);
+  const onContextMenuRef = useRef(onContextMenuNode);
   const [size, setSize] = useState({ width: 0, height: 0 });
+
+  sourceNodesRef.current = sourceNodes;
+  edgesRef.current = edges;
+  onOpenNodeRef.current = onOpenNode;
+  onContextMenuRef.current = onContextMenuNode;
+
+  const structureKey = useMemo(
+    () =>
+      `${sourceNodes
+        .map((node) => node.id)
+        .sort()
+        .join('|')}#${edges.map((edge) => `${edge.kind}:${edge.source}>${edge.target}`).join('|')}`,
+    [sourceNodes, edges],
+  );
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -65,20 +92,28 @@ function GraphCanvas({
     return () => observer.disconnect();
   }, []);
 
+  // 布局：节点 / 边或力度设置变化时重新运行力导向模拟。
   useEffect(() => {
-    const count = Math.max(notes.length, 1);
-    const radius = Math.min(260, 90 + count * 4);
-    const nodes: LayoutNode[] = notes.map((note, index) => {
+    if (!size.width || !size.height) return;
+    const nodes: LayoutNode[] = sourceNodesRef.current.map((node, index, list) => {
+      const count = Math.max(list.length, 1);
+      const radius = Math.min(260, 90 + count * 4);
       const angle = (index / count) * Math.PI * 2;
       return {
-        ...note,
+        ...node,
         x: Math.cos(angle) * radius + (index % 3) * 8,
         y: Math.sin(angle) * radius + (index % 5) * 6,
         vx: 0,
         vy: 0,
       };
     });
-    const byId = new Map(nodes.map((node) => [node.note_id, node]));
+    const edgeList = edgesRef.current;
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+
+    const repel = 1600 * (settings.repelForce / 100);
+    const attraction = 0.012 * (settings.linkForce / 100);
+    const center = 0.0015 * (settings.centerForce / 100);
+    const linkDistance = settings.linkDistance;
 
     for (let tick = 0; tick < 260; tick += 1) {
       for (let i = 0; i < nodes.length; i += 1) {
@@ -88,8 +123,8 @@ function GraphCanvas({
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const dist2 = Math.max(dx * dx + dy * dy, 40);
-          const force = 1600 / dist2;
           const dist = Math.sqrt(dist2);
+          const force = repel / dist2;
           const fx = (dx / dist) * force;
           const fy = (dy / dist) * force;
           a.vx -= fx;
@@ -98,24 +133,26 @@ function GraphCanvas({
           b.vy += fy;
         }
       }
-      for (const edge of edges) {
-        const a = byId.get(edge.source);
-        const b = byId.get(edge.target);
-        if (!a || !b) continue;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.max(Math.hypot(dx, dy), 1);
-        const force = (dist - 110) * 0.012;
-        const fx = (dx / dist) * force;
-        const fy = (dy / dist) * force;
-        a.vx += fx;
-        a.vy += fy;
-        b.vx -= fx;
-        b.vy -= fy;
+      if (attraction > 0) {
+        for (const edge of edgeList) {
+          const a = byId.get(edge.source);
+          const b = byId.get(edge.target);
+          if (!a || !b) continue;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.max(Math.hypot(dx, dy), 1);
+          const force = (dist - linkDistance) * attraction;
+          const fx = (dx / dist) * force;
+          const fy = (dy / dist) * force;
+          a.vx += fx;
+          a.vy += fy;
+          b.vx -= fx;
+          b.vy -= fy;
+        }
       }
       for (const node of nodes) {
-        node.vx -= node.x * 0.0015;
-        node.vy -= node.y * 0.0015;
+        node.vx -= node.x * center;
+        node.vy -= node.y * center;
         node.vx *= 0.82;
         node.vy *= 0.82;
         node.x += node.vx;
@@ -123,21 +160,52 @@ function GraphCanvas({
       }
     }
 
-    const minX = Math.min(...nodes.map((node) => node.x));
-    const maxX = Math.max(...nodes.map((node) => node.x));
-    const minY = Math.min(...nodes.map((node) => node.y));
-    const maxY = Math.max(...nodes.map((node) => node.y));
-    const width = Math.max(size.width - 80, 120);
-    const height = Math.max(size.height - 80, 120);
-    const scale = Math.min(width / Math.max(maxX - minX, 1), height / Math.max(maxY - minY, 1), 1.4);
-    viewRef.current = {
-      scale,
-      x: size.width / 2 - ((minX + maxX) / 2) * scale,
-      y: size.height / 2 - ((minY + maxY) / 2) * scale,
-    };
-    nodesRef.current = nodes;
-  }, [notes, edges, size.width, size.height]);
+    if (!nodes.length) {
+      nodesRef.current = [];
+    } else {
+      nodesRef.current = nodes;
+      const minX = Math.min(...nodes.map((node) => node.x));
+      const maxX = Math.max(...nodes.map((node) => node.x));
+      const minY = Math.min(...nodes.map((node) => node.y));
+      const maxY = Math.max(...nodes.map((node) => node.y));
+      const width = Math.max(size.width - 80, 120);
+      const height = Math.max(size.height - 80, 120);
+      const scale = Math.min(
+        width / Math.max(maxX - minX, 1),
+        height / Math.max(maxY - minY, 1),
+        1.4,
+      );
+      const sizeKey = `${size.width}x${size.height}`;
+      if (fitRef.current.structureKey !== structureKey || fitRef.current.sizeKey !== sizeKey) {
+        viewRef.current = {
+          scale,
+          x: size.width / 2 - ((minX + maxX) / 2) * scale,
+          y: size.height / 2 - ((minY + maxY) / 2) * scale,
+        };
+      }
+    }
 
+    const sizeKey = `${size.width}x${size.height}`;
+    if (fitRef.current.structureKey !== structureKey) {
+      if (animRef.current.raf) cancelAnimationFrame(animRef.current.raf);
+      animRef.current = { progress: 1, raf: 0 };
+      hoverIdRef.current = null;
+    }
+    fitRef.current = { ...fitRef.current, structureKey, sizeKey };
+
+    // 首次挂载 / 布局完成后立即重绘（drawRef 在当前提交后更新）。
+    window.requestAnimationFrame(() => drawRef.current());
+  }, [
+    structureKey,
+    size.width,
+    size.height,
+    settings.centerForce,
+    settings.repelForce,
+    settings.linkForce,
+    settings.linkDistance,
+  ]);
+
+  // 绘制：合并最新节点元数据（颜色 / 标题 / 度数）并更新画布。
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !size.width || !size.height) return undefined;
@@ -148,63 +216,190 @@ function GraphCanvas({
     canvas.height = size.height * dpr;
     canvas.style.width = `${size.width}px`;
     canvas.style.height = `${size.height}px`;
+
+    const sourceById = new Map(sourceNodes.map((node) => [node.id, node]));
+    for (const node of nodesRef.current) {
+      const source = sourceById.get(node.id);
+      if (source) Object.assign(node, source);
+    }
+
     const styles = getComputedStyle(document.documentElement);
     const accent = styles.getPropertyValue('--accent').trim() || '#0a84ff';
+    const tagColor = styles.getPropertyValue('--success').trim() || '#34c759';
+    const attachmentColor = styles.getPropertyValue('--warning').trim() || '#ff9f0a';
     const label = styles.getPropertyValue('--label').trim() || '#111';
     const subtle = styles.getPropertyValue('--separator').trim() || 'rgba(0,0,0,.15)';
-    const byId = new Map(nodesRef.current.map((node) => [node.note_id, node]));
+    const byId = new Map(nodesRef.current.map((node) => [node.id, node]));
+
+    function animationCutoff(): number | null {
+      const progress = animRef.current.progress;
+      if (progress >= 1) return null;
+      const values = nodesRef.current.map((node) => node.created_at || 0);
+      if (!values.length) return null;
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      if (max <= min) return max;
+      return min + (max - min) * progress;
+    }
+
+    function nodeRadius(node: RenderGraphNode, scale: number) {
+      const base = (3.5 + Math.sqrt(Math.max(node.degree, 0)) * 2.4) * (settings.nodeSize / 100);
+      return Math.max(2, base / Math.sqrt(scale));
+    }
 
     function draw() {
-      if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, size.width, size.height);
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx!.clearRect(0, 0, size.width, size.height);
+      const nodes = nodesRef.current;
+      if (!nodes.length) return;
+      const cutoff = animationCutoff();
+      const visibleIds = new Set<string>();
+      for (const node of nodes) {
+        if (cutoff === null || (node.created_at || 0) <= cutoff) visibleIds.add(node.id);
+      }
       const view = viewRef.current;
-      ctx.save();
-      ctx.translate(view.x, view.y);
-      ctx.scale(view.scale, view.scale);
-      ctx.strokeStyle = subtle;
-      ctx.lineWidth = 1 / view.scale;
+      const hoverId = hoverIdRef.current;
+      const highlighted = new Set<string>();
+      if (hoverId) {
+        highlighted.add(hoverId);
+        for (const edge of edges) {
+          if (edge.source === hoverId) highlighted.add(edge.target);
+          if (edge.target === hoverId) highlighted.add(edge.source);
+        }
+      }
+
+      ctx!.save();
+      ctx!.translate(view.x, view.y);
+      ctx!.scale(view.scale, view.scale);
+
+      const baseLineWidth = settings.linkThickness / 100 / view.scale;
+      const arrowSize = 7 / view.scale;
       for (const edge of edges) {
+        if (!visibleIds.has(edge.source) || !visibleIds.has(edge.target)) continue;
         const a = byId.get(edge.source);
         const b = byId.get(edge.target);
         if (!a || !b) continue;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.max(Math.hypot(dx, dy), 0.01);
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const ra = nodeRadius(a, view.scale);
+        const rb = nodeRadius(b, view.scale);
+        const isHighlight = hoverId ? edge.source === hoverId || edge.target === hoverId : false;
+        const dim = hoverId ? !isHighlight : false;
+        const endRadius = rb + (settings.arrows ? arrowSize : 0);
+        const startX = a.x + ux * ra;
+        const startY = a.y + uy * ra;
+        const endX = b.x - ux * endRadius;
+        const endY = b.y - uy * endRadius;
+
+        ctx!.globalAlpha = dim ? 0.16 : 1;
+        ctx!.strokeStyle = isHighlight ? accent : subtle;
+        ctx!.lineWidth = baseLineWidth * (isHighlight ? 1.8 : 1);
+        ctx!.beginPath();
+        ctx!.moveTo(startX, startY);
+        ctx!.lineTo(endX, endY);
+        ctx!.stroke();
+
+        if (settings.arrows) {
+          const tipX = b.x - ux * rb;
+          const tipY = b.y - uy * rb;
+          const bx = tipX - ux * arrowSize;
+          const by = tipY - uy * arrowSize;
+          const px = -uy * arrowSize * 0.48;
+          const py = ux * arrowSize * 0.48;
+          ctx!.fillStyle = isHighlight ? accent : subtle;
+          ctx!.beginPath();
+          ctx!.moveTo(tipX, tipY);
+          ctx!.lineTo(bx + px, by + py);
+          ctx!.lineTo(bx - px, by - py);
+          ctx!.closePath();
+          ctx!.fill();
+        }
       }
-      ctx.font = `${11 / view.scale}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
-      ctx.textBaseline = 'middle';
-      for (const node of nodesRef.current) {
-        ctx.beginPath();
-        ctx.fillStyle = accent;
-        ctx.arc(node.x, node.y, 5 / Math.sqrt(view.scale), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = label;
-        ctx.fillText(node.title.slice(0, 24), node.x + 9 / view.scale, node.y);
+
+      ctx!.textBaseline = 'middle';
+      ctx!.font = `${11 / view.scale}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+      for (const node of nodes) {
+        if (!visibleIds.has(node.id)) continue;
+        const dim = hoverId ? !highlighted.has(node.id) : false;
+        ctx!.globalAlpha = dim ? 0.2 : 1;
+        const r = nodeRadius(node, view.scale);
+        const fill =
+          node.kind === 'tag'
+            ? tagColor
+            : node.kind === 'attachment'
+              ? attachmentColor
+              : node.color || accent;
+        ctx!.beginPath();
+        ctx!.fillStyle = fill;
+        ctx!.arc(node.x, node.y, r, 0, Math.PI * 2);
+        ctx!.fill();
+        if (rootId === node.id) {
+          ctx!.beginPath();
+          ctx!.strokeStyle = accent;
+          ctx!.lineWidth = 2 / view.scale;
+          ctx!.arc(node.x, node.y, r + 3 / view.scale, 0, Math.PI * 2);
+          ctx!.stroke();
+        }
+        ctx!.globalAlpha = (dim ? 0.25 : 1) * (settings.textOpacity / 100);
+        if (settings.textOpacity > 0) {
+          ctx!.fillStyle = label;
+          const text = node.label.length > 28 ? `${node.label.slice(0, 27)}…` : node.label;
+          ctx!.fillText(text, node.x + r + 5 / view.scale, node.y);
+        }
       }
-      ctx.restore();
+      ctx!.globalAlpha = 1;
+      ctx!.restore();
     }
+
+    drawRef.current = draw;
     draw();
+    return undefined;
+  }, [sourceNodes, edges, settings, rootId, size.width, size.height]);
 
-    function onWheel(event: WheelEvent) {
-      event.preventDefault();
-      const rect = canvas!.getBoundingClientRect();
-      const px = event.clientX - rect.left;
-      const py = event.clientY - rect.top;
-      const view = viewRef.current;
-      const prev = view.scale;
-      const scale = Math.min(3.5, Math.max(0.25, prev * (event.deltaY < 0 ? 1.12 : 0.89)));
-      view.x = px - ((px - view.x) / prev) * scale;
-      view.y = py - ((py - view.y) / prev) * scale;
-      view.scale = scale;
-      draw();
+  // 生长动画：按创建时间依次显示节点。
+  useEffect(() => {
+    if (!playKey) return undefined;
+    const nodes = nodesRef.current;
+    if (!nodes.length) return undefined;
+    const values = nodes.map((node) => node.created_at || 0);
+    if (Math.max(...values) <= Math.min(...values)) {
+      animRef.current.progress = 1;
+      drawRef.current();
+      return undefined;
     }
-    canvas.addEventListener('wheel', onWheel, { passive: false });
+    if (animRef.current.raf) cancelAnimationFrame(animRef.current.raf);
+    animRef.current.progress = 0;
+    const start = performance.now();
+    const duration = 2400;
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      animRef.current.progress = progress;
+      drawRef.current();
+      if (progress < 1) {
+        animRef.current.raf = requestAnimationFrame(step);
+      } else {
+        animRef.current.raf = 0;
+        animRef.current.progress = 1;
+        drawRef.current();
+      }
+    };
+    animRef.current.raf = requestAnimationFrame(step);
+    return () => {
+      if (animRef.current.raf) {
+        cancelAnimationFrame(animRef.current.raf);
+        animRef.current.raf = 0;
+      }
+    };
+  }, [playKey]);
 
-    let dragging = false;
-    let moved = false;
-    let last = { x: 0, y: 0 };
+  // 交互：悬停高亮、点击打开、右键菜单、滚轮与键盘缩放 / 平移。
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+
     function toWorld(clientX: number, clientY: number) {
       const rect = canvas!.getBoundingClientRect();
       const view = viewRef.current;
@@ -213,90 +408,664 @@ function GraphCanvas({
         y: (clientY - rect.top - view.y) / view.scale,
       };
     }
+
+    function findNode(clientX: number, clientY: number): LayoutNode | null {
+      const point = toWorld(clientX, clientY);
+      const view = viewRef.current;
+      const progress = animRef.current.progress;
+      const values = nodesRef.current.map((node) => node.created_at || 0);
+      let cutoff: number | null = null;
+      if (progress < 1 && values.length) {
+        const min = Math.min(...values);
+        const max = Math.max(...values);
+        cutoff = max <= min ? max : min + (max - min) * progress;
+      }
+      let best: LayoutNode | null = null;
+      let bestDistance = Infinity;
+      for (const node of nodesRef.current) {
+        if (cutoff !== null && (node.created_at || 0) > cutoff) continue;
+        const r = Math.max(
+          8 / view.scale,
+          ((3.5 + Math.sqrt(Math.max(node.degree, 0)) * 2.4) * (settings.nodeSize / 100)) /
+            Math.sqrt(view.scale),
+        );
+        const distance = Math.hypot(node.x - point.x, node.y - point.y);
+        if (distance <= r * 1.4 && distance < bestDistance) {
+          best = node;
+          bestDistance = distance;
+        }
+      }
+      return best;
+    }
+
+    function updateHover(clientX: number, clientY: number, dragging: boolean) {
+      const hit = dragging ? null : findNode(clientX, clientY);
+      const nextId = hit?.id ?? null;
+      canvas!.style.cursor = dragging ? 'grabbing' : hit && hit.kind !== 'tag' ? 'pointer' : 'grab';
+      if (hoverIdRef.current !== nextId) {
+        hoverIdRef.current = nextId;
+        drawRef.current();
+      }
+    }
+
+    let dragging = false;
+    let moved = false;
+    let last = { x: 0, y: 0 };
+
     function onPointerDown(event: PointerEvent) {
+      if (event.button !== 0) return;
+      canvas!.focus();
       dragging = true;
       moved = false;
       last = { x: event.clientX, y: event.clientY };
       canvas!.setPointerCapture(event.pointerId);
+      canvas!.style.cursor = 'grabbing';
+      if (hoverIdRef.current !== null) {
+        hoverIdRef.current = null;
+        drawRef.current();
+      }
+      onContextMenuRef.current(null, event.clientX, event.clientY);
     }
+
     function onPointerMove(event: PointerEvent) {
-      if (!dragging) return;
-      const dx = event.clientX - last.x;
-      const dy = event.clientY - last.y;
-      if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
-      viewRef.current.x += dx;
-      viewRef.current.y += dy;
-      last = { x: event.clientX, y: event.clientY };
-      draw();
+      if (dragging) {
+        const dx = event.clientX - last.x;
+        const dy = event.clientY - last.y;
+        if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
+        viewRef.current.x += dx;
+        viewRef.current.y += dy;
+        last = { x: event.clientX, y: event.clientY };
+        drawRef.current();
+        return;
+      }
+      updateHover(event.clientX, event.clientY, false);
     }
+
     function onPointerUp(event: PointerEvent) {
       if (!dragging) return;
       dragging = false;
-      if (moved) return;
-      const point = toWorld(event.clientX, event.clientY);
-      const hit = nodesRef.current.find(
-        (node) => Math.hypot(node.x - point.x, node.y - point.y) < 12 / viewRef.current.scale,
-      );
-      if (hit) onOpenNote(hit.note_id);
+      try {
+        canvas!.releasePointerCapture(event.pointerId);
+      } catch {
+        // 指针可能已释放
+      }
+      if (moved) {
+        updateHover(event.clientX, event.clientY, false);
+        return;
+      }
+      const hit = findNode(event.clientX, event.clientY);
+      canvas!.style.cursor = hit && hit.kind !== 'tag' ? 'pointer' : 'grab';
+      if (hit && hit.kind !== 'tag') onOpenNodeRef.current(hit);
     }
+
+    function onPointerLeave() {
+      if (dragging) return;
+      if (hoverIdRef.current !== null) {
+        hoverIdRef.current = null;
+        drawRef.current();
+      }
+    }
+
+    function onWheel(event: WheelEvent) {
+      event.preventDefault();
+      const rect = canvas!.getBoundingClientRect();
+      const px = event.clientX - rect.left;
+      const py = event.clientY - rect.top;
+      const view = viewRef.current;
+      const prev = view.scale;
+      const scale = Math.min(5, Math.max(0.15, prev * (event.deltaY < 0 ? 1.12 : 0.89)));
+      view.x = px - ((px - view.x) / prev) * scale;
+      view.y = py - ((py - view.y) / prev) * scale;
+      view.scale = scale;
+      drawRef.current();
+    }
+
+    function onContextMenu(event: MouseEvent) {
+      event.preventDefault();
+      const hit = findNode(event.clientX, event.clientY);
+      if (hit && hit.kind !== 'tag') {
+        onContextMenuRef.current(hit, event.clientX, event.clientY);
+      } else {
+        onContextMenuRef.current(null, event.clientX, event.clientY);
+      }
+    }
+
+    function zoomAtCenter(factor: number) {
+      const view = viewRef.current;
+      const cx = canvas!.clientWidth / 2;
+      const cy = canvas!.clientHeight / 2;
+      const prev = view.scale;
+      const scale = Math.min(5, Math.max(0.15, prev * factor));
+      view.x = cx - ((cx - view.x) / prev) * scale;
+      view.y = cy - ((cy - view.y) / prev) * scale;
+      view.scale = scale;
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
+          return;
+        }
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const view = viewRef.current;
+      const step = event.shiftKey ? 90 : 30;
+      let changed = false;
+      switch (event.key) {
+        case '+':
+        case '=':
+          zoomAtCenter(1.15);
+          changed = true;
+          break;
+        case '-':
+        case '_':
+          zoomAtCenter(0.87);
+          changed = true;
+          break;
+        case 'ArrowLeft':
+          view.x += step;
+          changed = true;
+          break;
+        case 'ArrowRight':
+          view.x -= step;
+          changed = true;
+          break;
+        case 'ArrowUp':
+          view.y += step;
+          changed = true;
+          break;
+        case 'ArrowDown':
+          view.y -= step;
+          changed = true;
+          break;
+        default:
+          break;
+      }
+      if (changed) {
+        event.preventDefault();
+        drawRef.current();
+      }
+    }
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointerleave', onPointerLeave);
+    canvas.addEventListener('contextmenu', onContextMenu);
+    window.addEventListener('keydown', onKeyDown);
+    canvas.style.cursor = 'grab';
     return () => {
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
+      canvas.removeEventListener('contextmenu', onContextMenu);
+      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [edges, size.width, size.height, notes, onOpenNote]);
+  }, [settings.nodeSize]);
 
   return (
     <div className="graph-canvas-wrap" ref={wrapRef}>
-      <canvas ref={canvasRef} className="graph-canvas" />
+      <canvas ref={canvasRef} className="graph-canvas" tabIndex={0} aria-label={t('双链图谱')} />
     </div>
   );
 }
 
 export function GraphPage() {
   const { t } = useI18n();
+  const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [settings, setSettings] = useState<GraphSettings>(() => loadGraphSettings());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [playKey, setPlayKey] = useState(0);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+
+  useEffect(() => {
+    saveGraphSettings(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    if (!contextMenu) return undefined;
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest('.graph-context-menu')) return;
+      setContextMenu(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setContextMenu(null);
+    };
+    const close = () => setContextMenu(null);
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    document.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      document.removeEventListener('scroll', close, true);
+    };
+  }, [contextMenu]);
+
   const graphQuery = useQuery({
     queryKey: ['graph'],
     queryFn: () => api.getGraph(),
     staleTime: 30_000,
   });
   const notes = graphQuery.data?.notes ?? [];
-  const edges = useGraphData(notes);
+
+  const filesQuery = useQuery({
+    queryKey: ['files'],
+    queryFn: () => api.listFiles(),
+    enabled: settings.showAttachments,
+    staleTime: 30_000,
+  });
+  const filesById = useMemo(
+    () => new Map((filesQuery.data?.items ?? []).map((item: FileItem) => [item.file_id, item])),
+    [filesQuery.data],
+  );
+
+  // 图谱按笔记本拆分：只展示所选笔记本的节点与边，双链也只在该笔记本内解析。
+  const categories = useMemo(() => {
+    const paths = new Set(notes.map((note) => note.category_path ?? ''));
+    return [...paths].sort((a, b) => {
+      if (!a) return 1;
+      if (!b) return -1;
+      return a.localeCompare(b, 'zh-CN');
+    });
+  }, [notes]);
+
+  const localNoteId = searchParams.get('local') ?? '';
+  const localRoot = useMemo(
+    () => (localNoteId ? notes.find((note) => note.note_id === localNoteId) : undefined),
+    [notes, localNoteId],
+  );
+  const requestedDir = searchParams.get('dir');
+  const selectedDir = localRoot
+    ? localRoot.category_path ?? ''
+    : requestedDir !== null && categories.includes(requestedDir)
+      ? requestedDir
+      : categories[0] ?? '';
+
+  useEffect(() => {
+    if (graphQuery.isLoading || !localNoteId || localRoot) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('local');
+    setSearchParams(next, { replace: true });
+  }, [graphQuery.isLoading, localNoteId, localRoot, searchParams, setSearchParams]);
+
+  const notebookNotes = useMemo(
+    () => notes.filter((note) => (note.category_path ?? '') === selectedDir),
+    [notes, selectedDir],
+  );
+  const noteLinkEdges = useMemo(() => noteEdges(notebookNotes), [notebookNotes]);
+  const neighborCount = useMemo(() => {
+    const neighbors = new Map<string, Set<string>>();
+    for (const edge of noteLinkEdges) {
+      if (!neighbors.has(edge.source)) neighbors.set(edge.source, new Set());
+      if (!neighbors.has(edge.target)) neighbors.set(edge.target, new Set());
+      neighbors.get(edge.source)!.add(edge.target);
+      neighbors.get(edge.target)!.add(edge.source);
+    }
+    return new Map([...neighbors].map(([id, set]) => [id, set.size]));
+  }, [noteLinkEdges]);
+
+  const visibleNotes = useMemo(() => {
+    const localIds = localRoot
+      ? localGraphNoteIds(localRoot.note_id, noteLinkEdges, settings.localDepth)
+      : null;
+    return notebookNotes.filter((note) => {
+      if (localIds && !localIds.has(note.note_id)) return false;
+      const isRoot = localRoot?.note_id === note.note_id;
+      if (!settings.showOrphans && !isRoot && (neighborCount.get(note.note_id) ?? 0) === 0) {
+        return false;
+      }
+      return matchesGraphQuery(note, settings.search);
+    });
+  }, [
+    notebookNotes,
+    localRoot,
+    noteLinkEdges,
+    settings.localDepth,
+    settings.showOrphans,
+    settings.search,
+    neighborCount,
+  ]);
+
+  const visibleIds = useMemo(() => new Set(visibleNotes.map((note) => note.note_id)), [visibleNotes]);
+  const visibleLinkEdges = useMemo(
+    () => noteLinkEdges.filter((edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target)),
+    [noteLinkEdges, visibleIds],
+  );
+
+  const { nodes, edges } = useMemo(() => {
+    const nextNodes: RenderGraphNode[] = [];
+    const nextEdges: GraphEdge[] = [];
+    const noteNodes = new Map<string, RenderGraphNode>();
+    for (const note of visibleNotes) {
+      const node: RenderGraphNode = {
+        id: note.note_id,
+        kind: 'note',
+        label: note.title || t('无标题文档'),
+        note,
+        color: colorForNote(note, settings.colorGroups) ?? '',
+        created_at: note.created_at ?? 0,
+        degree: 0,
+      };
+      nextNodes.push(node);
+      noteNodes.set(note.note_id, node);
+    }
+    for (const edge of visibleLinkEdges) {
+      nextEdges.push(edge);
+      const source = noteNodes.get(edge.source);
+      const target = noteNodes.get(edge.target);
+      if (source) source.degree += 1;
+      if (target) target.degree += 1;
+    }
+    if (settings.showTags) {
+      const tagNodes = new Map<string, { node: RenderGraphNode; notes: Set<string> }>();
+      for (const note of visibleNotes) {
+        for (const rawTag of note.tags ?? []) {
+          const tag = rawTag.trim();
+          if (!tag) continue;
+          const key = tag.toLocaleLowerCase();
+          let entry = tagNodes.get(key);
+          if (!entry) {
+            const node: RenderGraphNode = {
+              id: `tag:${key}`,
+              kind: 'tag',
+              label: `#${tag}`,
+              color: '',
+              created_at: note.created_at ?? 0,
+              degree: 0,
+            };
+            entry = { node, notes: new Set() };
+            tagNodes.set(key, entry);
+            nextNodes.push(node);
+          } else {
+            entry.node.created_at = Math.min(entry.node.created_at, note.created_at ?? 0);
+          }
+          if (entry.notes.has(note.note_id)) continue;
+          entry.notes.add(note.note_id);
+          nextEdges.push({ source: note.note_id, target: entry.node.id, kind: 'tag' });
+          entry.node.degree += 1;
+          const noteNode = noteNodes.get(note.note_id);
+          if (noteNode) noteNode.degree += 1;
+        }
+      }
+    }
+    if (settings.showAttachments) {
+      const fileNodes = new Map<string, RenderGraphNode>();
+      for (const note of visibleNotes) {
+        for (const fileId of note.files ?? []) {
+          const item = filesById.get(fileId);
+          if (!item) continue;
+          let node = fileNodes.get(fileId);
+          if (!node) {
+            node = {
+              id: `file:${fileId}`,
+              kind: 'attachment',
+              label: item.filename || t('附件'),
+              fileId,
+              color: '',
+              created_at: item.created_at ?? 0,
+              degree: 0,
+            };
+            fileNodes.set(fileId, node);
+            nextNodes.push(node);
+          }
+          const edgeKey = `${note.note_id}>${node.id}`;
+          if (nextEdges.some((edge) => edge.kind === 'attachment' && `${edge.source}>${edge.target}` === edgeKey)) {
+            continue;
+          }
+          nextEdges.push({ source: note.note_id, target: node.id, kind: 'attachment' });
+          node.degree += 1;
+          const noteNode = noteNodes.get(note.note_id);
+          if (noteNode) noteNode.degree += 1;
+        }
+      }
+    }
+    return { nodes: nextNodes, edges: nextEdges };
+  }, [visibleNotes, visibleLinkEdges, settings.showTags, settings.showAttachments, settings.colorGroups, filesById, t]);
+
+  const updateSettings = useCallback((patch: Partial<GraphSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const resetSettings = useCallback(() => {
+    setSettings(resetGraphSettings());
+  }, []);
+
+  const selectNotebook = useCallback(
+    (dir: string) => {
+      const next = new URLSearchParams(searchParams);
+      next.set('dir', dir);
+      next.delete('local');
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+
+  const exitLocalGraph = useCallback(() => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('local');
+    if (localRoot) next.set('dir', localRoot.category_path);
+    setSearchParams(next, { replace: true });
+  }, [localRoot, searchParams, setSearchParams]);
+
+  const openNote = useCallback(
+    (note: GraphNote) => {
+      const dir = note.category_path ? `?dir=${encodeURIComponent(note.category_path)}` : '';
+      navigate(`/notes/${note.note_id}${dir}`);
+    },
+    [navigate],
+  );
+
+  const openNode = useCallback(
+    (node: RenderGraphNode) => {
+      if (node.kind === 'note' && node.note) {
+        openNote(node.note);
+      } else if (node.kind === 'attachment' && node.fileId) {
+        navigate(`/files/${encodeURIComponent(node.fileId)}`);
+      }
+    },
+    [navigate, openNote],
+  );
+
+  const openLocalGraph = useCallback(
+    (note: GraphNote) => {
+      const next = new URLSearchParams();
+      if (note.category_path) next.set('dir', note.category_path);
+      next.set('local', note.note_id);
+      navigate(`/graph?${next.toString()}`);
+    },
+    [navigate],
+  );
+
+  const copyWikiLink = useCallback(
+    async (note: GraphNote) => {
+      try {
+        await navigator.clipboard.writeText(`[[${note.title || t('无标题文档')}]]`);
+        toast(t('已复制双链'));
+      } catch (err) {
+        toast(t('复制失败：{msg}', { msg: errorText(err) }), 'error');
+      }
+    },
+    [t, toast],
+  );
+
+  const handleContextMenuNode = useCallback((node: RenderGraphNode | null, x: number, y: number) => {
+    if (!node) {
+      setContextMenu(null);
+      return;
+    }
+    setContextMenu({ x, y, node });
+  }, []);
+
+  const noteCount = visibleNotes.length;
+  const linkCount = visibleLinkEdges.length;
+  const menuLeft = contextMenu ? Math.max(8, Math.min(contextMenu.x, window.innerWidth - 190)) : 0;
+  const menuTop = contextMenu ? Math.max(8, Math.min(contextMenu.y, window.innerHeight - 150)) : 0;
 
   return (
     <div className="graph-page">
       <div className="graph-head">
         <div>
-          <h1>{t('双链图谱')}</h1>
+          <h1>{localRoot ? t('局部关系图') : t('双链图谱')}</h1>
           <p className="caption">
-            {t('{notes} 篇笔记 · {links} 条双链', { notes: notes.length, links: edges.length })}
+            {localRoot && (
+              <>
+                {localRoot.title || t('无标题文档')}
+                {' · '}
+                {t('深度')} {settings.localDepth}
+                {' · '}
+              </>
+            )}
+            {!localRoot && categories.length > 0 && (
+              <>
+                {selectedDir || t('未分类')}
+                {' · '}
+              </>
+            )}
+            {t('{notes} 篇笔记 · {links} 条双链', { notes: noteCount, links: linkCount })}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => void graphQuery.refetch()}
-          disabled={graphQuery.isFetching}
-        >
-          <RefreshCw size={14} /> {t('刷新')}
-        </Button>
+        <div className="graph-head-actions">
+          {localRoot && (
+            <Button type="button" variant="secondary" size="sm" onClick={exitLocalGraph}>
+              {t('返回完整图谱')}
+            </Button>
+          )}
+          {categories.length > 0 && (
+            <SelectField
+              aria-label={t('选择笔记本')}
+              value={selectedDir}
+              onChange={(event) => selectNotebook(event.target.value)}
+              style={{ minWidth: 160 }}
+            >
+              {categories.map((category) => (
+                <option key={category} value={category}>
+                  {category || t('未分类')}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          <Tooltip title={t('图谱设置')} side="bottom">
+            <IconButton
+              label={t('图谱设置')}
+              onClick={() => setSettingsOpen((open) => !open)}
+            >
+              <SettingsGlyph size={15} />
+            </IconButton>
+          </Tooltip>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void graphQuery.refetch()}
+            disabled={graphQuery.isFetching}
+          >
+            <RefreshCw size={14} /> {t('刷新')}
+          </Button>
+        </div>
       </div>
+
+      <GraphSettingsPanel
+        open={settingsOpen}
+        settings={settings}
+        localMode={!!localRoot}
+        onChange={updateSettings}
+        onReset={resetSettings}
+        onPlayAnimation={() => setPlayKey((key) => key + 1)}
+        onClose={() => setSettingsOpen(false)}
+      />
+
       {graphQuery.isLoading ? (
         <div className="graph-empty">
           <p className="caption">{t('加载中…')}</p>
         </div>
-      ) : notes.length === 0 ? (
+      ) : categories.length === 0 ? (
         <div className="graph-empty">
-          <EmptyState title={t('还没有笔记')} hint={t('在笔记里用 [[标题]] 建立双链。')} />
+          <EmptyState title={t('还没有笔记')} hint={t('在当前笔记本内用 [[标题]] 建立双链。')} />
+        </div>
+      ) : nodes.length === 0 ? (
+        <div className="graph-empty">
+          <EmptyState title={t('没有匹配的笔记')} hint={t('调整筛选条件或搜索词。')} />
         </div>
       ) : (
-        <GraphCanvas notes={notes} edges={edges} onOpenNote={(id) => navigate(`/notes/${id}`)} />
+        <GraphCanvas
+          nodes={nodes}
+          edges={edges}
+          settings={settings}
+          rootId={localRoot?.note_id ?? null}
+          playKey={playKey}
+          onOpenNode={openNode}
+          onContextMenuNode={handleContextMenuNode}
+        />
+      )}
+
+      {contextMenu && (
+        <div
+          className="graph-context-menu"
+          style={{ left: menuLeft, top: menuTop }}
+          role="menu"
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          {contextMenu.node.kind === 'note' && contextMenu.node.note ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const note = contextMenu.node.note!;
+                  setContextMenu(null);
+                  openNote(note);
+                }}
+              >
+                {t('打开笔记')}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const note = contextMenu.node.note!;
+                  setContextMenu(null);
+                  openLocalGraph(note);
+                }}
+              >
+                {t('查看局部关系图')}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const note = contextMenu.node.note!;
+                  setContextMenu(null);
+                  void copyWikiLink(note);
+                }}
+              >
+                {t('复制双链')}
+              </button>
+            </>
+          ) : contextMenu.node.kind === 'attachment' && contextMenu.node.fileId ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const fileId = contextMenu.node.fileId!;
+                setContextMenu(null);
+                navigate(`/files/${encodeURIComponent(fileId)}`);
+              }}
+            >
+              {t('打开附件')}
+            </button>
+          ) : null}
+        </div>
       )}
     </div>
   );

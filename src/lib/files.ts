@@ -1,4 +1,5 @@
 import { api } from './api';
+import { mimeForFilename } from './embeds';
 import { ApiError } from './errors';
 import type { FileItem } from './types';
 
@@ -12,7 +13,7 @@ export const MAX_FILE_SIZE = 50 * 1024 * 1024;
 export async function uploadFile(file: File): Promise<FileItem> {
   if (!file.size) throw new ApiError(400, '不能上传空文件', 'FILE_PARAM_INVALID');
   if (file.size > MAX_FILE_SIZE) throw new ApiError(413, '文件超过 50MB', 'FILE_TOO_LARGE');
-  const content_type = file.type || 'application/octet-stream';
+  const content_type = file.type || mimeForFilename(file.name) || 'application/octet-stream';
   const presign = await api.presignFile({
     filename: file.name,
     size: file.size,

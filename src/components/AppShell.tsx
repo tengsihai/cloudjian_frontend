@@ -82,6 +82,11 @@ export function AppShell() {
   const treeParams = new URLSearchParams(location.search);
   const currentDir = treeParams.get('dir') ?? '';
   const currentShare = treeParams.get('share') ?? '';
+  // 从笔记工作台进入图谱时带上当前笔记本；图谱页已选笔记本时保留 ?dir=。
+  const graphTo =
+    section !== 'shared' && currentDir
+      ? `/graph?dir=${encodeURIComponent(currentDir)}`
+      : '/graph';
 
   const hasSplitter =
     (section === 'notes' || section === 'shared') &&
@@ -275,7 +280,7 @@ export function AppShell() {
           </Tooltip>
           <Tooltip title={rail ? t('双链图谱') : undefined}>
             <Link
-              to="/graph"
+              to={graphTo}
               className={section === 'graph' ? 'on' : ''}
               onClick={(event) => {
                 if (!canNavigate()) event.preventDefault();

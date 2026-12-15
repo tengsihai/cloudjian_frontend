@@ -644,7 +644,7 @@ export const realApi = {
     await request<null>('DELETE', `/files/${encodeURIComponent(fileId)}`);
   },
 
-  async getFileUrl(fileId: string): Promise<{
+  async getFileUrl(fileId: string, options?: { inline?: boolean }): Promise<{
     file_id: string;
     filename: string;
     size: number;
@@ -659,7 +659,9 @@ export const realApi = {
       content_type: string;
       url: string;
       expires_at: number;
-    }>('GET', `/files/${encodeURIComponent(fileId)}/url`);
+    }>('GET', `/files/${encodeURIComponent(fileId)}/url`, {
+      query: options?.inline ? { inline: '1' } : undefined,
+    });
     return res.data;
   },
 

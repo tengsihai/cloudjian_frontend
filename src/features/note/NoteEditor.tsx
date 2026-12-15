@@ -33,9 +33,11 @@ import { formatDateTime, downloadUrl, titleFromMarkdown } from '../../lib/format
 import { clampImageWidth, parseImageSrc, replaceImageWidthInMarkdown, rewriteImageMarkdownWidth } from '../../lib/imageSize';
 import { renderMarkdown } from '../../lib/markdown';
 import { hydrateMermaid } from '../../lib/mermaid';
-import { resolveWikiLink } from '../../lib/wikiLinks';
+import { backlinks, resolveWikiLink } from '../../lib/wikiLinks';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
 import { livePreview } from '../../lib/livePreview';
+import { buildMediaEmbedForFile, type EmbedKind } from '../../lib/embeds';
+import { hydrateFileMedia } from '../../lib/fileMedia';
 import { isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
 import type { EditorMode, NoteDetail } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -47,6 +49,8 @@ import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
 import { FileDrawer } from './FileDrawer';
+import { NoteBacklinksFooter } from './NoteBacklinksFooter';
+import { EmbedDialog } from './EmbedDialog';
 import { BacklinksDrawer } from './BacklinksDrawer';
 import { FindPopover } from './FindPopover';
 import { insertBlock, insertFileLink } from './editorCommands';
@@ -208,6 +212,7 @@ export function NoteEditor({
   const [versionOpen, setVersionOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
+  const [embedKind, setEmbedKind] = useState<EmbedKind | null>(null);
   const [backlinksOpen, setBacklinksOpen] = useState(false);
   const [mindMapOpen, setMindMapOpen] = useState(false);
   const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
@@ -419,6 +424,14 @@ export function NoteEditor({
   });
   const graphNotes = graphQuery.data?.notes ?? [];
   const graphNote = graphNotes.find((entry) => entry.note_id === noteId);
+  const currentCategory = graphNote?.category_path ?? note?.category_path ?? '';
+  const referencingNotes = useMemo(() => backlinks(graphNote, graphNotes), [graphNote, graphNotes]);
+  function notePathInNotebook(targetId: string, categoryPath: string) {
+    return categoryPath ? `/notes/${targetId}?dir=${encodeURIComponent(categoryPath)}` : `/notes/${targetId}`;
+  }
+  function openGraphNote(targetId: string) {
+    navigate(notePathInNotebook(targetId, currentCategory));
+  }
   const openWikiLinkRef = useRef<(target: string) => void>(() => {});
   openWikiLinkRef.current = (target: string) => {
     void (async () => {
@@ -426,8 +439,9 @@ export function NoteEditor({
       if (!notes) {
         notes = (await queryClient.fetchQuery({ queryKey: ['graph'], queryFn: () => api.getGraph() })).notes;
       }
-      const found = resolveWikiLink(target, notes, note?.category_path);
-      if (found) navigate(`/notes/${found.note_id}`);
+      // 双链只在当前笔记所在笔记本内解析，不能跨笔记本引用。
+      const found = resolveWikiLink(target, notes, currentCategory);
+      if (found) navigate(notePathInNotebook(found.note_id, found.category_path));
       else toast(t('笔记不存在'), 'error');
     })();
   };
@@ -445,6 +459,7 @@ export function NoteEditor({
     const id = window.setTimeout(() => {
       if (!previewRef.current) return;
       void hydrateAssetImages(previewRef.current, noteId);
+      void hydrateFileMedia(previewRef.current);
       mountMindMaps(previewRef.current);
       void hydrateMermaid(previewRef.current, resolvedTheme);
       if (!canEdit) return;
@@ -846,6 +861,7 @@ export function NoteEditor({
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['shares'] }),
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
       // 先把详情写进缓存：编辑器切到真实 id 时直接渲染，不会闪骨架屏。
       queryClient.setQueryData(['note', created.note_id], detail);
@@ -1361,6 +1377,7 @@ export function NoteEditor({
                 }}
                 onMindmap={() => openMindmap()}
                 onFile={() => setFileOpen(true)}
+                onEmbed={(kind) => setEmbedKind(kind)}
               />
             )}
           </div>
@@ -1398,17 +1415,21 @@ export function NoteEditor({
               </div>
             )}
             {showPreview && (
-              <div
-                ref={previewRef}
-                className="md-preview"
-                onClick={(event) => {
-                const link = (event.target as HTMLElement).closest<HTMLElement>('[data-wiki-target]');
-                if (!link) return;
-                event.preventDefault();
-                openWikiLinkRef.current(link.dataset.wikiTarget ?? '');
-              }}
-              dangerouslySetInnerHTML={{ __html: previewHtml }}
-              />
+              <div className="md-preview">
+                <div
+                  ref={previewRef}
+                  onClick={(event) => {
+                    const link = (event.target as HTMLElement).closest<HTMLElement>('[data-wiki-target]');
+                    if (!link) return;
+                    event.preventDefault();
+                    openWikiLinkRef.current(link.dataset.wikiTarget ?? '');
+                  }}
+                  dangerouslySetInnerHTML={{ __html: previewHtml }}
+                />
+                {!isLocalNew && (
+                  <NoteBacklinksFooter notes={referencingNotes} onOpenNote={openGraphNote} />
+                )}
+              </div>
             )}
             {showEdit && (
               <FindPopover
@@ -1419,6 +1440,10 @@ export function NoteEditor({
               />
             )}
           </div>
+
+          {!isLocalNew && !showPreview && (
+            <NoteBacklinksFooter notes={referencingNotes} onOpenNote={openGraphNote} />
+          )}
 
           {!canEdit && (
             <div className="editor-actions">
@@ -1542,11 +1567,19 @@ export function NoteEditor({
         loading={graphQuery.isLoading}
         onOpenNote={(id) => {
           setBacklinksOpen(false);
-          navigate(`/notes/${id}`);
+          openGraphNote(id);
         }}
         onOpenGraph={() => {
           setBacklinksOpen(false);
-          navigate('/graph');
+          navigate(graphNote ? `/graph?dir=${encodeURIComponent(graphNote.category_path)}` : '/graph');
+        }}
+        onOpenLocalGraph={() => {
+          setBacklinksOpen(false);
+          if (!graphNote) return;
+          const query = new URLSearchParams();
+          if (graphNote.category_path) query.set('dir', graphNote.category_path);
+          query.set('local', graphNote.note_id);
+          navigate(`/graph?${query.toString()}`);
         }}
         onClose={() => setBacklinksOpen(false)}
       />
@@ -1559,7 +1592,24 @@ export function NoteEditor({
           if (view) insertFileLink(view, file.filename, `/files/${file.file_id}`);
           setFileOpen(false);
         }}
+        onEmbed={(file) => {
+          const block = buildMediaEmbedForFile(file);
+          const view = viewRef.current;
+          if (block && view) insertBlock(view, block);
+          setFileOpen(false);
+        }}
         onClose={() => setFileOpen(false)}
+      />
+
+      <EmbedDialog
+        open={embedKind !== null}
+        kind={embedKind ?? 'iframe'}
+        onInsert={(markdown) => {
+          const view = viewRef.current;
+          if (view) insertBlock(view, markdown);
+          setEmbedKind(null);
+        }}
+        onClose={() => setEmbedKind(null)}
       />
 
       <MindMapModal
