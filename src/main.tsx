@@ -6,7 +6,8 @@ import App from './App';
 import { AuthProvider } from './app/AuthContext';
 import { PreferencesProvider, usePreferences } from './app/PreferencesContext';
 import { ToastProvider } from './app/ToastContext';
-import '@fontsource/noto-color-emoji/400.css';
+// 完整字体包含 COLR/CPAL 表；拆分后的 unicode-range 子集只有 SVG 表，Windows 浏览器会显示空白 / 方框。
+import '@fontsource/noto-color-emoji/emoji-400.css';
 import 'katex/dist/katex.min.css';
 import 'vitrea-ui/styles.css';
 import './index.css';
