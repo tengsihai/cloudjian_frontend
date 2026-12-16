@@ -19,6 +19,7 @@ import {
   MAX_IMAGE_BATCH,
   assetIdForUrl,
   hydrateAssetImages,
+  imageAccept,
   insertImageBlocks,
   removeImageReference,
   uploadImage,
@@ -170,6 +171,7 @@ export function NoteEditor({
   const editorWrapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const imagePickRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   // 新建笔记跳转时带 state：直接进编辑态和所见即所得，省掉再点一次「编辑」。
   const openInEditorRef = useRef(
@@ -1199,6 +1201,14 @@ export function NoteEditor({
     setMindMapEdit(null);
   }
 
+  function pickImages() {
+    if (isLocalNew) {
+      toast(t('请先输入标题保存笔记，再插入图片'), 'error');
+      return;
+    }
+    imagePickRef.current?.click();
+  }
+
   async function uploadDroppedImages(files: File[]) {
     if (!canEdit || !files.length) return;
     if (isLocalNew) {
@@ -1516,19 +1526,27 @@ export function NoteEditor({
             </div>
 
             {showEdit && (
-              <EditorToolbar
-                getView={() => viewRef.current}
-                onImage={() => {
-                  if (isLocalNew) {
-                    toast(t('请先输入标题保存笔记，再插入图片'), 'error');
-                    return;
-                  }
-                  setImageOpen(true);
-                }}
-                onMindmap={() => openMindmap()}
-                onFile={() => setFileOpen(true)}
-                onEmbed={(kind) => setEmbedKind(kind)}
-              />
+              <>
+                <EditorToolbar
+                  getView={() => viewRef.current}
+                  onImage={pickImages}
+                  onMindmap={() => openMindmap()}
+                  onFile={() => setFileOpen(true)}
+                  onEmbed={(kind) => setEmbedKind(kind)}
+                />
+                <input
+                  ref={imagePickRef}
+                  type="file"
+                  multiple
+                  hidden
+                  accept={imageAccept()}
+                  onChange={(event) => {
+                    const files = event.target.files ? Array.from(event.target.files) : [];
+                    if (files.length) void uploadDroppedImages(files);
+                    event.target.value = '';
+                  }}
+                />
+              </>
             )}
           </div>
           {statsOpen && <DocStats note={note} content={content} />}
