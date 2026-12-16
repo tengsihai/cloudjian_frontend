@@ -152,20 +152,25 @@ interface EmojiToken {
   type?: string;
   text?: string;
   autolink?: boolean;
-  tokens?: Token[];
-  titleTokens?: Token[];
-  items?: Token[];
-  header?: Token[];
-  rows?: Token[][];
+  tokens?: unknown;
+  titleTokens?: unknown;
+  items?: unknown;
+  header?: unknown;
+  rows?: unknown;
 }
 
-/** Emoji 短码只转换纯文本 token：代码、公式、HTML 与链接地址由各自 token 保护，自动链接保持原样。 */
-function convertEmojiShortcodes(tokens: Token[] | undefined) {
-  if (!tokens) return;
+/**
+ * Emoji 短码只转换纯文本 token：代码、公式、HTML 与链接地址由各自 token 保护，自动链接保持原样。
+ * 注意 token 上可能有同名的非数组字段（如表格单元格的 `header: boolean`），递归前必须判断数组。
+ */
+function convertEmojiShortcodes(tokens: unknown) {
+  if (!Array.isArray(tokens)) return;
   for (const raw of tokens) {
+    if (!raw || typeof raw !== 'object') continue;
     const token = raw as unknown as EmojiToken;
     if (token.type === 'text') {
       if (typeof token.text === 'string') token.text = replaceEmojiShortcodes(token.text);
+      convertEmojiShortcodes(token.tokens);
       continue;
     }
     if (token.type === 'link' && token.autolink) continue;
@@ -173,7 +178,7 @@ function convertEmojiShortcodes(tokens: Token[] | undefined) {
     convertEmojiShortcodes(token.titleTokens);
     convertEmojiShortcodes(token.items);
     convertEmojiShortcodes(token.header);
-    if (token.rows) for (const row of token.rows) convertEmojiShortcodes(row);
+    if (Array.isArray(token.rows)) for (const row of token.rows) convertEmojiShortcodes(row);
   }
 }
 
