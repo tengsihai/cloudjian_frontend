@@ -16,6 +16,7 @@ import { resolveAssetPreview } from './assets';
 import { clampImageWidth, parseImageSrc } from './imageSize';
 import { hydrateFileMedia } from './fileMedia';
 import { sanitizeEmbedHtml, sanitizeInlineHtml } from './markdown';
+import { CALLOUT_META, parseCalloutHeader, type CalloutType } from './callouts';
 import { parseMindMapSource, sanitizeMindMapDoc } from './mindmap';
 import { createMindMap } from './mindmapView';
 import { createCodeCopyButton } from './codeCopy';
@@ -95,6 +96,36 @@ class TextWidget extends WidgetType {
     span.className = this.className;
     span.textContent = this.text;
     return span;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class CalloutBadgeWidget extends WidgetType {
+  constructor(
+    private readonly type: CalloutType,
+    private readonly label: string,
+  ) {
+    super();
+  }
+
+  eq(other: CalloutBadgeWidget) {
+    return other.type === this.type && other.label === this.label;
+  }
+
+  toDOM() {
+    const wrap = document.createElement('span');
+    wrap.className = 'cm-lp-callout-badge';
+    wrap.appendChild(iconSvg(CALLOUT_META[this.type].icon, 14));
+    if (this.label) {
+      const text = document.createElement('span');
+      text.className = 'cm-lp-callout-label';
+      text.textContent = this.label;
+      wrap.appendChild(text);
+    }
+    return wrap;
   }
 
   ignoreEvent() {
@@ -586,6 +617,28 @@ function collectTableBlocks(lines: LineInfo[]) {
   return blocks;
 }
 
+/** 提示块：> [!TYPE] 起始，后续连续 `>` 行属于同一块；按行号索引。 */
+function collectCallouts(lines: LineInfo[]) {
+  const map = new Map<number, { type: CalloutType; start: number; end: number }>();
+  let inFence = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const text = lines[index].text;
+    if (/^\s*(```|~~~)/.test(text)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const header = parseCalloutHeader(text);
+    if (!header) continue;
+    let end = index;
+    while (end + 1 < lines.length && /^[ \t]{0,3}>/.test(lines[end + 1].text)) end += 1;
+    const info = { type: header.type, start: index + 1, end: end + 1 };
+    for (let row = index; row <= end; row += 1) map.set(row + 1, info);
+    index = end;
+  }
+  return map;
+}
+
 function collectFences(lines: LineInfo[]) {
   const ranges: Array<[number, number]> = [];
   let start: number | null = null;
@@ -842,6 +895,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   const mindmaps = collectMindmaps(lineInfos);
   const mermaids = collectMermaidFences(lineInfos);
   const embeds = collectEmbedBlocks(lineInfos);
+  const callouts = collectCallouts(lineInfos);
   const tableByStart = new Map(tables.map((block) => [block.start, block]));
   const mathByStart = new Map(mathBlocks.map((block) => [block.start, block]));
   const mindmapByStart = new Map(mindmaps.map((block) => [block.start, block]));
@@ -1079,11 +1133,54 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       }
     }
 
-    const quote = text.match(/^>\s?/);
-    if (quote) {
-      addLine(line.from, 'cm-lp-quote');
-      if (!cursorIn(line.from, line.from + quote[0].length)) {
-        addReplace(line.from, line.from + quote[0].length);
+    const callout = callouts.get(index);
+    if (callout) {
+      const classes = ['cm-lp-callout', `cm-lp-callout-${callout.type}`];
+      if (callout.start === index) classes.push('cm-lp-callout-first');
+      if (callout.end === index) classes.push('cm-lp-callout-last');
+      addLine(line.from, classes.join(' '));
+
+      const hideQuotePrefix = () => {
+        const quote = text.match(/^[ \t]{0,3}>\s?/);
+        if (quote && !cursorIn(line.from, line.from + quote[0].length)) {
+          addReplace(line.from, line.from + quote[0].length);
+        }
+      };
+
+      if (callout.start === index && !cursorIn(line.from, line.to)) {
+        const header = parseCalloutHeader(text);
+        if (header?.title) {
+          const prefixEnd = line.from + header.prefixLength;
+          entries.push({
+            from: line.from,
+            to: prefixEnd,
+            decoration: Decoration.replace({
+              widget: new CalloutBadgeWidget(callout.type, ''),
+            }),
+          });
+          addMark(prefixEnd, line.to, 'cm-lp-callout-title');
+        } else if (header) {
+          entries.push({
+            from: line.from,
+            to: line.to,
+            decoration: Decoration.replace({
+              widget: new CalloutBadgeWidget(callout.type, CALLOUT_META[callout.type].label),
+            }),
+          });
+          continue;
+        } else {
+          hideQuotePrefix();
+        }
+      } else {
+        hideQuotePrefix();
+      }
+    } else {
+      const quote = text.match(/^>\s?/);
+      if (quote) {
+        addLine(line.from, 'cm-lp-quote');
+        if (!cursorIn(line.from, line.from + quote[0].length)) {
+          addReplace(line.from, line.from + quote[0].length);
+        }
       }
     }
 

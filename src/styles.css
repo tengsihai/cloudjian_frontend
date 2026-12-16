@@ -1679,6 +1679,76 @@ body.pane-resizing {
   color: var(--ink-2);
 }
 
+/* 提示块（callout）：> [!NOTE] 等，预览 / 分屏 / 公开分享页与所见即所得共用配色。 */
+.md-callout,
+.cm-lp-callout {
+  --callout-accent: var(--info);
+  --callout-soft: var(--info-soft);
+}
+
+.md-callout-tip,
+.cm-lp-callout-tip {
+  --callout-accent: var(--success);
+  --callout-soft: var(--success-soft);
+}
+
+.md-callout-important,
+.cm-lp-callout-important {
+  --callout-accent: var(--purple-text);
+  --callout-soft: var(--purple-soft);
+}
+
+.md-callout-warning,
+.cm-lp-callout-warning {
+  --callout-accent: var(--warning);
+  --callout-soft: var(--warning-soft);
+}
+
+.md-callout-caution,
+.cm-lp-callout-caution {
+  --callout-accent: var(--danger);
+  --callout-soft: var(--danger-soft);
+}
+
+.md-preview .md-callout {
+  margin: 1em 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--callout-accent);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: var(--callout-soft);
+  color: var(--ink-1);
+}
+
+.md-preview .md-callout-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--callout-accent);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.md-callout-icon {
+  flex: none;
+}
+
+.md-preview .md-callout-body > :first-child {
+  margin-top: 0;
+}
+
+.md-preview .md-callout-body > :last-child {
+  margin-bottom: 0;
+}
+
+.md-preview .md-callout-body:empty {
+  display: none;
+}
+
+.md-preview .md-callout:has(> .md-callout-body:empty) .md-callout-title {
+  margin-bottom: 0;
+}
+
 .md-preview code {
   padding: 1px 5px;
   border-radius: 4px;
@@ -3743,6 +3813,31 @@ input[type="checkbox"] {
   padding-left: 10px;
   color: var(--ink-2);
   background: var(--accent-soft);
+}
+.cm-lp-callout {
+  border-left: 3px solid var(--callout-accent);
+  padding-left: 10px;
+  padding-right: 8px;
+  background: var(--callout-soft);
+  color: var(--ink-1);
+}
+.cm-lp-callout-first {
+  padding-top: 4px;
+}
+.cm-lp-callout-last {
+  padding-bottom: 4px;
+}
+.cm-lp-callout-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+  color: var(--callout-accent);
+  font-weight: 600;
+}
+.cm-lp-callout-title {
+  color: var(--callout-accent);
+  font-weight: 600;
 }
 /* 悬挂缩进：列表符号靠左，换行文字与首行文字对齐。 */
 .cm-lp-list {

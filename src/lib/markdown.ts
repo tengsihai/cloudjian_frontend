@@ -2,6 +2,7 @@ import { marked, Renderer, type RendererThis, type TokenizerThis, type Tokens } 
 import DOMPurify from 'dompurify';
 import { parseImageSrc } from './imageSize';
 import { fileIdFromEmbedSrc, isHttpUrl } from './embeds';
+import { CALLOUT_META, calloutIconSvg, type CalloutType } from './callouts';
 import hljs from 'highlight.js/lib/common';
 import * as katex from 'katex';
 import 'katex/contrib/mhchem';
@@ -39,6 +40,55 @@ const blockMath = {
   },
   renderer(token: { text: string }) {
     return `<div class="md-math-block">${katex.renderToString(token.text, { displayMode: true, throwOnError: false })}</div>`;
+  },
+};
+
+/** 提示块 > [!NOTE] 等；正文仍按 Markdown 解析。 */
+const callout = {
+  name: 'callout',
+  level: 'block' as const,
+  start(src: string) {
+    // 只在行首识别提示块；marked 传入的 src 已去掉首字符，不能用 ^ 判断行首。
+    const match = /\n {0,3}> ?\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i.exec(src);
+    return match ? match.index + 1 : undefined;
+  },
+  tokenizer(this: TokenizerThis, src: string) {
+    const match =
+      /^ {0,3}> ?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*([^\n]*)(?:\n {0,3}>[^\n]*)*(?:\n|$)/i.exec(
+        src,
+      );
+    if (!match) return undefined;
+    const lines = match[0].replace(/\n$/, '').split('\n');
+    // 首行只承载类型标记与标题，正文从后续引用行开始。
+    lines[0] = '';
+    const body = lines
+      .slice(1)
+      .map((line) => line.replace(/^ {0,3}> ?/, ''))
+      .join('\n');
+    const title = match[2].trim();
+    return {
+      type: 'callout',
+      raw: match[0],
+      calloutType: match[1].toLowerCase() as CalloutType,
+      titleTokens: title ? this.lexer.inlineTokens(title) : [],
+      tokens: body.trim() ? this.lexer.blockTokens(body, []) : [],
+    };
+  },
+  renderer(this: RendererThis, token: Tokens.Generic) {
+    const type = token.calloutType as CalloutType;
+    const meta = CALLOUT_META[type];
+    const titleHtml =
+      token.titleTokens?.length
+        ? this.parser.parseInline(token.titleTokens)
+        : escapeHtml(meta.label);
+    const bodyHtml = this.parser.parse(token.tokens ?? []);
+    return [
+      `<div class="md-callout md-callout-${type}">`,
+      `<div class="md-callout-title">${calloutIconSvg(type)}`,
+      `<span class="md-callout-title-text">${titleHtml}</span></div>`,
+      `<div class="md-callout-body">${bodyHtml}</div>`,
+      '</div>',
+    ].join('');
   },
 };
 
@@ -89,7 +139,7 @@ const highlightMark = {
   },
 };
 
-marked.use({ extensions: [inlineMath, blockMath, wikiLink, highlightMark] });
+marked.use({ extensions: [inlineMath, blockMath, callout, wikiLink, highlightMark] });
 
 /**
  * highlight.js 的 markdown 语法把单词内的 `_`（如 snake_case）识别为斜体起始，
