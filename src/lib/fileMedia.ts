@@ -28,9 +28,14 @@ export async function resolveFileMediaUrl(fileId: string): Promise<string | null
   }
 }
 
+function mediaHost(node: HTMLElement) {
+  return node.tagName.toLowerCase() === 'source'
+    ? (node.closest('video,audio') as HTMLElement | null)
+    : node;
+}
+
 function markUnavailable(node: HTMLElement) {
-  const tag = node.tagName.toLowerCase();
-  const host = tag === 'source' ? (node.closest('video,audio') as HTMLElement | null) : node;
+  const host = mediaHost(node);
   if (!host) return;
   host.setAttribute('data-media-unavailable', 'true');
   if (host.nextElementSibling?.classList.contains('md-media-error')) return;
@@ -38,6 +43,15 @@ function markUnavailable(node: HTMLElement) {
   note.className = 'md-media-error';
   note.textContent = localize('媒体暂不可用');
   host.insertAdjacentElement('afterend', note);
+}
+
+function clearUnavailable(node: HTMLElement) {
+  const host = mediaHost(node);
+  if (!host) return;
+  host.removeAttribute('data-media-unavailable');
+  if (host.nextElementSibling?.classList.contains('md-media-error')) {
+    host.nextElementSibling.remove();
+  }
 }
 
 /**
@@ -69,8 +83,10 @@ export async function hydrateFileMedia(
         markUnavailable(node);
         return;
       }
+      clearUnavailable(node);
       const tag = node.tagName.toLowerCase();
       if (tag === 'source') {
+        if (node.getAttribute('src') === url) return;
         node.setAttribute('src', url);
         const media = node.closest('video,audio') as HTMLMediaElement | null;
         media?.load();

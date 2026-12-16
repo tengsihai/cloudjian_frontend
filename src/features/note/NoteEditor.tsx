@@ -32,6 +32,7 @@ import {
 import { formatDateTime, downloadUrl, titleFromMarkdown } from '../../lib/format';
 import { clampImageWidth, parseImageSrc, replaceImageWidthInMarkdown, rewriteImageMarkdownWidth } from '../../lib/imageSize';
 import { renderMarkdown } from '../../lib/markdown';
+import { patchPreviewHtml } from '../../lib/previewPatch';
 import { hydrateMermaid } from '../../lib/mermaid';
 import { backlinks, resolveWikiLink } from '../../lib/wikiLinks';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
@@ -470,18 +471,26 @@ export function NoteEditor({
     [showPreviewHtml, previewText, t],
   );
 
-  useEffect(() => {
+  // 分屏 / 预览的 HTML 增量打补丁：只替换真正变化的节点，避免每次刷新重建整块预览造成闪屏。
+  useLayoutEffect(() => {
+    if (!showPreviewHtml) return;
     const container = previewRef.current;
-    if (!container) return undefined;
+    if (!container) return;
+    patchPreviewHtml(container, previewHtml);
+  }, [previewHtml, showPreviewHtml, mode, noteId, loaded]);
+
+  useEffect(() => {
+    if (!showPreviewHtml) return undefined;
     const id = window.setTimeout(() => {
-      if (!previewRef.current) return;
-      void hydrateAssetImages(previewRef.current, noteId);
-      void hydrateFileMedia(previewRef.current);
-      hydrateCodeCopyButtons(previewRef.current);
-      mountMindMaps(previewRef.current);
-      void hydrateMermaid(previewRef.current, resolvedTheme);
+      const container = previewRef.current;
+      if (!container) return;
+      void hydrateAssetImages(container, noteId);
+      void hydrateFileMedia(container);
+      hydrateCodeCopyButtons(container);
+      mountMindMaps(container);
+      void hydrateMermaid(container, resolvedTheme);
       if (!canEdit) return;
-      previewRef.current.querySelectorAll<HTMLElement>('.md-mindmap-preview, .md-svg.md-mindmap-svg').forEach((node, index) => {
+      container.querySelectorAll<HTMLElement>('.md-mindmap-preview, .md-svg.md-mindmap-svg').forEach((node, index) => {
         if (node.querySelector('[data-mindmap-edit]')) return;
         const button = document.createElement('button');
         button.type = 'button';
@@ -491,16 +500,25 @@ export function NoteEditor({
         button.addEventListener('click', (event) => {
           event.preventDefault();
           event.stopPropagation();
-          openMindmapRef.current(undefined, index);
+          const root = previewRef.current;
+          const currentIndex = root
+            ? Array.from(root.querySelectorAll<HTMLElement>('.md-mindmap-preview, .md-svg.md-mindmap-svg')).indexOf(node)
+            : -1;
+          openMindmapRef.current(undefined, currentIndex >= 0 ? currentIndex : index);
         });
         node.appendChild(button);
       });
     }, 0);
-    return () => {
-      window.clearTimeout(id);
-      destroyMindMaps(container);
-    };
-  }, [previewText, previewHtml, mode, noteId, canEdit, t, resolvedTheme]);
+    return () => window.clearTimeout(id);
+  }, [previewText, previewHtml, showPreviewHtml, mode, noteId, canEdit, t, resolvedTheme, loaded]);
+
+  // 思维导图实例只随预览容器销毁 / 切换笔记清理，不随每次输入重建。
+  useEffect(() => {
+    if (!showPreviewHtml) return undefined;
+    const container = previewRef.current;
+    if (!container) return undefined;
+    return () => destroyMindMaps(container);
+  }, [showPreviewHtml, noteId, loaded]);
 
   // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
   useEffect(() => {
@@ -1556,7 +1574,6 @@ export function NoteEditor({
                     event.preventDefault();
                     openWikiLinkRef.current(link.dataset.wikiTarget ?? '');
                   }}
-                  dangerouslySetInnerHTML={{ __html: previewHtml }}
                 />
                 {!isLocalNew && (
                   <NoteBacklinksFooter notes={referencingNotes} onOpenNote={openGraphNote} />
