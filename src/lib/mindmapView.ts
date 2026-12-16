@@ -73,43 +73,66 @@ interface MountedMap {
   placeholder: HTMLElement;
 }
 
-const mounts = new WeakMap<HTMLElement, { items: MountedMap[]; observer: ResizeObserver }>();
+interface MountedState {
+  items: MountedMap[];
+  observer: ResizeObserver;
+}
+
+const mounts = new WeakMap<HTMLElement, MountedState>();
+
+function destroyItem(item: MountedMap) {
+  try {
+    item.map.destroy();
+  } catch {
+    // 容器可能已被替换，销毁失败不影响页面。
+  }
+  item.placeholder.removeAttribute('data-mindmap-ready');
+  item.placeholder.replaceChildren();
+}
 
 /** 销毁某个预览容器里挂载的全部导图实例。 */
 export function destroyMindMaps(container: HTMLElement) {
   const mounted = mounts.get(container);
   if (!mounted) return;
   mounted.observer.disconnect();
-  mounted.items.forEach(({ map, placeholder }) => {
-    try {
-      map.destroy();
-    } catch {
-      // 容器可能已被 React 替换，销毁失败不影响页面。
-    }
-    // 清掉就绪标记，下一次 mountMindMaps 才会重新挂载同一个占位节点。
-    placeholder.removeAttribute('data-mindmap-ready');
-    placeholder.replaceChildren();
-  });
+  mounted.items.forEach(destroyItem);
   mounts.delete(container);
 }
 
-/** 把渲染结果里的占位节点逐个挂载成 simple-mind-map。 */
+/**
+ * 把渲染结果里的占位节点逐个挂载成 simple-mind-map。
+ * 可重复调用：已挂载且仍留在容器里的占位节点保持实例不动，只补挂新增的占位节点。
+ */
 export function mountMindMaps(container: HTMLElement) {
-  destroyMindMaps(container);
-  const placeholders = container.querySelectorAll<HTMLElement>('div[data-mindmap]:not([data-mindmap-ready])');
-  if (!placeholders.length) return;
-
-  const items: MountedMap[] = [];
-  const observer = new ResizeObserver(() => {
-    items.forEach(({ map }) => {
-      try {
-        map.resize();
-      } catch {
-        // 实例销毁与 observer 回调之间存在短暂竞态，忽略即可。
-      }
+  let state = mounts.get(container);
+  if (!state) {
+    const created: MountedState = { items: [], observer: null as unknown as ResizeObserver };
+    created.observer = new ResizeObserver(() => {
+      created.items.forEach(({ map }) => {
+        try {
+          map.resize();
+        } catch {
+          // 实例销毁与 observer 回调之间存在短暂竞态，忽略即可。
+        }
+      });
     });
-  });
+    state = created;
+  }
 
+  const kept = state.items.filter((item) => {
+    if (container.contains(item.placeholder) && item.placeholder.dataset.mindmapReady === '1') {
+      return true;
+    }
+    state!.observer.unobserve(item.holder);
+    destroyItem(item);
+    return false;
+  });
+  state.items.length = 0;
+  state.items.push(...kept);
+
+  const placeholders = container.querySelectorAll<HTMLElement>(
+    'div[data-mindmap]:not([data-mindmap-ready]):not([data-mindmap-invalid])',
+  );
   placeholders.forEach((node) => {
     const source = node.dataset.mindmap ? decodeURIComponent(node.dataset.mindmap) : '';
     const parsed = parseMindMapDoc(source);
@@ -125,8 +148,8 @@ export function mountMindMaps(container: HTMLElement) {
     try {
       const map = createMindMap(holder, sanitizeMindMapDoc(parsed), { readonly: true });
       node.dataset.mindmapReady = '1';
-      items.push({ map, holder, placeholder: node });
-      observer.observe(holder);
+      state!.items.push({ map, holder, placeholder: node });
+      state!.observer.observe(holder);
     } catch {
       node.textContent = localize('思维导图渲染失败');
       node.classList.add('md-mindmap-invalid');
@@ -134,9 +157,10 @@ export function mountMindMaps(container: HTMLElement) {
     }
   });
 
-  if (!items.length) {
-    observer.disconnect();
+  if (!state.items.length) {
+    state.observer.disconnect();
+    mounts.delete(container);
     return;
   }
-  mounts.set(container, { items, observer });
+  mounts.set(container, state);
 }
