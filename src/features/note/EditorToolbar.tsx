@@ -2,13 +2,22 @@ import { useState, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading1, Heading2, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Video, Waypoints, Workflow } from 'lucide-react';
+import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Video, Waypoints, Workflow } from 'lucide-react';
 import { insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
 import { MERMAID_TEMPLATES } from '../../lib/mermaidTemplates';
 import type { EmbedKind } from '../../lib/embeds';
 import { useI18n } from '../../app/useI18n';
 
 const TABLE_GRID_MAX = 8;
+
+const HEADING_OPTIONS = [
+  { level: 1, label: '一级标题', icon: <Heading1 size={14} /> },
+  { level: 2, label: '二级标题', icon: <Heading2 size={14} /> },
+  { level: 3, label: '三级标题', icon: <Heading3 size={14} /> },
+  { level: 4, label: '四级标题', icon: <Heading4 size={14} /> },
+  { level: 5, label: '五级标题', icon: <Heading5 size={14} /> },
+  { level: 6, label: '六级标题', icon: <Heading6 size={14} /> },
+];
 
 const DIAGRAM_ICONS: Record<string, ReactNode> = {
   flowchart: <Workflow size={14} />,
@@ -76,6 +85,7 @@ export function EditorToolbar({
   onEmbed: (kind: EmbedKind) => void;
 }) {
   const { t } = useI18n();
+  const [headingOpen, setHeadingOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   const [diagramOpen, setDiagramOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
@@ -102,8 +112,8 @@ export function EditorToolbar({
       action: run((view) => wrapInline(view, '==', '==', t('文本'))),
     },
     { key: 'sep1', separator: true },
-    { key: 'h1', title: t('一级标题'), icon: <Heading1 size={15} />, action: run((view) => toggleHeading(view, 1)) },
-    { key: 'h2', title: t('二级标题'), icon: <Heading2 size={15} />, action: run((view) => toggleHeading(view, 2)) },
+    // 标题按钮使用 H1–H6 下拉菜单，action 仅用于保持按钮数组形状一致。
+    { key: 'heading', title: t('标题级别'), icon: <Heading size={15} />, action: () => {} },
     { key: 'quote', title: t('引用'), icon: <Quote size={15} />, action: run((view) => toggleLinePrefix(view, '> ')) },
     { key: 'sep2', separator: true },
     {
@@ -161,6 +171,50 @@ export function EditorToolbar({
       {buttons.map((button) => {
         if ('separator' in button && button.separator) {
           return <span key={button.key} className="fmt-sep" aria-hidden="true" />;
+        }
+        if (button.key === 'heading') {
+          return (
+            <Tooltip
+              key="heading"
+              title={button.title}
+              mouseEnterDelay={0.4}
+              side="bottom"
+              open={headingOpen ? false : undefined}
+            >
+              <span>
+                <Dropdown
+                  open={headingOpen}
+                  onOpenChange={setHeadingOpen}
+                  placement="bottomLeft"
+                  menu={{
+                    items: HEADING_OPTIONS.map((option) => ({
+                      key: String(option.level),
+                      label: t(option.label),
+                      icon: option.icon,
+                    })),
+                    onClick: ({ key }) => {
+                      const view = getView();
+                      setHeadingOpen(false);
+                      if (!view) return;
+                      toggleHeading(view, Number(key));
+                      view.focus();
+                    },
+                  }}
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="!h-6 !w-6 !p-0"
+                    aria-label={button.title}
+                    onMouseDown={(event) => event.preventDefault()}
+                  >
+                    <Heading size={15} />
+                  </Button>
+                </Dropdown>
+              </span>
+            </Tooltip>
+          );
         }
         if (button.key === 'table') {
           return (

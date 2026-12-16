@@ -17,6 +17,9 @@ async function getMermaid(theme: 'default' | 'dark'): Promise<MermaidApi> {
       securityLevel: 'strict',
       theme,
       fontFamily: 'inherit',
+      // Mermaid 解析失败时默认会把错误 SVG 追加到 document.body 底部且不清理，
+      // 编辑图表源码期间会一直显示在笔记末尾；交给调用方渲染「图表渲染失败」。
+      suppressErrorRendering: true,
     });
     configuredTheme = theme;
   }
@@ -45,12 +48,15 @@ export async function hydrateMermaid(root: HTMLElement | null, theme: 'light' | 
     if (!source.trim()) continue;
     const marker = `${mermaidTheme}:${source}`;
     if (node.dataset.mermaidRendered === marker) continue;
+    const renderId = `mermaid-${Date.now()}-${++seq}`;
     try {
-      const { svg } = await mermaid.render(`mermaid-${Date.now()}-${++seq}`, source);
+      const { svg } = await mermaid.render(renderId, source);
       node.innerHTML = svg;
       node.dataset.mermaidRendered = marker;
       node.classList.remove('mermaid-error');
     } catch {
+      // 兜底清理 Mermaid 的临时容器，避免异常 SVG 残留在页面末尾。
+      document.getElementById(`d${renderId}`)?.remove();
       node.textContent = localize('图表渲染失败');
       node.classList.add('mermaid-error');
     }
