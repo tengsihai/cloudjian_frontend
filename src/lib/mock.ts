@@ -1,10 +1,14 @@
 import { ApiError } from './errors';
 import { regionOfIp } from './ipLocation';
+import { parseWikiLinks } from './wikiLinks';
+import { fileIdsInContent } from './embeds';
 import type {
   AccessLogItem,
   AssetItem,
   AdminUser,
   DirItem,
+  FileItem,
+  GraphData,
   Job,
   Level,
   NoteDetail,
@@ -21,13 +25,15 @@ import type {
   TrashPage,
   VersionDetail,
   VersionItem,
-  Visibility,
 } from './types';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const T = Date.now();
 const DB_KEY = ['cloudjian', 'mock', 'v1'].join('.');
+/** mock 模式下的占位 PDF，用于走通任务中心与自动下载。 */
+const MOCK_PDF_URL =
+  'data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL01lZGlhQm94WzAgMCAzMDAgMjAwXS9Db250ZW50cyA0IDAgUi9SZXNvdXJjZXM8PC9Gb250PDwvRjEgNSAwIFI+Pj4+Pj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDQ5Pj5zdHJlYW0KQlQgL0YxIDE0IFRmIDQwIDEwMCBUZCAoQ2xvdWRKaWFuIFBERiBtb2NrKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU0IDAwMDAwIG4gCjAwMDAwMDAxMDUgMDAwMDAgbiAKMDAwMDAwMDIxNyAwMDAwMCBuIAowMDAwMDAwMzEzIDAwMDAwIG4gCnRyYWlsZXIKPDwvU2l6ZSA2L1Jvb3QgMSAwIFI+PgpzdGFydHhyZWYKMzc2CiUlRU9GCg==';
 
 interface MockNote {
   note_id: string;
@@ -36,8 +42,6 @@ interface MockNote {
   category_path: string;
   tags: string[];
   lang: string;
-  /** 历史字段，笔记不再有公开/私有状态；保留以兼容旧 mock 数据。 */
-  visibility: Visibility;
   public_token: string | null;
   /** null 表示链接永不过期；无链接时忽略。 */
   public_expires_at: number | null;
@@ -66,6 +70,8 @@ interface MockDb {
   trashedDirs: TrashedDir[];
   /** 显式创建的空笔记本（真实后端靠 .dir_meta.json 存在，mock 用这份列表兜住）。 */
   dirs: string[];
+  /** 笔记本图标（path → emoji）。 */
+  dirIcons?: Record<string, string>;
   shares: ShareItem[];
   versions: Record<string, VersionDetail[]>;
   jobs: Job[];
@@ -81,7 +87,6 @@ interface MockAsset {
   content_type: string;
   size: number;
   preview_url: string;
-  visibility: Visibility;
   created_at: number;
   ref_count: number;
   public_ref_count: number;
@@ -89,6 +94,14 @@ interface MockAsset {
 }
 
 const me = { user_uuid: 'u-me', username: 'zhang.wei', role: 'admin' as const };
+
+interface MockFileEntry {
+  item: FileItem;
+  url: string;
+}
+
+const mockFiles = new Map<string, MockFileEntry>();
+let mockFileSeq = 0;
 
 function etagOf(version: number) {
   return `"v${version}"`;
@@ -127,7 +140,6 @@ function seed(): MockDb {
       category_path: '工作/2026/Q4/客户项目',
       tags: ['客户拜访', 'Q4', '纪要'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 9 * DAY,
       updated_at: T - 2 * HOUR,
@@ -135,7 +147,7 @@ function seed(): MockDb {
       owner_uuid: me.user_uuid,
       owner_name: me.username,
       content:
-        '# 2026 Q4 华东区客户拜访纪要\n\n## 结论\n\n- 先做最小闭环，再补自动化。\n- 客户最关心的是权限边界与审计记录。\n\n## 跟进\n\n1. 本周五前给出共享笔记本的只读方案。\n2. 下周补一版导出样例。\n\n> 参会人：张伟、李娜、王博',
+        '# 2026 Q4 华东区客户拜访纪要\n\n## 结论\n\n- 先做最小闭环，再补自动化。\n- 客户最关心的是权限边界与审计记录。\n\n## 跟进\n\n1. 本周五前给出共享笔记本的只读方案。\n2. 下周补一版导出样例。\n\n> 参会人：张伟、李娜、王博\n\n相关：[[Security Review Follow-ups]]',
     }),
     note({
       note_id: 'n-2',
@@ -144,7 +156,6 @@ function seed(): MockDb {
       category_path: '工作/技术调研',
       tags: ['架构', 'S3'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 12 * DAY,
       updated_at: T - DAY,
@@ -161,7 +172,6 @@ function seed(): MockDb {
       category_path: '工作',
       tags: ['周会'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 4 * DAY,
       updated_at: T - 2 * DAY,
@@ -177,7 +187,6 @@ function seed(): MockDb {
       category_path: '个人笔记',
       tags: ['阅读'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 20 * DAY,
       updated_at: T - 8 * DAY,
@@ -193,7 +202,6 @@ function seed(): MockDb {
       category_path: '工作/产品',
       tags: ['PRD', '版本'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 15 * DAY,
       updated_at: T - 6 * DAY,
@@ -210,7 +218,6 @@ function seed(): MockDb {
       category_path: '个人笔记',
       tags: ['行政'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 30 * DAY,
       updated_at: T - 10 * DAY,
@@ -226,14 +233,14 @@ function seed(): MockDb {
       category_path: '工作/2026/Q4/客户项目',
       tags: ['security'],
       lang: 'en',
-      visibility: 'private',
       public_token: null,
       created_at: T - 7 * DAY,
       updated_at: T - 3 * DAY,
       version: 4,
       owner_uuid: me.user_uuid,
       owner_name: me.username,
-      content: '# Security review\n\n- Confirm token audience.\n- Add audit log fields.',
+      content:
+        '# Security review\n\n- Confirm token audience.\n- Add audit log fields.\n\n相关：[[2026 Q4 华东区客户拜访纪要（第三轮）与后续跟进计划]]',
     }),
     note({
       note_id: 'n-s1',
@@ -242,7 +249,6 @@ function seed(): MockDb {
       category_path: '协作/评审',
       tags: ['安全', '评审'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 6 * DAY,
       updated_at: T - 5 * HOUR,
@@ -258,7 +264,6 @@ function seed(): MockDb {
       category_path: '协作/项目A',
       tags: ['项目A'],
       lang: 'zh-CN',
-      visibility: 'private',
       public_token: null,
       created_at: T - 5 * DAY,
       updated_at: T - 4 * HOUR,
@@ -274,7 +279,6 @@ function seed(): MockDb {
       category_path: '公开/方法',
       tags: ['复盘', '公开'],
       lang: 'zh-CN',
-      visibility: 'public',
       public_token: ['pub', 'demo', '2026'].join('_'),
       created_at: T - 11 * DAY,
       updated_at: T - 9 * DAY,
@@ -449,7 +453,6 @@ function seed(): MockDb {
         category_path: '工作/旧项目',
         tags: ['发布'],
         lang: 'zh-CN',
-        visibility: 'private',
         public_token: null,
         created_at: T - 40 * DAY,
         updated_at: T - 20 * DAY,
@@ -473,11 +476,10 @@ function loadDb(): MockDb {
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) {
-      const db = JSON.parse(raw) as MockDb & { team?: unknown };
-      // 旧版 mock 的团队可见性配置已移除；存量笔记的分享链接默认不过期。
-      delete db.team;
+      const db = JSON.parse(raw) as MockDb;
       db.assets ??= {};
       db.dirs ??= [];
+      db.dirIcons ??= {};
       for (const note of db.notes ?? []) {
         note.public_expires_at ??= null;
       }
@@ -551,6 +553,19 @@ function resolveAssetPlaceholders(db: MockDb, content: string) {
     const asset = db.assets[assetId];
     return asset ? assetUrl(asset) ?? placeholder : placeholder;
   });
+}
+
+/** 公开笔记里嵌入的本地音视频附件替换为 mock 对象 URL，模拟服务端内联解析。 */
+function resolveMockMediaFileSrcs(content: string) {
+  return content.replace(
+    /(<(?:video|audio|source)\b[^>]*?\bsrc\s*=\s*["'])\/files\/([^"']+)(["'])/gi,
+    (match, before: string, fileId: string, after: string) => {
+      const entry = mockFiles.get(fileId);
+      const contentType = entry?.item.content_type.toLowerCase() ?? '';
+      const isMedia = contentType.startsWith('video/') || contentType.startsWith('audio/');
+      return entry?.url && isMedia ? `${before}${entry.url}${after}` : match;
+    },
+  );
 }
 
 function basename(path: string) {
@@ -683,7 +698,7 @@ function dirPaths(notes: MockNote[]) {
   return set;
 }
 
-/** 本人笔记本集合：笔记路径推导 + 显式创建的空笔记本。 */
+/** 自己的笔记本集合：笔记路径推导 + 显式创建的空笔记本。 */
 function ownDirPaths(db: MockDb): Set<string> {
   const own = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid);
   const set = dirPaths(own);
@@ -754,11 +769,6 @@ function sharedItems(db: MockDb, share: ShareItem, path: string, depth: number):
 }
 
 export const mockApi = {
-  reset(): void {
-    localStorage.removeItem(DB_KEY);
-    seed();
-  },
-
   async getProfile(): Promise<Profile> {
     await delay();
     return loadDb().profile;
@@ -818,6 +828,7 @@ export const mockApi = {
           owner_name: null,
           level: 'owner',
           name: basename(dir),
+          icon: db.dirIcons?.[dir] ?? null,
           type: 'dir',
           note_id: null,
           updated_at: dirNotes.reduce((latest, item) => Math.max(latest, item.updated_at), T),
@@ -908,7 +919,7 @@ export const mockApi = {
   async getNotes(params: {
     category_path?: string;
     scope?: 'mine' | 'shared';
-    /** 本人全部笔记（忽略 category_path） */
+    /** 当前用户的全部笔记（忽略 category_path） */
     all?: boolean;
     include?: 'snippet';
     sort?: 'updated' | 'created' | 'title';
@@ -1066,16 +1077,26 @@ export const mockApi = {
     if (!path) throw new ApiError(400, '笔记本路径不合法', 'DIR_PATH_INVALID');
     if (!ownDirPaths(db).has(path)) throw new ApiError(404, '笔记本不存在', 'DIR_NOT_FOUND');
 
-    const trashed = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, path));
+    const removed = db.notes.filter((item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, path));
     db.notes = db.notes.filter((item) => !(item.owner_uuid === db.me.user_uuid && under(item.category_path, path)));
-    db.trashedNotes.push(...trashed);
-    db.trashedDirs = [...(db.trashedDirs ?? []), { path, name: basename(path), deleted_at: Date.now() }];
     db.dirs = (db.dirs ?? []).filter((dir) => !under(dir, path));
+    if (db.dirIcons) delete db.dirIcons[path];
 
     const jobId = uid('job');
-    db.jobs.push({ job_id: jobId, type: 'trash_dir', status: 'done', progress: 1, total: trashed.length });
+    db.jobs.push({ job_id: jobId, type: 'delete_dir', status: 'done', progress: 1, total: removed.length });
     saveDb(db);
     return { job_id: jobId };
+  },
+
+  async updateDir(input: { path: string; icon?: string | null }): Promise<{ path: string; icon: string | null }> {
+    await delay(80);
+    const db = loadDb();
+    db.dirIcons ??= {};
+    const icon = (input.icon ?? '').trim().slice(0, 8);
+    if (icon) db.dirIcons[input.path] = icon;
+    else delete db.dirIcons[input.path];
+    saveDb(db);
+    return { path: input.path, icon: icon || null };
   },
 
   async createNote(input: {
@@ -1084,7 +1105,7 @@ export const mockApi = {
     share_id?: string | null;
     content?: string;
     tags?: string[];
-  }): Promise<NoteSummary & { share_id: string | null }> {
+  }): Promise<NoteSummary & { share_id: string | null; detail: NoteDetail & { etag: string } }> {
     await delay();
     const db = loadDb();
     let owner = db.me.user_uuid;
@@ -1120,7 +1141,6 @@ export const mockApi = {
       category_path: input.category_path,
       tags: input.tags ?? [],
       lang: 'unknown',
-      visibility: 'private',
       public_token: null,
       public_expires_at: null,
       created_at: Date.now(),
@@ -1133,7 +1153,11 @@ export const mockApi = {
     };
     db.notes.push(created);
     saveDb(db);
-    return { ...toSummary(db, created, share), share_id: share?.share_id ?? null };
+    return {
+      ...toSummary(db, created, share),
+      share_id: share?.share_id ?? null,
+      detail: { ...toDetail(db, created, share), etag: created.etag },
+    };
   },
 
   async saveNote(
@@ -1241,7 +1265,6 @@ export const mockApi = {
       note_id: uid('n'),
       slug,
       category_path: target,
-      visibility: 'private',
       public_token: null,
       public_expires_at: null,
       created_at: Date.now(),
@@ -1260,6 +1283,7 @@ export const mockApi = {
     note_ids?: string[];
     category_path?: string;
     recursive?: boolean;
+    format?: 'md' | 'pdf';
   }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
     await delay(120);
     const db = loadDb();
@@ -1302,6 +1326,28 @@ export const mockApi = {
       const item = db.notes.find((entry) => entry.note_id === input.note_id);
       if (!item) throw new ApiError(404, '笔记不存在或已删除', 'NOTE_NOT_FOUND');
       if (item.owner_uuid !== db.me.user_uuid) throw new ApiError(403, '不能导出共享内容', 'EXPORT_FORBIDDEN');
+      if (input.format === 'pdf') {
+        const job: Job = {
+          job_id: uid('job'),
+          type: 'export_pdf',
+          status: 'running',
+          progress: 0,
+          total: 1,
+        };
+        db.jobs.push(job);
+        saveDb(db);
+        window.setTimeout(() => {
+          const next = loadDb();
+          const target = next.jobs.find((entry) => entry.job_id === job.job_id);
+          if (target) {
+            target.status = 'done';
+            target.progress = 1;
+            target.result = { download_url: MOCK_PDF_URL };
+            saveDb(next);
+          }
+        }, 1400);
+        return { job_id: job.job_id };
+      }
       const markdown = resolveAssetPlaceholders(db, item.content);
       return {
         download_url: `data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`,
@@ -1382,7 +1428,6 @@ export const mockApi = {
       item.public_token = `pub_${item.note_id}_${Date.now().toString(36)}`;
     }
     item.public_expires_at = ttl[duration] == null ? null : Date.now() + (ttl[duration] as number);
-    item.visibility = 'private';
     item.updated_at = Date.now();
     saveDb(db);
     return { token: item.public_token, expires_at: item.public_expires_at };
@@ -1397,7 +1442,6 @@ export const mockApi = {
     }
     item.public_token = null;
     item.public_expires_at = null;
-    item.visibility = 'private';
     item.updated_at = Date.now();
     saveDb(db);
   },
@@ -1653,7 +1697,8 @@ export const mockApi = {
       type: 'note',
       note_id: item.note_id,
       deleted_at: item.updated_at,
-      days_left: 30,
+      operator_name: db.me.username,
+      days_left: 14,
       has_children: false,
     }));
     const dirItems: TrashItem[] = db.trashedDirs.map((item) => ({
@@ -1662,7 +1707,8 @@ export const mockApi = {
       type: 'dir',
       note_id: null,
       deleted_at: item.deleted_at,
-      days_left: 30,
+      operator_name: db.me.username,
+      days_left: 14,
       has_children: true,
     }));
     const total = noteItems.length;
@@ -1887,7 +1933,6 @@ export const mockApi = {
     key: string;
     asset_id: string;
     expires_in: number;
-    asset_visibility: Visibility;
   }> {
     await delay(100);
     const db = loadDb();
@@ -1901,8 +1946,6 @@ export const mockApi = {
       key: `${db.me.user_uuid}/${input.note_id}/${assetId}/${safeName}`,
       asset_id: assetId,
       expires_in: 300,
-      // 图片一律存公开区。
-      asset_visibility: 'public',
     };
   },
 
@@ -1924,7 +1967,6 @@ export const mockApi = {
   }): Promise<{
     asset_id: string;
     url: string;
-    visibility: Visibility;
     preview_url: string;
   }> {
     await delay(180);
@@ -1936,7 +1978,6 @@ export const mockApi = {
       return {
         asset_id: existing.asset_id,
         url: existing.url ?? `asset://${existing.asset_id}`,
-        visibility: existing.visibility,
         preview_url: preview,
       };
     }
@@ -1948,8 +1989,6 @@ export const mockApi = {
       content_type: input.content_type,
       size: input.size,
       preview_url: input.preview_url,
-      // 图片一律公开，不随笔记可见性变化。
-      visibility: 'public',
       created_at: Date.now(),
       ref_count: 0,
       public_ref_count: 0,
@@ -1961,7 +2000,6 @@ export const mockApi = {
     return {
       asset_id: asset.asset_id,
       url: asset.url ?? `asset://${asset.asset_id}`,
-      visibility: asset.visibility,
       preview_url: assetUrl(asset) ?? input.preview_url,
     };
   },
@@ -2006,7 +2044,6 @@ export const mockApi = {
       filename: asset.filename,
       size: asset.size,
       created_at: asset.created_at,
-      visibility: asset.visibility,
       ref_count: asset.ref_count,
       public_ref_count: asset.public_ref_count,
       url: assetUrl(asset),
@@ -2071,6 +2108,104 @@ export const mockApi = {
     return job;
   },
 
+  async presignFile(input: {
+    filename: string;
+    size: number;
+    content_type: string;
+  }): Promise<{
+    file_id: string;
+    key: string;
+    upload_url: string;
+    method: 'PUT';
+    headers: Record<string, string>;
+    expires_in: number;
+    expires_at: number;
+  }> {
+    await delay(60);
+    const file_id = `file-${Date.now()}-${++mockFileSeq}`;
+    return {
+      file_id,
+      key: `mock/${file_id}/${input.filename}`,
+      upload_url: 'mock://upload',
+      method: 'PUT',
+      headers: { 'Content-Type': input.content_type },
+      expires_in: 300,
+      expires_at: Date.now() + 300_000,
+    };
+  },
+
+  async registerFile(input: {
+    file_id: string;
+    key: string;
+    filename: string;
+    size: number;
+    content_type: string;
+    local_url?: string;
+  }): Promise<FileItem> {
+    await delay(80);
+    const item: FileItem = {
+      file_id: input.file_id,
+      filename: input.filename,
+      size: input.size,
+      content_type: input.content_type,
+      created_at: Date.now(),
+    };
+    mockFiles.set(input.file_id, { item, url: input.local_url ?? '' });
+    return item;
+  },
+
+  async listFiles(): Promise<{ items: FileItem[] }> {
+    await delay(60);
+    const items = [...mockFiles.values()].map((entry) => entry.item);
+    items.sort((a, b) => b.created_at - a.created_at);
+    return { items };
+  },
+
+  async deleteFile(fileId: string): Promise<void> {
+    await delay(60);
+    const entry = mockFiles.get(fileId);
+    if (!entry) throw new ApiError(404, '文件不存在', 'FILE_NOT_FOUND');
+    if (entry.url.startsWith('blob:')) URL.revokeObjectURL(entry.url);
+    mockFiles.delete(fileId);
+  },
+
+  async getFileUrl(fileId: string, options?: { inline?: boolean }): Promise<{
+    file_id: string;
+    filename: string;
+    size: number;
+    content_type: string;
+    url: string;
+    expires_at: number;
+  }> {
+    await delay(60);
+    const entry = mockFiles.get(fileId);
+    if (!entry || !entry.url) throw new ApiError(404, '文件不存在或仅在当前会话可用', 'FILE_NOT_FOUND');
+    const contentType = entry.item.content_type.toLowerCase();
+    const isMedia = contentType.startsWith('video/') || contentType.startsWith('audio/');
+    const expiresIn = options?.inline && isMedia ? 3_600_000 : 300_000;
+    return { ...entry.item, url: entry.url, expires_at: Date.now() + expiresIn };
+  },
+
+  async getGraph(): Promise<GraphData> {
+    await delay(80);
+    const db = loadDb();
+    const notes = db.notes
+      .filter((item) => item.owner_uuid === db.me.user_uuid)
+      .map((item) => ({
+        note_id: item.note_id,
+        title: item.title,
+        slug: item.slug,
+        category_path: item.category_path,
+        tags: item.tags,
+        created_at: item.created_at,
+        updated_at: item.updated_at,
+        links: parseWikiLinks(item.content),
+        files: fileIdsInContent(item.content),
+      }))
+      .sort((a, b) => a.note_id.localeCompare(b.note_id));
+    return { notes };
+  },
+
   async getPublicNote(token: string): Promise<PublicNote> {
     await delay(140);
     const db = loadDb();
@@ -2083,7 +2218,7 @@ export const mockApi = {
       title: item.title,
       updated_at: item.updated_at,
       expires_at: item.public_expires_at,
-      content: resolveAssetPlaceholders(db, item.content),
+      content: resolveMockMediaFileSrcs(resolveAssetPlaceholders(db, item.content)),
     };
   },
 };

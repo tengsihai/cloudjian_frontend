@@ -1,11 +1,14 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/events';
 import { errorText, useToast } from '../app/ToastContext';
 import { useI18n } from '../app/useI18n';
 import { Modal } from '../components/Overlays';
+import { Button } from '../ui';
+import { Input } from 'vitrea-ui/form';
 import { EmptyState } from '../components/EmptyState';
 import { NoteEditor } from '../features/note/NoteEditor';
 import { NoteListPane } from '../features/note/NoteListPane';
@@ -31,8 +34,8 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const [dirty, setDirty] = useState(false);
   const [newNote, setNewNote] = useState<NewNoteDraft | null>(null);
   const [newNotebookOpen, setNewNotebookOpen] = useState(false);
-  // 最小宽度按「导出笔记」选择条一行放不下时的宽度收口，避免选择条换行。
-  const listWidth = usePaneWidth('cloudjian.layout.list', 340, 340, 480);
+  // 中栏只放标题与时间，最小宽度收到 260px；默认 300px，给编辑区更多空间。
+  const listWidth = usePaneWidth('cloudjian.layout.list', 300, 260, 480);
 
   useEffect(() => {
     document.documentElement.style.setProperty('--list', `${listWidth.width}px`);
@@ -208,17 +211,17 @@ function NewNoteModal({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
             {t('取消')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn primary"
+            variant="primary"
             disabled={busy}
             onClick={() => onSubmit(targetDir)}
           >
             {busy ? t('创建中…') : t('创建并打开')}
-          </button>
+          </Button>
         </>
       }
     >
@@ -237,7 +240,9 @@ function NewNoteModal({
                 className={`new-note-dir${targetDir === item.path ? ' on' : ''}`}
                 onClick={() => setTargetDir(item.path)}
               >
-                <span className="new-note-dir-check">{targetDir === item.path ? '✓' : ''}</span>
+                <span className="new-note-dir-check">
+                  {targetDir === item.path ? <Check size={14} aria-hidden /> : null}
+                </span>
                 <span className="new-note-dir-text">{item.path}</span>
               </button>
             ))}
@@ -251,7 +256,9 @@ function NewNoteModal({
               className={`new-note-dir${targetDir === '' ? ' on' : ''}`}
               onClick={() => setTargetDir('')}
             >
-              <span className="new-note-dir-check">{targetDir === '' ? '✓' : ''}</span>
+              <span className="new-note-dir-check">
+                {targetDir === '' ? <Check size={14} aria-hidden /> : null}
+              </span>
               <span className="new-note-dir-text">{t('未分类（根层）')}</span>
             </button>
           </div>
@@ -290,26 +297,26 @@ function NewNotebookModal({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
             {t('取消')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn primary"
+            variant="primary"
             disabled={disabled}
             onClick={() => onSubmit(name.trim())}
           >
             {busy ? t('创建中…') : t('创建笔记本')}
-          </button>
+          </Button>
         </>
       }
     >
       <div style={{ display: 'grid', gap: 14 }}>
         <div>
           <label className="label" htmlFor="new-dir-name">{t('笔记本名')}</label>
-          <input
+          <Input
             id="new-dir-name"
-            className="field"
+            className="w-full"
             value={name}
             autoFocus
             placeholder={t('例如：项目A')}

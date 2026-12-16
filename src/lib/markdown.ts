@@ -1,8 +1,227 @@
-import { marked, Renderer } from 'marked';
+import {
+  marked,
+  Renderer,
+  type RendererThis,
+  type Token,
+  type TokenizerThis,
+  type Tokens,
+  type TokensList,
+} from 'marked';
 import DOMPurify from 'dompurify';
+import { parseImageSrc } from './imageSize';
+import { fileIdFromEmbedSrc, isHttpUrl } from './embeds';
+import { CALLOUT_META, calloutIconSvg, type CalloutType } from './callouts';
+import { replaceEmojiShortcodes } from './emoji';
 import hljs from 'highlight.js/lib/common';
+import * as katex from 'katex';
+import 'katex/contrib/mhchem';
 
 marked.setOptions({ gfm: true, breaks: false });
+
+/** 行内公式 $...$；不匹配货币符号与跨行片段。 */
+const inlineMath = {
+  name: 'inlineMath',
+  level: 'inline' as const,
+  start(src: string) {
+    return src.indexOf('$');
+  },
+  tokenizer(src: string) {
+    const match = /^\$(?![\s$])((?:\\.|[^$\n])+?)(?<![\s\\])\$(?!\$)/.exec(src);
+    if (!match) return undefined;
+    return { type: 'inlineMath', raw: match[0], text: match[1] };
+  },
+  renderer(token: { text: string }) {
+    return katex.renderToString(token.text, { displayMode: false, throwOnError: false });
+  },
+};
+
+/** 块级公式 $$...$$；fenced ```math 在 code renderer 里处理。 */
+const blockMath = {
+  name: 'blockMath',
+  level: 'block' as const,
+  start(src: string) {
+    return src.indexOf('$$');
+  },
+  tokenizer(src: string) {
+    const match = /^\$\$([\s\S]+?)\$\$(?:\n|$)/.exec(src);
+    if (!match) return undefined;
+    return { type: 'blockMath', raw: match[0], text: match[1] };
+  },
+  renderer(token: { text: string }) {
+    return `<div class="md-math-block">${katex.renderToString(token.text, { displayMode: true, throwOnError: false })}</div>`;
+  },
+};
+
+/** 提示块 > [!NOTE] 等；正文仍按 Markdown 解析。 */
+const callout = {
+  name: 'callout',
+  level: 'block' as const,
+  start(src: string) {
+    // 只在行首识别提示块；marked 传入的 src 已去掉首字符，不能用 ^ 判断行首。
+    const match = /\n {0,3}> ?\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i.exec(src);
+    return match ? match.index + 1 : undefined;
+  },
+  tokenizer(this: TokenizerThis, src: string) {
+    const match =
+      /^ {0,3}> ?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*([^\n]*)(?:\n {0,3}>[^\n]*)*(?:\n|$)/i.exec(
+        src,
+      );
+    if (!match) return undefined;
+    const lines = match[0].replace(/\n$/, '').split('\n');
+    // 首行只承载类型标记与标题，正文从后续引用行开始。
+    lines[0] = '';
+    const body = lines
+      .slice(1)
+      .map((line) => line.replace(/^ {0,3}> ?/, ''))
+      .join('\n');
+    const title = match[2].trim();
+    return {
+      type: 'callout',
+      raw: match[0],
+      calloutType: match[1].toLowerCase() as CalloutType,
+      titleTokens: title ? this.lexer.inlineTokens(title) : [],
+      tokens: body.trim() ? this.lexer.blockTokens(body, []) : [],
+    };
+  },
+  renderer(this: RendererThis, token: Tokens.Generic) {
+    const type = token.calloutType as CalloutType;
+    const meta = CALLOUT_META[type];
+    const titleHtml =
+      token.titleTokens?.length
+        ? this.parser.parseInline(token.titleTokens)
+        : escapeHtml(meta.label);
+    const bodyHtml = this.parser.parse(token.tokens ?? []);
+    return [
+      `<div class="md-callout md-callout-${type}">`,
+      `<div class="md-callout-title">${calloutIconSvg(type)}`,
+      `<span class="md-callout-title-text">${titleHtml}</span></div>`,
+      `<div class="md-callout-body">${bodyHtml}</div>`,
+      '</div>',
+    ].join('');
+  },
+};
+
+/** 双链 [[标题]] / [[标题|显示]]；点击由页面容器委托处理。 */
+const wikiLink = {
+  name: 'wikiLink',
+  level: 'inline' as const,
+  start(src: string) {
+    return src.indexOf('[[');
+  },
+  tokenizer(src: string) {
+    const match = /^\[\[([^[\]\n]+?)\]\]/.exec(src);
+    if (!match) return undefined;
+    const [targetPart, ...labelParts] = match[1].split('|');
+    const target = targetPart.split('#', 1)[0].trim();
+    if (!target) return undefined;
+    return {
+      type: 'wikiLink',
+      raw: match[0],
+      target,
+      label: labelParts.join('|').trim() || target,
+    };
+  },
+  renderer(token: { target: string; label: string }) {
+    return `<a class="wiki-link" href="#" data-wiki-target="${escapeHtml(token.target)}">${escapeHtml(replaceEmojiShortcodes(token.label))}</a>`;
+  },
+};
+
+/** 文字高亮 ==文字==；三连等号（Setext 标题下划线）不匹配。 */
+const highlightMark = {
+  name: 'highlightMark',
+  level: 'inline' as const,
+  start(src: string) {
+    return src.indexOf('==');
+  },
+  tokenizer(this: TokenizerThis, src: string) {
+    const match = /^==(?!=)((?:\\.|[^=\n])+?)==(?!==)/.exec(src);
+    if (!match) return undefined;
+    return {
+      type: 'highlightMark',
+      raw: match[0],
+      text: match[1],
+      tokens: this.lexer.inlineTokens(match[1]),
+    };
+  },
+  renderer(this: RendererThis, token: Tokens.Generic) {
+    return `<mark>${this.parser.parseInline(token.tokens ?? [])}</mark>`;
+  },
+};
+
+interface EmojiToken {
+  type?: string;
+  text?: string;
+  autolink?: boolean;
+  tokens?: unknown;
+  titleTokens?: unknown;
+  items?: unknown;
+  header?: unknown;
+  rows?: unknown;
+}
+
+/**
+ * Emoji 短码只转换纯文本 token：代码、公式、HTML 与链接地址由各自 token 保护，自动链接保持原样。
+ * 注意 token 上可能有同名的非数组字段（如表格单元格的 `header: boolean`），递归前必须判断数组。
+ */
+function convertEmojiShortcodes(tokens: unknown) {
+  if (!Array.isArray(tokens)) return;
+  for (const raw of tokens) {
+    if (!raw || typeof raw !== 'object') continue;
+    const token = raw as unknown as EmojiToken;
+    if (token.type === 'text') {
+      if (typeof token.text === 'string') token.text = replaceEmojiShortcodes(token.text);
+      convertEmojiShortcodes(token.tokens);
+      continue;
+    }
+    if (token.type === 'link' && token.autolink) continue;
+    convertEmojiShortcodes(token.tokens);
+    convertEmojiShortcodes(token.titleTokens);
+    convertEmojiShortcodes(token.items);
+    convertEmojiShortcodes(token.header);
+    if (Array.isArray(token.rows)) for (const row of token.rows) convertEmojiShortcodes(row);
+  }
+}
+
+marked.use({
+  extensions: [inlineMath, blockMath, callout, wikiLink, highlightMark],
+  hooks: {
+    processAllTokens(tokens: Token[] | TokensList) {
+      convertEmojiShortcodes(tokens);
+      return tokens;
+    },
+  },
+});
+
+/**
+ * highlight.js 的 markdown 语法把单词内的 `_`（如 snake_case）识别为斜体起始，
+ * 且缺少闭合 `_` 时该模式会一直延伸到代码块末尾，导致后续行不再高亮。
+ * 按 CommonMark 规则修补 `_` / `__` 强调分隔符：单词内部的下划线不参与强调，然后重新注册语法。
+ */
+function patchMarkdownGrammar() {
+  const definition = hljs.getLanguage('markdown')?.rawDefinition?.();
+  if (!definition) return;
+
+  // highlight.js 编译正则时会丢弃 u 标志，需显式开启 unicodeRegex 才能使用 \p{L}。
+  definition.unicodeRegex = true;
+
+  const patchVariants = (className: string, beginPattern: RegExp, begin: RegExp, end: RegExp) => {
+    const mode = definition.contains.find((item) => item.className === className);
+    for (const variant of mode?.variants ?? []) {
+      if (beginPattern.test(String(variant.begin))) {
+        variant.begin = begin;
+        variant.end = end;
+      }
+    }
+  };
+
+  // 嵌套的 strong / emphasis 与顶层共用同一份 variants 引用，修补一处即可覆盖嵌套场景。
+  patchVariants('emphasis', /_\(\?!/, /(?<![\p{L}\p{N}_])_(?![\s_])/u, /_(?![\p{L}\p{N}_])/u);
+  patchVariants('strong', /_\{2\}/, /(?<![\p{L}\p{N}_])_{2}(?![\s_])/u, /_{2}(?![\p{L}\p{N}_])/u);
+
+  hljs.registerLanguage('markdown', () => definition);
+}
+
+patchMarkdownGrammar();
 
 const SVG_TAGS = [
   'svg',
@@ -99,12 +318,42 @@ const SVG_ATTRS = [
   'tabindex',
   'href',
   'xlink:href',
+  'data-mindmap',
 ];
 
 const SVG_SANITIZE_CONFIG = {
   ALLOWED_TAGS: SVG_TAGS,
   ALLOWED_ATTR: SVG_ATTRS,
 };
+
+const EMBED_TAGS = ['iframe', 'video', 'audio', 'source', 'track'];
+const EMBED_ATTRS = [
+  'src',
+  'title',
+  'width',
+  'height',
+  'allowfullscreen',
+  'allow',
+  'sandbox',
+  'frameborder',
+  'referrerpolicy',
+  'loading',
+  'controls',
+  'preload',
+  'playsinline',
+  'loop',
+  'muted',
+  'autoplay',
+  'poster',
+  'kind',
+  'srclang',
+  'label',
+  'default',
+  'type',
+  'class',
+  'style',
+  'data-file-id',
+];
 
 const MARKDOWN_SANITIZE_CONFIG = {
   ALLOWED_TAGS: [
@@ -113,7 +362,9 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'hr',
     'strong',
     'em',
+    'u',
     'del',
+    'mark',
     'code',
     'pre',
     'blockquote',
@@ -138,6 +389,37 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'span',
     'figure',
     'div',
+    ...EMBED_TAGS,
+    'math',
+    'semantics',
+    'annotation',
+    'mrow',
+    'mi',
+    'mo',
+    'mn',
+    'ms',
+    'mtext',
+    'msup',
+    'msub',
+    'msubsup',
+    'mfrac',
+    'msqrt',
+    'mroot',
+    'munder',
+    'mover',
+    'munderover',
+    'mtable',
+    'mtr',
+    'mtd',
+    'mspace',
+    'mstyle',
+    'mpadded',
+    'mphantom',
+    'menclose',
+    'mmultiscripts',
+    'mprescripts',
+    'none',
+    'merror',
     ...SVG_TAGS,
   ],
   ALLOWED_ATTR: [
@@ -152,12 +434,113 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'disabled',
     'data-asset-id',
     'data-mindmap',
+    ...EMBED_ATTRS,
+    'style',
+    'encoding',
+    'mathvariant',
+    'displaystyle',
+    'scriptlevel',
+    'stretchy',
+    'fence',
+    'separator',
+    'lspace',
+    'rspace',
+    'accent',
+    'accentunder',
+    'columnalign',
+    'rowspacing',
+    'columnspacing',
+    'columnlines',
+    'rowlines',
+    'frame',
+    'framespacing',
+    'equalrows',
+    'equalcolumns',
+    'linethickness',
+    'movablelimits',
+    'largeop',
+    'symmetric',
+    'minsize',
+    'maxsize',
+    'voffset',
+    'depth',
+    'lquote',
+    'rquote',
     ...SVG_ATTRS,
   ],
   ADD_ATTR: ['target', 'rel'],
 };
 
+function dropNode(node: Element) {
+  node.parentNode?.removeChild(node);
+}
+
+/** 媒体/iframe 嵌入的统一安全处理：限制地址协议、为 iframe 加沙箱并延迟加载附件地址。 */
+function sanitizeEmbedNode(node: Element, tag: string): boolean {
+  if (tag === 'iframe') {
+    const src = (node.getAttribute('src') ?? '').trim();
+    if (!isHttpUrl(src)) {
+      dropNode(node);
+      return true;
+    }
+    let sameOrigin = false;
+    try {
+      sameOrigin =
+        typeof window !== 'undefined' &&
+        new URL(src, window.location.href).origin === window.location.origin;
+    } catch {
+      dropNode(node);
+      return true;
+    }
+    const tokens = [
+      'allow-scripts',
+      'allow-presentation',
+      'allow-popups',
+      'allow-popups-to-escape-sandbox',
+      'allow-forms',
+    ];
+    // 同源 iframe 不授予 allow-same-origin，避免沙箱内脚本逃逸到应用上下文。
+    if (!sameOrigin) tokens.push('allow-same-origin');
+    node.setAttribute('sandbox', tokens.join(' '));
+    node.setAttribute('loading', 'lazy');
+    node.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    node.setAttribute('frameborder', '0');
+    if (!node.getAttribute('allow')) {
+      node.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+    }
+    if (!node.getAttribute('width')) node.setAttribute('width', '640');
+    if (!node.getAttribute('height')) node.setAttribute('height', '360');
+    if (!node.hasAttribute('allowfullscreen')) node.setAttribute('allowfullscreen', '');
+    return true;
+  }
+
+  if (tag === 'video' || tag === 'audio' || tag === 'source') {
+    const src = node.getAttribute('src');
+    if (src !== null) {
+      const fileId = fileIdFromEmbedSrc(src);
+      if (fileId) {
+        // 不在 HTML 注入阶段请求 /files/{id}，由 hydrateFileMedia 换取短期播放地址。
+        node.setAttribute('data-file-id', fileId);
+        node.removeAttribute('src');
+      } else if (!isHttpUrl(src)) {
+        node.removeAttribute('src');
+      }
+    }
+    if (tag === 'video' || tag === 'audio') {
+      if (!node.hasAttribute('controls')) node.setAttribute('controls', '');
+      if (!node.getAttribute('preload')) node.setAttribute('preload', 'metadata');
+      if (tag === 'video' && !node.hasAttribute('playsinline')) node.setAttribute('playsinline', '');
+    }
+    const poster = node.getAttribute('poster');
+    if (poster && !isHttpUrl(poster)) node.removeAttribute('poster');
+    return true;
+  }
+  return false;
+}
+
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  const tag = (node.tagName || '').toLowerCase();
+  if (sanitizeEmbedNode(node, tag)) return;
   if (!(node instanceof SVGElement)) return;
 
   const href = node.getAttribute('href') ?? node.getAttribute('xlink:href');
@@ -198,8 +581,32 @@ svgRenderer.code = ({ text, lang }) => {
     ].join('');
   }
 
+  if (['math', 'latex', 'tex'].includes(normalizedLanguage)) {
+    return [
+      '<div class="md-math-block">',
+      katex.renderToString(text, { displayMode: true, throwOnError: false }),
+      '</div>',
+    ].join('');
+  }
+
+  if (normalizedLanguage === 'mermaid') {
+    return [
+      '<figure class="md-mermaid-figure">',
+      `<div class="md-mermaid" role="img" aria-label="Mermaid 图表" data-mermaid="${escapeHtml(encodeURIComponent(text))}"></div>`,
+      '</figure>',
+    ].join('');
+  }
+
   if (normalizedLanguage === 'svg' || normalizedLanguage === 'image/svg+xml') {
+    const isMindmap = /data-mindmap="/i.test(text);
     const sanitized = DOMPurify.sanitize(text, SVG_SANITIZE_CONFIG);
+    if (isMindmap) {
+      return [
+        '<figure class="md-svg md-mindmap-svg">',
+        `<div class="md-svg-preview" role="img" aria-label="思维导图">${sanitized}</div>`,
+        '</figure>',
+      ].join('');
+    }
     return [
       '<figure class="md-svg">',
       `<pre><code class="language-svg">${escapeHtml(text)}</code></pre>`,
@@ -219,19 +626,28 @@ svgRenderer.code = ({ text, lang }) => {
 };
 
 svgRenderer.image = ({ href, title, text }) => {
-  const assetId = href?.match(/^asset:\/\/([^/?#]+)/i)?.[1];
+  const { src, width } = parseImageSrc(href ?? '');
+  const assetId = src.match(/^asset:\/\/([^/?#]+)/i)?.[1];
   const alt = escapeHtml(text ?? title ?? '');
-  const label = title ? ` title="${escapeHtml(title)}"` : '';
+  const label = `${width ? ` width="${width}"` : ''}${title ? ` title="${escapeHtml(title)}"` : ''}`;
 
   if (assetId) {
     return `<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="${alt}" data-asset-id="${escapeHtml(assetId)}"${label} />`;
   }
 
-  return `<img src="${escapeHtml(href ?? '')}" alt="${alt}"${label} />`;
+  return `<img src="${escapeHtml(src)}" alt="${alt}"${label} />`;
 };
 
 export function sanitizeSvg(source: string) {
   return DOMPurify.sanitize(source, SVG_SANITIZE_CONFIG);
+}
+
+/** 所见即所得里渲染单独的 iframe / video / audio 嵌入式 HTML 时使用。 */
+export function sanitizeEmbedHtml(html: string) {
+  return DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: EMBED_TAGS,
+    ALLOWED_ATTR: EMBED_ATTRS,
+  });
 }
 
 /** 所见即所得里渲染内联 HTML 时使用：只放行常见排版标签与安全属性。 */

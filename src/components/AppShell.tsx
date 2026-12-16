@@ -1,26 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  CircleHalf,
-  Database,
-  FileText,
-  MagnifyingGlass,
-  Notebook,
-  NotePencil,
-  Plus,
-  GearSix as SettingsGlyph,
-  ShareNetwork,
-  ShieldCheck,
-  SidebarSimple,
-  SignOut,
-  Translate,
-  Trash,
-  UsersThree,
-} from '@phosphor-icons/react';
-import { api } from '../lib/api';
+import { Dropdown, IconButton, Tooltip } from '../ui';
+import type { MenuProps } from '../ui';
+import { Contrast, Database, FileText, Network, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
@@ -35,6 +17,19 @@ import { MineTree, SharedTree } from './SidebarTree';
 import { SearchPalette } from './SearchPalette';
 import { MenuLabel } from './MenuLabel';
 
+const SIDE_STORAGE_KEY = 'cloudjian.layout.side';
+const SIDE_COLLAPSED_KEY = 'cloudjian.sidebar.collapsed';
+// 收起后的图标栏宽度；旧版是 76px，偏宽。
+const RAIL_WIDTH = 56;
+
+// 旧版收起宽度 76px 会留在本地存储里，升级后迁移到新的 56px。
+if (
+  localStorage.getItem(SIDE_COLLAPSED_KEY) === '1' &&
+  !(Number(localStorage.getItem(SIDE_STORAGE_KEY)) > 76)
+) {
+  localStorage.setItem(SIDE_STORAGE_KEY, String(RAIL_WIDTH));
+}
+
 export function AppShell() {
   const { session, signOut } = useAuth();
   const { profile, uiLang, theme, applyTheme, applyLanguage, saveProfile } = usePreferences();
@@ -46,26 +41,24 @@ export function AppShell() {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const sideWidth = usePaneWidth(
-    'cloudjian.layout.side',
-    localStorage.getItem('cloudjian.sidebar.collapsed') === '1' ? 76 : 216,
-    76,
+    SIDE_STORAGE_KEY,
+    localStorage.getItem(SIDE_COLLAPSED_KEY) === '1' ? RAIL_WIDTH : 216,
+    RAIL_WIDTH,
     () => {
-      const list = Number(localStorage.getItem('cloudjian.layout.list')) || 336;
-      return Math.max(76, Math.min(360, window.innerWidth - list - 480 - 12));
+      const list = Number(localStorage.getItem('cloudjian.layout.list')) || 300;
+      return Math.max(RAIL_WIDTH, Math.min(360, window.innerWidth - list - 480 - 12));
     },
   );
-  // 拖到 128px 以下自动进入图标栏形态；再往左最小 76px
+  // 拖到 128px 以下自动进入图标栏形态；再往左最小 56px
   const rail = sideWidth.width <= 128;
 
   useEffect(() => {
-    localStorage.setItem('cloudjian.sidebar.collapsed', rail ? '1' : '0');
+    localStorage.setItem(SIDE_COLLAPSED_KEY, rail ? '1' : '0');
   }, [rail]);
 
   function toggleSidebar() {
-    sideWidth.setWidth(rail ? 216 : 76);
+    sideWidth.setWidth(rail ? 216 : RAIL_WIDTH);
   }
-
-  const trash = useQuery({ queryKey: ['trash', 'count'], queryFn: () => api.getTrash({ depth: 0 }) });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -80,7 +73,7 @@ export function AppShell() {
 
   const section = useMemo(() => {
     if (location.pathname.startsWith('/shared')) return 'shared';
-    if (location.pathname.startsWith('/trash')) return 'trash';
+    if (location.pathname.startsWith('/graph')) return 'graph';
     if (location.pathname.startsWith('/settings')) return 'settings';
     if (location.pathname.startsWith('/admin')) return 'admin';
     return 'notes';
@@ -89,11 +82,16 @@ export function AppShell() {
   const treeParams = new URLSearchParams(location.search);
   const currentDir = treeParams.get('dir') ?? '';
   const currentShare = treeParams.get('share') ?? '';
+  // 从笔记工作台进入图谱时带上当前笔记本；图谱页已选笔记本时保留 ?dir=。
+  const graphTo =
+    section !== 'shared' && currentDir
+      ? `/graph?dir=${encodeURIComponent(currentDir)}`
+      : '/graph';
 
   const hasSplitter =
     (section === 'notes' || section === 'shared') &&
     Boolean(new URLSearchParams(location.search).get('dir'));
-  const hasList = hasSplitter || section === 'trash';
+  const hasList = hasSplitter;
 
   const langMenu: MenuProps = {
     items: (Object.keys(LANG_LABEL) as UiLang[]).map((key) => ({
@@ -135,6 +133,7 @@ export function AppShell() {
   };
 
   const displayName = profile.nickname?.trim() || session?.user.username || '';
+  const themeLabel = theme === 'system' ? t('跟随系统') : theme === 'light' ? t('浅色') : t('暗色');
   const userMenu: MenuProps = {
     items: [
       {
@@ -149,7 +148,7 @@ export function AppShell() {
       },
       { type: 'divider' },
       { key: 'settings', icon: <SettingsGlyph size={15} />, label: t('个人设置') },
-      { key: 'logout', icon: <SignOut size={15} />, label: t('退出登录') },
+      { key: 'logout', icon: <LogOut size={15} />, label: t('退出登录') },
     ],
     onClick: ({ key }) => {
       if (key === 'settings') navigate('/settings');
@@ -161,41 +160,43 @@ export function AppShell() {
   };
 
   const isAdmin = session?.user.role === 'admin';
-  const trashCount = trash.data?.total ?? 0;
   const userAvatar = (
-    <Dropdown menu={userMenu} trigger={['click']} placement={rail ? 'topLeft' : 'bottomRight'}>
-      <button
-        type="button"
-        className="user-avatar"
-        aria-label={displayName}
-        title={displayName}
-      >
-        <span className="avatar">
-          {profile.avatar ? (
-            <img src={profile.avatar} alt={displayName} />
-          ) : (
-            displayName.slice(0, 1).toUpperCase()
-          )}
-        </span>
-      </button>
-    </Dropdown>
+    <Tooltip title={displayName}>
+      <span>
+        <Dropdown menu={userMenu} trigger={['click']} placement={rail ? 'topLeft' : 'bottomRight'}>
+          <button
+            type="button"
+            className="user-avatar"
+            aria-label={displayName}
+          >
+            <span className="avatar">
+              {profile.avatar ? (
+                <img src={profile.avatar} alt={displayName} />
+              ) : (
+                displayName.slice(0, 1).toUpperCase()
+              )}
+            </span>
+          </button>
+        </Dropdown>
+      </span>
+    </Tooltip>
   );
 
   const sideToggle = (
-    <button
-      type="button"
-      className="icon-btn side-toggle"
-      aria-label={rail ? t('展开侧边栏') : t('收起侧边栏')}
-      title={rail ? t('展开侧边栏') : t('收起侧边栏')}
-      onClick={toggleSidebar}
-    >
-      {rail ? <SidebarSimple size={18} /> : <SidebarSimple size={18} style={{ transform: 'scaleX(-1)' }} />}
-    </button>
+    <Tooltip title={rail ? t('展开侧边栏') : t('收起侧边栏')}>
+      <IconButton
+        label={rail ? t('展开侧边栏') : t('收起侧边栏')}
+        className="side-toggle"
+        onClick={toggleSidebar}
+      >
+        {rail ? <PanelLeft size={18} /> : <PanelLeft size={18} style={{ transform: 'scaleX(-1)' }} />}
+      </IconButton>
+    </Tooltip>
   );
 
   const createMenu: MenuProps = {
     items: [
-      { key: 'note', icon: <NotePencil size={15} />, label: t('新建笔记') },
+      { key: 'note', icon: <NotebookPen size={15} />, label: t('新建笔记') },
       ...(section === 'notes'
         ? [{ key: 'notebook', icon: <Notebook size={15} />, label: t('新建笔记本') }]
         : []),
@@ -227,68 +228,81 @@ export function AppShell() {
 
         <div className="side-tools">
           {rail ? (
-            <button type="button" className="icon-btn" aria-label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
-              <MagnifyingGlass size={15} />
-            </button>
+            <Tooltip title={t('搜索笔记')}>
+              <IconButton label={t('搜索笔记')} onClick={() => setSearchOpen(true)}>
+                <Search size={15} />
+              </IconButton>
+            </Tooltip>
           ) : (
             <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
-              <MagnifyingGlass size={15} />
+              <Search size={15} />
               <span>{t('搜索笔记')}</span>
               <span className="kbd">Ctrl K</span>
             </button>
           )}
           {(section === 'notes' || section === 'shared') && (
-            <Dropdown menu={createMenu} trigger={['click']} placement="bottomRight">
-              <button type="button" className="icon-btn side-plus" aria-label={t('新建')}>
-                <Plus size={15} weight="bold" />
-              </button>
-            </Dropdown>
+            <Tooltip title={t('新建')}>
+              <span>
+                <Dropdown menu={createMenu} trigger={['hover']} placement="bottomRight">
+                  <IconButton label={t('新建')} className="side-plus">
+                    <Plus size={15} />
+                  </IconButton>
+                </Dropdown>
+              </span>
+            </Tooltip>
           )}
         </div>
 
         <nav className="nav">
-          <Link
-            to="/notes"
-            className={section === 'notes' && location.pathname === '/notes' && !location.search ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <FileText size={15} />
-            <span className="nav-label">{t('笔记')}</span>
-          </Link>
-          <Link
-            to="/shared"
-            className={section === 'shared' ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <ShareNetwork size={15} />
-            <span className="nav-label">{t('共享给我')}</span>
-          </Link>
-          <Link
-            to="/trash"
-            className={section === 'trash' ? 'on' : ''}
-            onClick={(event) => {
-              if (!canNavigate()) event.preventDefault();
-            }}
-          >
-            <Trash size={15} />
-            <span className="nav-label">{t('回收站')}</span>
-            {!rail && <span className="count">{trashCount}</span>}
-          </Link>
-          {isAdmin && (
+          <Tooltip title={rail ? t('笔记') : undefined}>
             <Link
-              to="/admin/users"
-              className={section === 'admin' ? 'on' : ''}
+              to="/notes"
+              className={section === 'notes' && location.pathname === '/notes' && !location.search ? 'on' : ''}
               onClick={(event) => {
                 if (!canNavigate()) event.preventDefault();
               }}
             >
-              <ShieldCheck size={15} />
-              <span className="nav-label">{t('管理后台')}</span>
+              <FileText size={15} />
+              <span className="nav-label">{t('笔记')}</span>
             </Link>
+          </Tooltip>
+          <Tooltip title={rail ? t('共享给我') : undefined}>
+            <Link
+              to="/shared"
+              className={section === 'shared' ? 'on' : ''}
+              onClick={(event) => {
+                if (!canNavigate()) event.preventDefault();
+              }}
+            >
+              <Share2 size={15} />
+              <span className="nav-label">{t('共享给我')}</span>
+            </Link>
+          </Tooltip>
+          <Tooltip title={rail ? t('双链图谱') : undefined}>
+            <Link
+              to={graphTo}
+              className={section === 'graph' ? 'on' : ''}
+              onClick={(event) => {
+                if (!canNavigate()) event.preventDefault();
+              }}
+            >
+              <Network size={15} />
+              <span className="nav-label">{t('双链图谱')}</span>
+            </Link>
+          </Tooltip>
+          {isAdmin && (
+            <Tooltip title={rail ? t('管理后台') : undefined}>
+              <Link
+                to="/admin/users"
+                className={section === 'admin' ? 'on' : ''}
+                onClick={(event) => {
+                  if (!canNavigate()) event.preventDefault();
+                }}
+              >
+                <ShieldCheck size={15} />
+                <span className="nav-label">{t('管理后台')}</span>
+              </Link>
+            </Tooltip>
           )}
         </nav>
 
@@ -300,7 +314,7 @@ export function AppShell() {
           <div className="tree">
             <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">
               <span className="tree-caret" />
-              <UsersThree size={15} />
+              <Users size={15} />
               <span className="tree-label">{t('用户管理')}</span>
             </Link>
             <Link className={`tree-node${location.pathname === '/admin/index' ? ' on' : ''}`} to="/admin/index">
@@ -323,39 +337,44 @@ export function AppShell() {
       />
 
       <div className={`main${hasList ? ' has-list' : ''}${hasSplitter ? ' has-splitter' : ''}`}>
-        <SessionBar />
         <header className="topbar">
           <span className="sp" />
           <div className="top-actions">
-            <Dropdown
-              menu={langMenu}
-              trigger={['click']}
-              placement="bottomRight"
-              open={langMenuOpen}
-              onOpenChange={setLangMenuOpen}
+            <Tooltip
+              title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
+              open={langMenuOpen ? false : undefined}
             >
-              <Tooltip
-                title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
-                open={langMenuOpen ? false : undefined}
-              >
-                <button type="button" className="icon-btn" aria-label={t('界面语言')}>
-                  <Translate size={16} />
-                </button>
-              </Tooltip>
-            </Dropdown>
-            <Dropdown
-              menu={themeMenu}
-              trigger={['click']}
-              placement="bottomRight"
-              open={themeMenuOpen}
-              onOpenChange={setThemeMenuOpen}
-            >
-              <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
-                <button type="button" className="icon-btn" aria-label={t('切换主题')}>
-                  <CircleHalf size={17} />
-                </button>
-              </Tooltip>
-            </Dropdown>
+              <span>
+                <Dropdown
+                  menu={langMenu}
+                  trigger={['click']}
+                  placement="bottomRight"
+                  open={langMenuOpen}
+                  onOpenChange={setLangMenuOpen}
+                >
+                  <button type="button" className="top-pref" aria-label={t('界面语言')}>
+                    <Languages size={16} />
+                    <span>{LANG_LABEL[uiLang]}</span>
+                  </button>
+                </Dropdown>
+              </span>
+            </Tooltip>
+            <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
+              <span>
+                <Dropdown
+                  menu={themeMenu}
+                  trigger={['click']}
+                  placement="bottomRight"
+                  open={themeMenuOpen}
+                  onOpenChange={setThemeMenuOpen}
+                >
+                  <button type="button" className="top-pref" aria-label={t('切换主题')}>
+                    <Contrast size={17} />
+                    <span>{themeLabel}</span>
+                  </button>
+                </Dropdown>
+              </span>
+            </Tooltip>
             <span className="caption" style={{ marginLeft: 6 }}>
               {formatTime(Date.now(), uiLang)}
             </span>
@@ -368,32 +387,5 @@ export function AppShell() {
       <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
       </div>
     </TaskCenterProvider>
-  );
-}
-
-function SessionBar() {
-  const { session } = useAuth();
-  const { t } = useI18n();
-  const [, force] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => force((value) => value + 1), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-  if (!session) return null;
-  const remaining = session.expiresAt - Date.now();
-  if (remaining > 10 * 60 * 1000) return null;
-  const minutes = Math.max(0, Math.ceil(remaining / 60_000));
-  return (
-    <div className="session-bar">
-      {t('会话将在 {minutes} 分钟后结束', { minutes })}
-      <span className="sp" />
-      <button
-        type="button"
-        className="btn sm"
-        onClick={() => window.dispatchEvent(new CustomEvent('cloudjian:save'))}
-      >
-        {t('立即保存')}
-      </button>
-    </div>
   );
 }

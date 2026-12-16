@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image, UploadSimple } from '@phosphor-icons/react';
+import { Image, Upload } from 'lucide-react';
 import { api } from '../../lib/api';
 import {
   MAX_IMAGE_BATCH,
@@ -13,6 +13,7 @@ import type { AssetItem } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { Drawer } from '../../components/Overlays';
+import { Button } from '../../ui';
 
 export function ImageDrawer({
   open,
@@ -147,7 +148,7 @@ export function ImageDrawer({
             if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click();
           }}
         >
-          <UploadSimple size={15} />
+          <Upload size={15} />
           <strong>{uploading ? t('上传中 {done}/{total}', { done: progress.done, total: progress.total }) : t('选择或拖拽图片到这里')}</strong>
           <span className="caption">{t('支持多选，上传后自动插入正文')}</span>
           <input
@@ -189,15 +190,16 @@ export function ImageDrawer({
                 )}
               </div>
               <div className="asset-info">
-                <strong title={item.filename}>{item.filename}</strong>
+                <strong>{item.filename}</strong>
                 <span className="caption">
                   {formatBytes(item.size)} · {formatDateTime(item.created_at)} · {t('被 {refs} 篇引用', { refs: item.ref_count })}
                 </span>
               </div>
               <span className="sp" />
-              <button
+              <Button
                 type="button"
-                className="btn sm text"
+                variant="ghost"
+                size="sm"
                 disabled={!canEdit}
                 onClick={() =>
                   onInsert(
@@ -206,17 +208,17 @@ export function ImageDrawer({
                 }
               >
                 {t('插入')}
-              </button>
+              </Button>
               {isOwner && (
-                <button
+                <Button
                   type="button"
-                  className="btn sm text"
+                  variant="ghost"
+                  size="sm"
                   disabled={item.ref_count > 0}
-                  title={item.ref_count > 0 ? t('仍被引用的图片不能删除') : t('删除未引用图片')}
                   onClick={() => void removeAsset(item)}
                 >
                   {t('删除')}
-                </button>
+                </Button>
               )}
             </div>
           ))}

@@ -4,6 +4,8 @@ import type {
   AdminUser,
   AssetItem,
   DirItem,
+  FileItem,
+  GraphData,
   Job,
   NoteDetail,
   NotePage,
@@ -17,7 +19,6 @@ import type {
   TrashPage,
   VersionDetail,
   VersionItem,
-  Visibility,
 } from './types';
 
 interface PresignResult {
@@ -27,7 +28,6 @@ interface PresignResult {
   key: string;
   asset_id: string;
   expires_in: number;
-  asset_visibility: Visibility;
 }
 
 const pendingUploads = new Map<string, PresignResult>();
@@ -58,10 +58,6 @@ async function findAdminUser(userUuid: string): Promise<AdminUser | null> {
 }
 
 export const realApi = {
-  reset() {
-    // 真实接口没有本地数据可重置
-  },
-
   async getProfile(): Promise<Profile> {
     const res = await request<Profile>('GET', '/profile');
     return res.data;
@@ -114,6 +110,13 @@ export const realApi = {
   async deleteDir(input: { path: string }): Promise<{ job_id: string }> {
     const res = await request<{ job_id: string }>('DELETE', '/dirs', {
       body: { path: input.path },
+    });
+    return res.data;
+  },
+
+  async updateDir(input: { path: string; icon?: string | null }): Promise<{ path: string; icon: string | null }> {
+    const res = await request<{ path: string; icon: string | null }>('PATCH', '/dirs', {
+      body: { path: input.path, icon: input.icon ?? null },
     });
     return res.data;
   },
@@ -172,7 +175,7 @@ export const realApi = {
     share_id?: string | null;
     content?: string;
     tags?: string[];
-  }): Promise<NoteSummary & { share_id: string | null }> {
+  }): Promise<NoteSummary & { share_id: string | null; detail: NoteDetail & { etag: string } }> {
     const created = await request<{ note_id: string; share_id: string | null }>('POST', '/notes', {
       body: {
         title: input.title,
@@ -183,7 +186,7 @@ export const realApi = {
       },
     });
     const detail = await this.getNote(created.data.note_id);
-    return { ...asSummary(detail), share_id: created.data.share_id };
+    return { ...asSummary(detail), share_id: created.data.share_id, detail };
   },
 
   async saveNote(
@@ -225,6 +228,7 @@ export const realApi = {
     note_ids?: string[];
     category_path?: string;
     recursive?: boolean;
+    format?: 'md' | 'pdf';
   }): Promise<{ job_id?: string; download_url?: string; expires_at?: number }> {
     const res = await request<{ job_id?: string; download_url?: string; expires_at?: number }>(
       'POST',
@@ -534,11 +538,10 @@ export const realApi = {
     size: number;
     content_type: string;
     preview_url: string;
-  }): Promise<{ asset_id: string; url: string; visibility: Visibility; preview_url: string }> {
+  }): Promise<{ asset_id: string; url: string; preview_url: string }> {
     const res = await request<{
       asset_id: string;
       url: string;
-      visibility: Visibility;
       preview_url: string;
     }>('POST', '/assets/register', {
       body: {
@@ -586,6 +589,82 @@ export const realApi = {
     await request<null>('DELETE', `/assets/${encodeURIComponent(assetId)}`);
   },
 
+  async presignFile(input: {
+    filename: string;
+    size: number;
+    content_type: string;
+  }): Promise<{
+    file_id: string;
+    key: string;
+    upload_url: string;
+    method: 'PUT';
+    headers: Record<string, string>;
+    expires_in: number;
+    expires_at: number;
+  }> {
+    const res = await request<{
+      file_id: string;
+      key: string;
+      upload_url: string;
+      method: 'PUT';
+      headers: Record<string, string>;
+      expires_in: number;
+      expires_at: number;
+    }>('POST', '/files/presign', {
+      body: { filename: input.filename, size: input.size, content_type: input.content_type },
+    });
+    return res.data;
+  },
+
+  async registerFile(input: {
+    file_id: string;
+    key: string;
+    filename: string;
+    size: number;
+    content_type: string;
+  }): Promise<FileItem> {
+    const res = await request<FileItem>('POST', '/files/register', {
+      body: {
+        file_id: input.file_id,
+        key: input.key,
+        filename: input.filename,
+        size: input.size,
+        content_type: input.content_type,
+      },
+    });
+    return res.data;
+  },
+
+  async listFiles(): Promise<{ items: FileItem[] }> {
+    const res = await request<{ items: FileItem[] }>('GET', '/files');
+    return { items: res.data.items };
+  },
+
+  async deleteFile(fileId: string): Promise<void> {
+    await request<null>('DELETE', `/files/${encodeURIComponent(fileId)}`);
+  },
+
+  async getFileUrl(fileId: string, options?: { inline?: boolean }): Promise<{
+    file_id: string;
+    filename: string;
+    size: number;
+    content_type: string;
+    url: string;
+    expires_at: number;
+  }> {
+    const res = await request<{
+      file_id: string;
+      filename: string;
+      size: number;
+      content_type: string;
+      url: string;
+      expires_at: number;
+    }>('GET', `/files/${encodeURIComponent(fileId)}/url`, {
+      query: options?.inline ? { inline: '1' } : undefined,
+    });
+    return res.data;
+  },
+
   async rebuildIndex(input: { user_uuid?: string } = {}): Promise<{ job_id: string }> {
     const res = await request<{ job_id: string }>('POST', '/admin/index-rebuild', {
       body: input.user_uuid ? { user_uuid: input.user_uuid } : {},
@@ -595,6 +674,11 @@ export const realApi = {
 
   async getJob(jobId: string): Promise<Job> {
     const res = await request<Job>('GET', `/jobs/${encodeURIComponent(jobId)}`);
+    return res.data;
+  },
+
+  async getGraph(): Promise<GraphData> {
+    const res = await request<GraphData>('GET', '/graph');
     return res.data;
   },
 

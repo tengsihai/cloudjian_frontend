@@ -5,8 +5,9 @@ import type { NoteSummary } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { Modal } from '../../components/Overlays';
+import { Button, SelectField } from '../../ui';
 
-/** 递归拉取本人全部笔记本路径（mock/真实接口都只按层返回目录）。 */
+/** 递归拉取当前用户的全部笔记本路径（mock/真实接口都只按层返回目录）。 */
 async function collectNotebooks(path = '', depth = 0): Promise<string[]> {
   if (depth > 8) return [];
   const { items } = await api.getDirs({ scope: 'mine', path, depth: 1 });
@@ -73,6 +74,7 @@ export function TransferNoteModal({
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['note'] }),
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
       toast(
         mode === 'move'
@@ -97,12 +99,12 @@ export function TransferNoteModal({
       dismissible={!busy}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
             {t('取消')}
-          </button>
-          <button type="button" className="btn primary" disabled={disabled} onClick={() => void submit()}>
+          </Button>
+          <Button type="button" variant="primary" disabled={disabled} onClick={() => void submit()}>
             {busy ? t('处理中…') : mode === 'move' ? t('移动') : t('复制')}
-          </button>
+          </Button>
         </>
       }
     >
@@ -118,9 +120,9 @@ export function TransferNoteModal({
         </div>
         <div>
           <label className="label" htmlFor="transfer-target">{t('目标笔记本')}</label>
-          <select
+          <SelectField
             id="transfer-target"
-            className="field"
+            className="lq-field"
             value={target}
             disabled={loading}
             onChange={(event) => setTarget(event.target.value)}
@@ -129,7 +131,7 @@ export function TransferNoteModal({
             {notebooks.map((path) => (
               <option key={path} value={path}>{path}</option>
             ))}
-          </select>
+          </SelectField>
           <p className="caption" style={{ marginTop: 5 }}>
             {mode === 'move'
               ? t('移动后原位置的这篇笔记会被移走，分享链接保持不变。')

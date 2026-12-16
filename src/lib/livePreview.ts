@@ -8,15 +8,54 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import * as katex from 'katex';
+import 'katex/contrib/mhchem';
+import { hydrateMermaid } from './mermaid';
+import { parseWikiLink } from './wikiLinks';
 import { localize } from './i18n';
 import { resolveAssetPreview } from './assets';
-import { sanitizeInlineHtml } from './markdown';
-import { createMarkmap } from './markmap';
+import { clampImageWidth, parseImageSrc } from './imageSize';
+import { hydrateFileMedia } from './fileMedia';
+import { sanitizeEmbedHtml, sanitizeInlineHtml } from './markdown';
+import { CALLOUT_META, parseCalloutHeader, type CalloutType } from './callouts';
+import { findEmojiShortcodes } from './emoji';
+import { parseMindMapSource, sanitizeMindMapDoc } from './mindmap';
+import { createMindMap } from './mindmapView';
+import { createCodeCopyButton } from './codeCopy';
+import type MindMap from 'simple-mind-map';
+import { __iconNode as maximizeIconNode } from 'lucide-react/dist/esm/icons/maximize-2.js';
+import { __iconNode as xIconNode } from 'lucide-react/dist/esm/icons/x.js';
 
 export interface LivePreviewHandlers {
   noteId: string;
   onFullscreen: (src: string, alt: string) => void;
   onDelete: (src: string, alt: string, assetId: string | null) => void;
+  onResize?: (from: number, to: number, src: string, alt: string, width: number) => void;
+  onEditMindmap?: (source: string) => void;
+  onWikiLink?: (target: string) => void;
+}
+
+type IconNode = ReadonlyArray<readonly [string, Record<string, string>]>;
+
+/** 把 lucide 的 iconNode 渲染成独立 SVG，供 CodeMirror widget 这类非 React DOM 使用。 */
+function iconSvg(node: IconNode, size = 14) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  node.forEach(([tag, attrs]) => {
+    const child = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attrs).forEach(([key, value]) => {
+      if (key !== 'key') child.setAttribute(key, value);
+    });
+    svg.appendChild(child);
+  });
+  return svg;
 }
 
 interface Entry {
@@ -65,6 +104,56 @@ class TextWidget extends WidgetType {
   }
 }
 
+class CalloutBadgeWidget extends WidgetType {
+  constructor(
+    private readonly type: CalloutType,
+    private readonly label: string,
+  ) {
+    super();
+  }
+
+  eq(other: CalloutBadgeWidget) {
+    return other.type === this.type && other.label === this.label;
+  }
+
+  toDOM() {
+    const wrap = document.createElement('span');
+    wrap.className = 'cm-lp-callout-badge';
+    wrap.appendChild(iconSvg(CALLOUT_META[this.type].icon, 14));
+    if (this.label) {
+      const text = document.createElement('span');
+      text.className = 'cm-lp-callout-label';
+      text.textContent = this.label;
+      wrap.appendChild(text);
+    }
+    return wrap;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class CodeCopyWidget extends WidgetType {
+  constructor(private readonly code: string) {
+    super();
+  }
+
+  eq(other: CodeCopyWidget) {
+    return other.code === this.code;
+  }
+
+  toDOM() {
+    const button = createCodeCopyButton(() => this.code);
+    button.classList.add('cm-lp-code-copy');
+    return button;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
 class TaskWidget extends WidgetType {
   constructor(
     private readonly checked: boolean,
@@ -91,60 +180,6 @@ class TaskWidget extends WidgetType {
     });
     label.appendChild(input);
     return label;
-  }
-
-  ignoreEvent() {
-    return true;
-  }
-}
-
-class TableWidget extends WidgetType {
-  constructor(
-    private readonly rows: string[][],
-    private readonly align: Array<'left' | 'center' | 'right' | ''>,
-  ) {
-    super();
-  }
-
-  eq(other: TableWidget) {
-    return other.rows.length === this.rows.length &&
-      other.align.join(',') === this.align.join(',') &&
-      other.rows.every((row, index) => row.join('\u0001') === this.rows[index].join('\u0001'));
-  }
-
-  toDOM() {
-    const wrap = document.createElement('div');
-    wrap.className = 'cm-lp-table-wrap';
-    const table = document.createElement('table');
-    table.className = 'cm-lp-table';
-    const [head, ...body] = this.rows;
-    const alignOf = (index: number) => (this.align[index] || undefined);
-    if (head) {
-      const thead = document.createElement('thead');
-      const tr = document.createElement('tr');
-      head.forEach((cell, index) => {
-        const th = document.createElement('th');
-        th.textContent = cell;
-        if (alignOf(index)) th.style.textAlign = alignOf(index)!;
-        tr.appendChild(th);
-      });
-      thead.appendChild(tr);
-      table.appendChild(thead);
-    }
-    const tbody = document.createElement('tbody');
-    for (const row of body) {
-      const tr = document.createElement('tr');
-      row.forEach((cell, index) => {
-        const td = document.createElement('td');
-        td.textContent = cell;
-        if (alignOf(index)) td.style.textAlign = alignOf(index)!;
-        tr.appendChild(td);
-      });
-      tbody.appendChild(tr);
-    }
-    table.appendChild(tbody);
-    wrap.appendChild(table);
-    return wrap;
   }
 
   ignoreEvent() {
@@ -180,35 +215,130 @@ class MathWidget extends WidgetType {
   }
 }
 
-class MindmapWidget extends WidgetType {
-  private map: ReturnType<typeof createMarkmap> | null = null;
+class WikiLinkWidget extends WidgetType {
+  constructor(
+    private readonly target: string,
+    private readonly label: string,
+    private readonly onOpen: (target: string) => void,
+  ) {
+    super();
+  }
 
-  constructor(private readonly outline: string) {
+  eq(other: WikiLinkWidget) {
+    return other.target === this.target && other.label === this.label;
+  }
+
+  toDOM() {
+    const link = document.createElement('a');
+    link.className = 'cm-lp-wiki-link';
+    link.href = '#';
+    link.textContent = this.label;
+    link.title = this.target;
+    link.addEventListener('mousedown', (event) => event.preventDefault());
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.onOpen(this.target);
+    });
+    return link;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class MermaidWidget extends WidgetType {
+  private disposed = false;
+
+  constructor(private readonly source: string) {
+    super();
+  }
+
+  eq(other: MermaidWidget) {
+    return other.source === this.source;
+  }
+
+  toDOM() {
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-lp-mermaid';
+    const holder = document.createElement('div');
+    holder.className = 'md-mermaid';
+    holder.dataset.mermaid = encodeURIComponent(this.source);
+    wrap.appendChild(holder);
+    window.requestAnimationFrame(() => {
+      if (this.disposed || !holder.isConnected) return;
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      void hydrateMermaid(wrap, theme);
+    });
+    return wrap;
+  }
+
+  destroy() {
+    this.disposed = true;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class MindmapWidget extends WidgetType {
+  private map: MindMap | null = null;
+  private disposed = false;
+
+  constructor(
+    private readonly source: string,
+    private readonly onEdit?: (source: string) => void,
+  ) {
     super();
   }
 
   eq(other: MindmapWidget) {
-    return other.outline === this.outline;
+    return other.source === this.source;
   }
 
   toDOM() {
     const wrap = document.createElement('div');
     wrap.className = 'cm-lp-mindmap';
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'cm-lp-mindmap-svg');
-    wrap.appendChild(svg);
+    const parsed = parseMindMapSource(this.source);
+    if (!parsed) {
+      wrap.textContent = localize('思维导图数据无效');
+      wrap.classList.add('md-mindmap-invalid');
+      return wrap;
+    }
+    const holder = document.createElement('div');
+    holder.className = 'cm-lp-mindmap-canvas';
+    wrap.appendChild(holder);
+    if (this.onEdit) {
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'cm-lp-mindmap-edit';
+      edit.title = localize('编辑思维导图');
+      edit.setAttribute('aria-label', localize('编辑思维导图'));
+      edit.textContent = localize('编辑');
+      edit.addEventListener('mousedown', (event) => event.preventDefault());
+      edit.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.onEdit?.(this.source);
+      });
+      wrap.appendChild(edit);
+    }
     window.requestAnimationFrame(() => {
+      if (this.disposed || !holder.isConnected) return;
       try {
-        this.map = createMarkmap(svg, this.outline);
-        void this.map.fit();
+        this.map = createMindMap(holder, sanitizeMindMapDoc(parsed), { readonly: true });
       } catch {
-        wrap.textContent = this.outline;
+        wrap.textContent = localize('思维导图渲染失败');
+        wrap.classList.add('md-mindmap-invalid');
       }
     });
     return wrap;
   }
 
   destroy() {
+    this.disposed = true;
     this.map?.destroy();
     this.map = null;
   }
@@ -232,6 +362,53 @@ class HtmlWidget extends WidgetType {
     span.className = 'cm-lp-html';
     span.innerHTML = sanitizeInlineHtml(this.html);
     return span;
+  }
+
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class EmbedWidget extends WidgetType {
+  private disposed = false;
+
+  constructor(private readonly source: string) {
+    super();
+  }
+
+  eq(other: EmbedWidget) {
+    return other.source === this.source;
+  }
+
+  toDOM() {
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-lp-embed';
+    wrap.innerHTML = sanitizeEmbedHtml(this.source);
+    wrap.contentEditable = 'false';
+    const media = wrap.querySelector<HTMLElement>('iframe,video,audio');
+    const hasSource =
+      !!media &&
+      (media.tagName.toLowerCase() === 'iframe'
+        ? media.hasAttribute('src')
+        : media.hasAttribute('src') ||
+          media.hasAttribute('data-file-id') ||
+          Array.from(media.querySelectorAll('source')).some(
+            (source) => source.hasAttribute('src') || source.hasAttribute('data-file-id'),
+          ));
+    if (!media || !hasSource) {
+      wrap.textContent = localize('无法嵌入：请检查嵌入地址');
+      wrap.classList.add('md-embed-invalid');
+      return wrap;
+    }
+    window.requestAnimationFrame(() => {
+      if (this.disposed || !wrap.isConnected) return;
+      void hydrateFileMedia(wrap);
+    });
+    return wrap;
+  }
+
+  destroy() {
+    this.disposed = true;
   }
 
   ignoreEvent() {
@@ -265,6 +442,8 @@ class FootnoteRefWidget extends WidgetType {
 }
 
 class ImageWidget extends WidgetType {
+  private cleanupDrag: (() => void) | null = null;
+
   constructor(
     private readonly src: string,
     private readonly alt: string,
@@ -272,12 +451,22 @@ class ImageWidget extends WidgetType {
     private readonly noteId: string,
     private readonly onFullscreen: FullscreenHandler,
     private readonly onDelete: DeleteHandler,
+    private readonly width: number | null,
+    private readonly from: number,
+    private readonly to: number,
+    private readonly onResize?: (from: number, to: number, src: string, alt: string, width: number) => void,
   ) {
     super();
   }
 
   eq(other: ImageWidget) {
-    return other.src === this.src && other.alt === this.alt;
+    return (
+      other.src === this.src &&
+      other.alt === this.alt &&
+      other.width === this.width &&
+      other.from === this.from &&
+      other.to === this.to
+    );
   }
 
   toDOM() {
@@ -285,6 +474,12 @@ class ImageWidget extends WidgetType {
     wrap.className = 'cm-lp-image';
     const image = document.createElement('img');
     image.alt = this.alt;
+    image.draggable = false;
+    if (this.width) {
+      image.style.width = `${this.width}px`;
+      // 显式宽度下取消 max-height，避免高度被单独截断后图片比例失真。
+      image.style.maxHeight = 'none';
+    }
     if (/^asset:\/\//i.test(this.src)) {
       if (this.assetId) void resolveAssetPreview(this.assetId, this.noteId).then((url) => {
         if (url) image.src = url;
@@ -297,7 +492,7 @@ class ImageWidget extends WidgetType {
     actions.className = 'cm-lp-image-actions';
     const full = document.createElement('button');
     full.type = 'button';
-    full.textContent = '⤢';
+    full.replaceChildren(iconSvg(maximizeIconNode));
     full.title = localize('全屏预览');
     full.setAttribute('aria-label', localize('全屏预览'));
     full.addEventListener('mousedown', (event) => event.preventDefault());
@@ -308,7 +503,7 @@ class ImageWidget extends WidgetType {
     });
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.textContent = '✕';
+    remove.replaceChildren(iconSvg(xIconNode));
     remove.title = localize('删除图片');
     remove.setAttribute('aria-label', localize('删除图片'));
     remove.addEventListener('mousedown', (event) => event.preventDefault());
@@ -319,7 +514,68 @@ class ImageWidget extends WidgetType {
     });
     actions.append(full, remove);
     wrap.append(image, actions);
+
+    if (this.onResize) {
+      const handle = document.createElement('span');
+      handle.className = 'cm-lp-image-resize';
+      handle.title = localize('拖拽调整大小');
+      handle.setAttribute('aria-label', localize('拖拽调整大小'));
+      handle.addEventListener('mousedown', (event) => event.preventDefault());
+      handle.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      handle.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const startX = event.clientX;
+        const startWidth = Math.round(image.getBoundingClientRect().width);
+        let nextWidth = startWidth;
+        let moved = false;
+        let began = false;
+        wrap.classList.add('cm-lp-image-resizing');
+        const onMove = (moveEvent: PointerEvent) => {
+          const delta = moveEvent.clientX - startX;
+          if (delta === 0) return;
+          moved = true;
+          nextWidth = clampImageWidth(startWidth + delta);
+          if (!began) {
+            // 第一次真正移动时才取消 max-height 并锁定当前显示宽度，避免比例突变。
+            began = true;
+            image.style.maxHeight = 'none';
+            image.style.width = `${startWidth}px`;
+          }
+          image.style.width = `${nextWidth}px`;
+        };
+        const finish = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', finish);
+          window.removeEventListener('pointercancel', finish);
+          this.cleanupDrag = null;
+          wrap.classList.remove('cm-lp-image-resizing');
+          if (moved && nextWidth !== startWidth) {
+            this.onResize?.(this.from, this.to, this.src, this.alt, nextWidth);
+          }
+        };
+        this.cleanupDrag?.();
+        this.cleanupDrag = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', finish);
+          window.removeEventListener('pointercancel', finish);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', finish);
+        window.addEventListener('pointercancel', finish);
+      });
+      wrap.appendChild(handle);
+    }
     return wrap;
+  }
+
+  destroy() {
+    this.cleanupDrag?.();
+    this.cleanupDrag = null;
   }
 
   ignoreEvent() {
@@ -327,14 +583,14 @@ class ImageWidget extends WidgetType {
   }
 }
 
-function parseTableRow(text: string) {
-  return text
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/\|$/, '')
-    .split('|')
-    .map((cell) => cell.trim());
+interface LineInfo {
+  text: string;
+  from: number;
+  to: number;
 }
+
+const MATH_FENCE_LANGUAGES = new Set(['math', 'latex', 'tex']);
+const MERMAID_FENCE_LANGUAGES = new Set(['mermaid']);
 
 function isTableRow(text: string) {
   return text.includes('|') && !/^\s*(```|~~~)/.test(text);
@@ -344,22 +600,50 @@ function isTableSeparator(text: string) {
   return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(text);
 }
 
-function parseAlign(text: string): Array<'left' | 'center' | 'right' | ''> {
-  return parseTableRow(text).map((cell) => {
-    const left = cell.startsWith(':');
-    const right = cell.endsWith(':');
-    if (left && right) return 'center';
-    if (right) return 'right';
-    if (left) return 'left';
-    return '';
-  });
+/** 表格交给 codemirror-markdown-tables 渲染；这里只收集范围，避免行内装饰与之冲突。 */
+function collectTableBlocks(lines: LineInfo[]) {
+  const blocks: Array<{ start: number; end: number; from: number; to: number }> = [];
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    if (!isTableRow(lines[index].text) || !isTableSeparator(lines[index + 1].text)) continue;
+    let end = index + 2;
+    while (end < lines.length && isTableRow(lines[end].text)) end += 1;
+    blocks.push({
+      start: index + 1,
+      end,
+      from: lines[index].from,
+      to: lines[end - 1].to,
+    });
+    index = end - 1;
+  }
+  return blocks;
 }
 
-function collectFences(doc: EditorView['state']['doc']) {
+/** 提示块：> [!TYPE] 起始，后续连续 `>` 行属于同一块；按行号索引。 */
+function collectCallouts(lines: LineInfo[]) {
+  const map = new Map<number, { type: CalloutType; start: number; end: number }>();
+  let inFence = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const text = lines[index].text;
+    if (/^\s*(```|~~~)/.test(text)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const header = parseCalloutHeader(text);
+    if (!header) continue;
+    let end = index;
+    while (end + 1 < lines.length && /^[ \t]{0,3}>/.test(lines[end + 1].text)) end += 1;
+    const info = { type: header.type, start: index + 1, end: end + 1 };
+    for (let row = index; row <= end; row += 1) map.set(row + 1, info);
+    index = end;
+  }
+  return map;
+}
+
+function collectFences(lines: LineInfo[]) {
   const ranges: Array<[number, number]> = [];
   let start: number | null = null;
-  for (let index = 1; index <= doc.lines; index += 1) {
-    const line = doc.line(index);
+  for (const line of lines) {
     if (!/^\s*(```|~~~)/.test(line.text)) continue;
     if (start === null) start = line.from;
     else {
@@ -370,27 +654,142 @@ function collectFences(doc: EditorView['state']['doc']) {
   return ranges;
 }
 
-function collectMindmaps(doc: EditorView['state']['doc']) {
-  const blocks: Array<{ start: number; end: number; from: number; to: number; outline: string }> = [];
-  for (let index = 1; index <= doc.lines; index += 1) {
-    const open = doc.line(index);
-    if (!/^\s*(```|~~~)\s*mindmap\b/i.test(open.text)) continue;
-    let end = index + 1;
-    while (end <= doc.lines && !/^\s*(```|~~~)\s*$/.test(doc.line(end).text)) end += 1;
-    if (end > doc.lines) continue;
-    const parts: string[] = [];
-    for (let row = index + 1; row < end; row += 1) parts.push(doc.line(row).text);
-    blocks.push({ start: index, end, from: open.from, to: doc.line(end).to, outline: parts.join('\n') });
+/** 代码围栏内容（按起始行号索引），供所见即所得复制按钮使用。 */
+function collectCodeFences(lines: LineInfo[]) {
+  const blocks = new Map<number, { code: string; endLine: number }>();
+  let openIndex = -1;
+  const pushBlock = (fromIndex: number, toIndex: number) => {
+    const openLine = lines[fromIndex];
+    const indent = /^\s*/.exec(openLine.text)?.[0].length ?? 0;
+    const content = lines.slice(fromIndex + 1, toIndex).map((line) => {
+      let removed = 0;
+      while (removed < indent && line.text[removed] === ' ') removed += 1;
+      return line.text.slice(removed);
+    });
+    // endLine 为结束围栏的 1-based 行号；未闭合围栏为 0。
+    blocks.set(fromIndex + 1, {
+      code: content.join('\n'),
+      endLine: toIndex < lines.length ? toIndex + 1 : 0,
+    });
+  };
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!/^\s*(```|~~~)/.test(lines[index].text)) continue;
+    if (openIndex < 0) {
+      openIndex = index;
+    } else {
+      pushBlock(openIndex, index);
+      openIndex = -1;
+    }
+  }
+  if (openIndex >= 0) pushBlock(openIndex, lines.length);
+  return blocks;
+}
+
+function collectEmbedBlocks(lines: LineInfo[]) {
+  const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
+  let inFence = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^\s*(```|~~~)/.test(line.text)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const opening = /^\s*<(iframe|video|audio)\b/i.exec(line.text);
+    if (!opening) continue;
+    const tag = opening[1].toLowerCase();
+    const closeRe = new RegExp(`</${tag}\\s*>`, 'i');
+    let end = index;
+    let closeMatch = closeRe.exec(line.text);
+    while (!closeMatch && end < lines.length - 1) {
+      end += 1;
+      if (/^\s*(```|~~~)/.test(lines[end].text)) {
+        end = -1;
+        break;
+      }
+      closeMatch = closeRe.exec(lines[end].text);
+    }
+    if (!closeMatch || end < 0) continue;
+    const trailing = lines[end].text.slice((closeMatch.index ?? 0) + closeMatch[0].length).trim();
+    if (trailing) continue;
+    const source = lines
+      .slice(index, end + 1)
+      .map((entry) => entry.text)
+      .join('\n')
+      .trim();
+    blocks.push({ start: index + 1, end: end + 1, from: line.from, to: lines[end].to, source });
     index = end;
   }
   return blocks;
 }
 
-function collectMathBlocks(doc: EditorView['state']['doc']): MathBlock[] {
+function collectMindmaps(lines: LineInfo[]) {
+  const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const open = lines[index];
+    const fence = open.text.match(/^\s*(```|~~~)\s*(mindmap|svg)\b/i);
+    if (!fence) continue;
+    let end = index + 1;
+    while (end < lines.length && !/^\s*(```|~~~)\s*$/.test(lines[end].text)) end += 1;
+    if (end >= lines.length) continue;
+    const parts: string[] = [];
+    for (let row = index + 1; row < end; row += 1) parts.push(lines[row].text);
+    const source = parts.join('\n');
+    if (fence[2].toLowerCase() === 'svg' && !/data-mindmap="/i.test(source)) {
+      index = end;
+      continue;
+    }
+    blocks.push({ start: index + 1, end: end + 1, from: open.from, to: lines[end].to, source });
+    index = end;
+  }
+  return blocks;
+}
+
+function collectTaggedFences(
+  lines: LineInfo[],
+  languages: Set<string>,
+): Array<{ start: number; end: number; from: number; to: number; source: string }> {
+  const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const open = lines[index];
+    const fence = open.text.match(/^\s*(```|~~~)\s*([^\s]+)/);
+    if (!fence || !languages.has(fence[2].toLowerCase())) continue;
+    let end = index + 1;
+    while (end < lines.length && !/^\s*(```|~~~)\s*$/.test(lines[end].text)) end += 1;
+    if (end >= lines.length) continue;
+    const parts: string[] = [];
+    for (let row = index + 1; row < end; row += 1) parts.push(lines[row].text);
+    blocks.push({
+      start: index + 1,
+      end: end + 1,
+      from: open.from,
+      to: lines[end].to,
+      source: parts.join('\n'),
+    });
+    index = end;
+  }
+  return blocks;
+}
+
+function collectMathFences(lines: LineInfo[]): MathBlock[] {
+  return collectTaggedFences(lines, MATH_FENCE_LANGUAGES).map((block) => ({
+    start: block.start,
+    end: block.end,
+    from: block.from,
+    to: block.to,
+    tex: block.source,
+  }));
+}
+
+function collectMermaidFences(lines: LineInfo[]) {
+  return collectTaggedFences(lines, MERMAID_FENCE_LANGUAGES);
+}
+
+function collectMathBlocks(lines: LineInfo[]): MathBlock[] {
   const blocks: MathBlock[] = [];
   let inFence = false;
-  for (let index = 1; index <= doc.lines; index += 1) {
-    const line = doc.line(index);
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     if (/^\s*(```|~~~)/.test(line.text)) {
       inFence = !inFence;
       continue;
@@ -398,15 +797,15 @@ function collectMathBlocks(doc: EditorView['state']['doc']): MathBlock[] {
     if (inFence) continue;
     if (line.text.trim() !== '$$') continue;
     let end = index + 1;
-    while (end <= doc.lines && doc.line(end).text.trim() !== '$$') end += 1;
-    if (end > doc.lines) continue;
+    while (end < lines.length && lines[end].text.trim() !== '$$') end += 1;
+    if (end >= lines.length) continue;
     const parts: string[] = [];
-    for (let row = index + 1; row < end; row += 1) parts.push(doc.line(row).text);
+    for (let row = index + 1; row < end; row += 1) parts.push(lines[row].text);
     blocks.push({
-      start: index,
-      end,
+      start: index + 1,
+      end: end + 1,
       from: line.from,
-      to: doc.line(end).to,
+      to: lines[end].to,
       tex: parts.join('\n'),
     });
     index = end;
@@ -434,6 +833,9 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   /** 光标是否落在某个语法片段里；在片段内显示原始标记便于编辑，否则就地渲染。 */
   const cursorIn = (from: number, to: number) =>
     ranges.some((range) => range.from <= to && range.to >= from);
+  /** 光标真正落在标记字符之间；停在标记末尾不算，便于列表符号立即渲染。 */
+  const cursorInside = (from: number, to: number) =>
+    ranges.some((range) => range.from < to && range.to > from);
 
   const addReplace = (from: number, to: number) => {
     if (to > from) entries.push({ from, to, decoration: Decoration.replace({}) });
@@ -447,8 +849,13 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   const overlaps = (target: Array<[number, number]>, from: number, to: number) =>
     target.some(([start, end]) => from < end && to > start);
 
-  const lines: string[] = [];
-  for (let index = 1; index <= doc.lines; index += 1) lines.push(doc.line(index).text);
+  // 全文只向 doc 取一次行位置，后续所有扫描都复用这份快照，避免每轮重建时反复查找行。
+  const lineInfos: LineInfo[] = [];
+  for (let index = 1; index <= doc.lines; index += 1) {
+    const line = doc.line(index);
+    lineInfos.push({ text: line.text, from: line.from, to: line.to });
+  }
+  const lines = lineInfos.map((line) => line.text);
 
   // 引用式链接定义：[id]: url "title"
   const refs = new Map<string, RefDef>();
@@ -482,20 +889,58 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     setextUnderline.add(index + 2);
   }
 
-  const fences = collectFences(doc);
-  const mathBlocks = collectMathBlocks(doc);
-  const mindmaps = collectMindmaps(doc);
+  const fences = collectFences(lineInfos);
+  const codeFences = collectCodeFences(lineInfos);
+  const tables = collectTableBlocks(lineInfos);
+  const mathBlocks = [...collectMathBlocks(lineInfos), ...collectMathFences(lineInfos)];
+  const mindmaps = collectMindmaps(lineInfos);
+  const mermaids = collectMermaidFences(lineInfos);
+  const embeds = collectEmbedBlocks(lineInfos);
+  const callouts = collectCallouts(lineInfos);
+  const tableByStart = new Map(tables.map((block) => [block.start, block]));
+  const mathByStart = new Map(mathBlocks.map((block) => [block.start, block]));
+  const mindmapByStart = new Map(mindmaps.map((block) => [block.start, block]));
+  const mermaidByStart = new Map(mermaids.map((block) => [block.start, block]));
+  const embedByStart = new Map(embeds.map((block) => [block.start, block]));
 
   // 跨行强调：只在没有空行、且续行不是新块时生效。
   const multiClaims: Array<[number, number]> = [];
   const fullText = doc.toString();
-  const multiSpecs: Array<{ regex: RegExp; mark: string; marker: number }> = [
-    { regex: /\*\*([^*]+?)\*\*/gs, mark: 'cm-lp-strong', marker: 2 },
-    { regex: /~~([^~]+?)~~/gs, mark: 'cm-lp-strike', marker: 2 },
-    { regex: /(?<!\*)\*([^*]+?)\*(?!\*)/gs, mark: 'cm-lp-em', marker: 1 },
-    { regex: /(?<!_)_([^_]+?)_(?!_)/gs, mark: 'cm-lp-em', marker: 1 },
+
+  // 双链：[[目标]] / [[目标|显示]]；光标进入片段时显示源码便于编辑。
+  const wikiRanges: Array<[number, number]> = [];
+  const wikiRegex = /\[\[([^[\]\n]+?)\]\]/g;
+  let wikiMatch: RegExpExecArray | null;
+  while (fullText.includes('[[') && (wikiMatch = wikiRegex.exec(fullText))) {
+    const start = wikiMatch.index;
+    const end = start + wikiMatch[0].length;
+    if (fences.some(([from, to]) => start >= from && start < to)) continue;
+    if (tables.some((table) => start >= table.from && start < table.to)) continue;
+    const lineStart = fullText.lastIndexOf('\n', start) + 1;
+    const before = fullText.slice(lineStart, start);
+    if ((before.match(/`/g) ?? []).length % 2 === 1) continue;
+    const parsed = parseWikiLink(wikiMatch[1]);
+    if (!parsed) continue;
+    wikiRanges.push([start, end]);
+    if (!cursorIn(start, end)) {
+      entries.push({
+        from: start,
+        to: end,
+        decoration: Decoration.replace({
+          widget: new WikiLinkWidget(parsed.target, parsed.label, handlers.onWikiLink ?? (() => {})),
+        }),
+      });
+    }
+  }
+
+  const multiSpecs: Array<{ regex: RegExp; mark: string; marker: number; need: string }> = [
+    { regex: /\*\*([^*]+?)\*\*/gs, mark: 'cm-lp-strong', marker: 2, need: '*' },
+    { regex: /~~([^~]+?)~~/gs, mark: 'cm-lp-strike', marker: 2, need: '~' },
+    { regex: /(?<!\*)\*([^*]+?)\*(?!\*)/gs, mark: 'cm-lp-em', marker: 1, need: '*' },
+    { regex: /(?<!_)_([^_]+?)_(?!_)/gs, mark: 'cm-lp-em', marker: 1, need: '_' },
   ];
   for (const spec of multiSpecs) {
+    if (!fullText.includes(spec.need)) continue;
     spec.regex.lastIndex = 0;
     let match: RegExpExecArray | null;
     while ((match = spec.regex.exec(fullText))) {
@@ -503,6 +948,8 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       const end = start + match[0].length;
       if (!isMultiLineSafe(match[1])) continue;
       if (fences.some(([from, to]) => start >= from && start < to)) continue;
+      if (wikiRanges.some(([from, to]) => start < to && end > from)) continue;
+      if (tables.some((table) => start >= table.from && start < table.to)) continue;
       // 跳过列表项开头的 *（它是无序列表标记，不是斜体起始符）。
       const lineStart = fullText.lastIndexOf('\n', start) + 1;
       const before = fullText.slice(lineStart, start);
@@ -515,27 +962,82 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   }
 
   let inFence = false;
-  for (let index = 1; index <= doc.lines; index += 1) {
-    const line = doc.line(index);
+  let codeCopyPending = false;
+  for (let index = 1; index <= lineInfos.length; index += 1) {
+    const line = lineInfos[index - 1];
     const text = line.text;
 
-    // mindmap 围栏：光标不在块内时整块渲染成 Markmap。
-    const mindmap = mindmaps.find((block) => block.start === index);
+    // iframe / video / audio 嵌入块：光标不在块内时整块渲染成可交互媒体。
+    const embedBlock = embedByStart.get(index);
+    if (embedBlock && !cursorIn(embedBlock.from, embedBlock.to)) {
+      entries.push({
+        from: embedBlock.from,
+        to: embedBlock.from,
+        decoration: Decoration.widget({ widget: new EmbedWidget(embedBlock.source), side: -1 }),
+      });
+      for (let row = embedBlock.start; row <= embedBlock.end; row += 1) {
+        const sourceLine = lineInfos[row - 1];
+        addReplace(sourceLine.from, sourceLine.to);
+        if (row > embedBlock.start) addLine(sourceLine.from, 'cm-lp-embed-hidden');
+      }
+      index = embedBlock.end;
+      continue;
+    }
+
+    // mindmap 围栏：光标不在块内时整块渲染成 simple-mind-map。
+    const mindmap = mindmapByStart.get(index);
     if (mindmap && !cursorIn(mindmap.from, mindmap.to)) {
       entries.push({
         from: mindmap.from,
         to: mindmap.from,
         decoration: Decoration.widget({
-          widget: new MindmapWidget(mindmap.outline),
+          widget: new MindmapWidget(mindmap.source, handlers.onEditMindmap),
           side: -1,
         }),
       });
       for (let row = mindmap.start; row <= mindmap.end; row += 1) {
-        const sourceLine = doc.line(row);
+        const sourceLine = lineInfos[row - 1];
         addReplace(sourceLine.from, sourceLine.to);
         if (row > mindmap.start) addLine(sourceLine.from, 'cm-lp-mindmap-hidden');
       }
       index = mindmap.end;
+      continue;
+    }
+
+    // Mermaid 围栏：光标不在块内时整块渲染。
+    const mermaidBlock = mermaidByStart.get(index);
+    if (mermaidBlock && !cursorIn(mermaidBlock.from, mermaidBlock.to)) {
+      entries.push({
+        from: mermaidBlock.from,
+        to: mermaidBlock.from,
+        decoration: Decoration.widget({ widget: new MermaidWidget(mermaidBlock.source), side: -1 }),
+      });
+      for (let row = mermaidBlock.start; row <= mermaidBlock.end; row += 1) {
+        const sourceLine = lineInfos[row - 1];
+        addReplace(sourceLine.from, sourceLine.to);
+        if (row > mermaidBlock.start) addLine(sourceLine.from, 'cm-lp-mermaid-hidden');
+      }
+      index = mermaidBlock.end;
+      continue;
+    }
+
+    // 多行块级公式（$$ 或 ```math）
+    const mathBlock = mathByStart.get(index);
+    if (mathBlock && !cursorIn(mathBlock.from, mathBlock.to)) {
+      entries.push({
+        from: mathBlock.from,
+        to: mathBlock.from,
+        decoration: Decoration.widget({
+          widget: new MathWidget(mathBlock.tex, true),
+          side: -1,
+        }),
+      });
+      for (let row = mathBlock.start; row <= mathBlock.end; row += 1) {
+        const sourceLine = lineInfos[row - 1];
+        addReplace(sourceLine.from, sourceLine.to);
+        if (row > mathBlock.start) addLine(sourceLine.from, 'cm-lp-math-hidden');
+      }
+      index = mathBlock.end;
       continue;
     }
 
@@ -544,30 +1046,31 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       if (!cursorIn(line.from, line.to)) {
         addLine(line.from, 'cm-lp-fence');
         addReplace(line.from, line.to);
+        const fenceBlock = codeFences.get(index);
+        const closeLine = fenceBlock?.endLine ? lineInfos[fenceBlock.endLine - 1] : null;
+        if (fenceBlock && (!closeLine || !cursorIn(closeLine.from, closeLine.to))) {
+          entries.push({
+            from: line.to,
+            to: line.to,
+            decoration: Decoration.widget({
+              widget: new CodeCopyWidget(fenceBlock.code),
+              side: 1,
+            }),
+          });
+          codeCopyPending = true;
+        } else {
+          codeCopyPending = false;
+        }
+      } else {
+        codeCopyPending = false;
       }
       inFence = !inFence;
       continue;
     }
     if (inFence) {
-      addLine(line.from, 'cm-lp-codeblock');
+      addLine(line.from, codeCopyPending ? 'cm-lp-codeblock cm-lp-codeblock-first' : 'cm-lp-codeblock');
+      codeCopyPending = false;
       continue;
-    }
-
-    // 多行块级公式
-    const mathBlock = mathBlocks.find((block) => block.start === index);
-    if (mathBlock) {
-      if (!cursorIn(mathBlock.from, mathBlock.to)) {
-        entries.push({
-          from: mathBlock.from,
-          to: mathBlock.to,
-          decoration: Decoration.replace({
-            widget: new MathWidget(mathBlock.tex, true),
-            block: true,
-          }),
-        });
-        index = mathBlock.end;
-        continue;
-      }
     }
 
     // 引用式链接定义行：收起为不可见定义。
@@ -608,28 +1111,11 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       addLine(line.from, `cm-lp-h${setextHeading.get(index)}`);
     }
 
-    // 表格
-    if (isTableRow(text) && index + 1 <= doc.lines && isTableSeparator(doc.line(index + 1).text)) {
-      let endIndex = index + 2;
-      while (endIndex <= doc.lines && isTableRow(doc.line(endIndex).text)) endIndex += 1;
-      const start = line.from;
-      const end = doc.line(endIndex - 1).to;
-      if (!cursorIn(start, end)) {
-        const rows: string[][] = [parseTableRow(text)];
-        for (let rowIndex = index + 2; rowIndex < endIndex; rowIndex += 1) {
-          rows.push(parseTableRow(doc.line(rowIndex).text));
-        }
-        entries.push({
-          from: start,
-          to: end,
-          decoration: Decoration.replace({
-            widget: new TableWidget(rows, parseAlign(doc.line(index + 1).text)),
-            block: true,
-          }),
-        });
-        index = endIndex - 1;
-        continue;
-      }
+    // 表格由 codemirror-markdown-tables 渲染，这里整块跳过，避免行内装饰叠加到表格源码上。
+    const table = tableByStart.get(index);
+    if (table) {
+      index = table.end;
+      continue;
     }
 
     // 分隔线
@@ -648,11 +1134,54 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       }
     }
 
-    const quote = text.match(/^>\s?/);
-    if (quote) {
-      addLine(line.from, 'cm-lp-quote');
-      if (!cursorIn(line.from, line.from + quote[0].length)) {
-        addReplace(line.from, line.from + quote[0].length);
+    const callout = callouts.get(index);
+    if (callout) {
+      const classes = ['cm-lp-callout', `cm-lp-callout-${callout.type}`];
+      if (callout.start === index) classes.push('cm-lp-callout-first');
+      if (callout.end === index) classes.push('cm-lp-callout-last');
+      addLine(line.from, classes.join(' '));
+
+      const hideQuotePrefix = () => {
+        const quote = text.match(/^[ \t]{0,3}>\s?/);
+        if (quote && !cursorIn(line.from, line.from + quote[0].length)) {
+          addReplace(line.from, line.from + quote[0].length);
+        }
+      };
+
+      if (callout.start === index && !cursorIn(line.from, line.to)) {
+        const header = parseCalloutHeader(text);
+        if (header?.title) {
+          const prefixEnd = line.from + header.prefixLength;
+          entries.push({
+            from: line.from,
+            to: prefixEnd,
+            decoration: Decoration.replace({
+              widget: new CalloutBadgeWidget(callout.type, ''),
+            }),
+          });
+          addMark(prefixEnd, line.to, 'cm-lp-callout-title');
+        } else if (header) {
+          entries.push({
+            from: line.from,
+            to: line.to,
+            decoration: Decoration.replace({
+              widget: new CalloutBadgeWidget(callout.type, CALLOUT_META[callout.type].label),
+            }),
+          });
+          continue;
+        } else {
+          hideQuotePrefix();
+        }
+      } else {
+        hideQuotePrefix();
+      }
+    } else {
+      const quote = text.match(/^>\s?/);
+      if (quote) {
+        addLine(line.from, 'cm-lp-quote');
+        if (!cursorIn(line.from, line.from + quote[0].length)) {
+          addReplace(line.from, line.from + quote[0].length);
+        }
       }
     }
 
@@ -665,7 +1194,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       if (task) {
         const checkFrom = markerStart + task[2].length + 1;
         const checkTo = checkFrom + 3;
-        if (!cursorIn(markerStart, markerEnd)) {
+        if (!cursorInside(markerStart, markerEnd)) {
           entries.push({
             from: markerStart,
             to: markerEnd,
@@ -674,17 +1203,23 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
             }),
           });
         }
-      } else if (/^[-*+]$/.test(list[2]) && !cursorIn(markerStart, markerEnd)) {
+      } else if (/^[-*+]$/.test(list[2]) && !cursorInside(markerStart, markerEnd)) {
         entries.push({
           from: markerStart,
           to: markerEnd,
           decoration: Decoration.replace({ widget: new TextWidget('• ', 'cm-lp-bullet') }),
         });
+      } else if (/^\d+\.$/.test(list[2]) && !cursorInside(markerStart, markerEnd)) {
+        entries.push({
+          from: markerStart,
+          to: markerEnd,
+          decoration: Decoration.mark({ class: 'cm-lp-bullet cm-lp-number' }),
+        });
       }
     }
 
     // 独占一行的 $$...$$
-    const lineMath = text.match(/^\s*\$\$([\s\S]+?)\$\$\s*$/);
+    const lineMath = text.includes('$$') ? text.match(/^\s*\$\$([\s\S]+?)\$\$\s*$/) : null;
     if (lineMath) {
       if (!cursorIn(line.from, line.to)) {
         entries.push({
@@ -704,24 +1239,30 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     let match: RegExpExecArray | null;
 
     // 图片（行内与引用式）
+    if (text.includes('![')) {
     const imageInline = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g;
     while ((match = imageInline.exec(text))) {
       const from = line.from + match.index;
       const to = from + match[0].length;
       claim(from, to);
       if (cursorIn(from, to)) continue;
-      const assetId = match[2].match(/^asset:\/\/([^/?#]+)/i)?.[1] ?? null;
+      const parsed = parseImageSrc(match[2]);
+      const assetId = parsed.src.match(/^asset:\/\/([^/?#]+)/i)?.[1] ?? null;
       entries.push({
         from,
         to,
         decoration: Decoration.replace({
           widget: new ImageWidget(
-            match[2],
+            parsed.src,
             match[1],
             assetId,
             handlers.noteId,
             handlers.onFullscreen,
             handlers.onDelete,
+            parsed.width,
+            from,
+            to,
+            handlers.onResize,
           ),
         }),
       });
@@ -735,16 +1276,29 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       const to = from + match[0].length;
       claim(from, to);
       if (cursorIn(from, to)) continue;
+      const parsedRef = parseImageSrc(ref.url);
       entries.push({
         from,
         to,
         decoration: Decoration.replace({
-          widget: new ImageWidget(ref.url, match[1], null, handlers.noteId, handlers.onFullscreen, handlers.onDelete),
+          widget: new ImageWidget(
+            parsedRef.src,
+            match[1],
+            null,
+            handlers.noteId,
+            handlers.onFullscreen,
+            handlers.onDelete,
+            parsedRef.width,
+            from,
+            to,
+          ),
         }),
       });
     }
+    }
 
     // 脚注引用
+    if (text.includes('[^')) {
     const footnoteRef = /(?<!\\)\[\^([^\]\n]+)\]/g;
     while ((match = footnoteRef.exec(text))) {
       const from = line.from + match.index;
@@ -759,8 +1313,10 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
         }),
       });
     }
+    }
 
     // 行内链接
+    if (text.includes('](')) {
     const linkInline = /\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g;
     while ((match = linkInline.exec(text))) {
       const start = line.from + match.index;
@@ -773,8 +1329,10 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       addReplace(labelEnd, end);
       addMark(labelStart, labelEnd, 'cm-lp-link');
     }
+    }
 
     // 引用式链接：[text][id] / [text][]
+    if (text.includes('][')) {
     const linkRef = /\[([^\]\n]+)\]\[([^\]\n]*)\]/g;
     while ((match = linkRef.exec(text))) {
       const key = (match[2] || match[1]).trim().toLowerCase();
@@ -789,8 +1347,10 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       addReplace(labelEnd, end);
       addMark(labelStart, labelEnd, 'cm-lp-link');
     }
+    }
 
     // 快捷键引用：[id]
+    if (refs.size > 0 && text.includes('[')) {
     const shortcutRef = /\[(?!\^)([^\]\n]+)\]/g;
     while ((match = shortcutRef.exec(text))) {
       const key = match[1].trim().toLowerCase();
@@ -803,8 +1363,10 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       addReplace(end - 1, end);
       addMark(start + 1, end - 1, 'cm-lp-link');
     }
+    }
 
     // 行内公式
+    if (text.includes('$')) {
     const inlineMath = /(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g;
     while ((match = inlineMath.exec(text))) {
       const start = line.from + match.index;
@@ -818,8 +1380,10 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
         decoration: Decoration.replace({ widget: new MathWidget(match[1], false) }),
       });
     }
+    }
 
     // 内联 HTML
+    if (text.includes('<')) {
     const htmlPattern = /(?:<([a-z][a-z0-9-]*)(?:\s[^<>]*)?>[\s\S]*?<\/\1>|<br\s*\/?>)/gi;
     while ((match = htmlPattern.exec(text))) {
       const start = line.from + match.index;
@@ -834,12 +1398,15 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
         decoration: Decoration.replace({ widget: new HtmlWidget(match[0]) }),
       });
     }
+    }
 
     // 单行强调
+    if (/[*~_`=]/.test(text)) {
     const patterns: Array<{ regex: RegExp; mark: string }> = [
       { regex: /\*\*\*([^*\n]+)\*\*\*/g, mark: 'cm-lp-strong cm-lp-em' },
       { regex: /\*\*([^*\n]+)\*\*/g, mark: 'cm-lp-strong' },
       { regex: /~~([^~\n]+)~~/g, mark: 'cm-lp-strike' },
+      { regex: /==(?!=)([^=\n]+?)==(?!==)/g, mark: 'cm-lp-mark' },
       { regex: /(?<!\*)\*([^*\n]+)\*(?!\*)/g, mark: 'cm-lp-em' },
       { regex: /(?<!_)_([^_\n]+)_(?!_)/g, mark: 'cm-lp-em' },
       { regex: /`([^`\n]+)`/g, mark: 'cm-lp-code' },
@@ -860,6 +1427,45 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
         addReplace(start, start + side);
         addReplace(end - side, end);
         addMark(start + side, end - side, pattern.mark);
+        claim(start, end);
+      }
+    }
+    }
+
+    // Emoji 短码：:smile: → 😄；光标进入短码内时显示源码便于编辑。
+    if (text.includes(':')) {
+      const protectedSpans: Array<[number, number]> = [];
+      const protect = (regex: RegExp) => {
+        regex.lastIndex = 0;
+        let protectedMatch: RegExpExecArray | null;
+        while ((protectedMatch = regex.exec(text))) {
+          const from = line.from + protectedMatch.index;
+          protectedSpans.push([from, from + protectedMatch[0].length]);
+        }
+      };
+      protect(/`[^`\n]+`/g);
+      protect(/(?<!\\)\$(?!\s)[^$\n]+?(?<!\s)\$(?!\d)/g);
+      protect(/<[^<>\n]+>/g);
+      protect(/https?:\/\/[^\s<>()]+/g);
+      protect(/\]\([^)\n]*\)/g);
+      for (const shortcode of findEmojiShortcodes(text)) {
+        const start = line.from + shortcode.start;
+        const end = line.from + shortcode.end;
+        if (
+          cursorIn(start, end) ||
+          overlaps(claimedInline, start, end) ||
+          overlaps(multiClaims, start, end) ||
+          overlaps(protectedSpans, start, end)
+        ) {
+          continue;
+        }
+        entries.push({
+          from: start,
+          to: end,
+          decoration: Decoration.replace({
+            widget: new TextWidget(shortcode.emoji, 'cm-lp-emoji'),
+          }),
+        });
         claim(start, end);
       }
     }

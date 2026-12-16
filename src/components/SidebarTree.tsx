@@ -1,22 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { Dropdown } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  ArrowsDownUp,
-  CloudArrowDown,
-  DotsThree,
-  FileText,
-  Notebook,
-  PencilSimple,
-  Plus,
-  ShareNetwork,
-  Trash,
-  Tray,
-} from '@phosphor-icons/react';
+import { Button, Dropdown, Tooltip } from '../ui';
+import type { MenuProps } from '../ui';
+import { ArrowUpDown, ChevronDown, ChevronRight, Ellipsis, FilePlus, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox, Upload } from 'lucide-react';
 import { api } from '../lib/api';
-import { downloadUrl } from '../lib/format';
 import { MenuLabel } from './MenuLabel';
 import { useAuth } from '../app/AuthContext';
 import { useTaskCenter } from '../app/TaskCenter';
@@ -24,6 +12,7 @@ import { useI18n } from '../app/useI18n';
 import { errorText, useToast } from '../app/ToastContext';
 import { clearDirCache, readDirCache, writeDirCache } from '../lib/dirCache';
 import { canNavigate, requestNewNote } from '../lib/events';
+import { MAX_FILE_SIZE, uploadFile } from '../lib/files';
 import type { DirItem, ShareItem } from '../lib/types';
 import { baseName, dirName, joinPath } from '../lib/paths';
 import { ConfirmDialog } from './Overlays';
@@ -44,10 +33,6 @@ function readSort(): { sort: SortKey; sortDir: SortDir } {
   };
 }
 
-function caret(open: boolean) {
-  return open ? '▾' : '▸';
-}
-
 function useTreeNavigate() {
   const navigate = useNavigate();
   return (url: string) => {
@@ -57,18 +42,21 @@ function useTreeNavigate() {
 
 function TreeAddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      className="tree-add"
-      title={label}
-      aria-label={label}
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-    >
-      <Plus size={13} weight="bold" />
-    </button>
+    <Tooltip title={label}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="tree-add !h-6 !w-6 !p-0"
+        aria-label={label}
+        onClick={(event) => {
+          event.stopPropagation();
+          onClick();
+        }}
+      >
+        <Plus size={13} />
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -143,7 +131,7 @@ export function MineTree() {
   return (
     <div className="tree">
       <div
-        className="tree-node tree-root"
+        className="tree-node lq-interactive tree-root"
         role="button"
         tabIndex={0}
         onClick={() => go('/notes')}
@@ -151,29 +139,36 @@ export function MineTree() {
           if (event.key === 'Enter') go('/notes');
         }}
       >
-        <button
-          type="button"
-          className="tree-caret caret-lg"
-          aria-label={open ? t('收起笔记本') : t('展开笔记本')}
-          onClick={(event) => {
-            event.stopPropagation();
-            setOpen((prev) => !prev);
-          }}
-        >
-          {caret(open)}
-        </button>
-        <span className="tree-label tree-root-label">{t('笔记本')}</span>
-        <Dropdown menu={sortMenu} trigger={['click']} placement="bottomLeft">
+        <Tooltip title={open ? t('收起笔记本') : t('展开笔记本')}>
           <button
             type="button"
-            className="tree-add tree-sort"
-            title={t('笔记本排序')}
-            aria-label={t('笔记本排序')}
-            onClick={(event) => event.stopPropagation()}
+            className="tree-caret caret-lg"
+            aria-label={open ? t('收起笔记本') : t('展开笔记本')}
+            onClick={(event) => {
+              event.stopPropagation();
+              setOpen((prev) => !prev);
+            }}
           >
-            <ArrowsDownUp size={14} />
+            {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
-        </Dropdown>
+        </Tooltip>
+        <span className="tree-label tree-root-label">{t('笔记本')}</span>
+        <Tooltip title={t('笔记本排序')}>
+          <span>
+            <Dropdown menu={sortMenu} trigger={['click']} placement="bottomLeft">
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="tree-add tree-sort !h-6 !w-6 !p-0"
+                aria-label={t('笔记本排序')}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <ArrowUpDown size={14} />
+              </Button>
+            </Dropdown>
+          </span>
+        </Tooltip>
       </div>
       {open &&
         root.data?.items.filter((item) => item.type === 'dir').map((item) =>
@@ -225,9 +220,10 @@ function MineDirNode({
   const [draft, setDraft] = useState(item.name);
   const [deleting, setDeleting] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [deleteTyped, setDeleteTyped] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportConfirm, setExportConfirm] = useState(false);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
   const children = useQuery({
     queryKey: ['dirs', 'mine', userUuid, item.path, sort, sortDir],
     queryFn: () => api.getDirs({ scope: 'mine', path: item.path, sort, sort_dir: sortDir }),
@@ -261,37 +257,12 @@ function MineDirNode({
     void queryClient.invalidateQueries({ queryKey: ['notes'] });
     void queryClient.invalidateQueries({ queryKey: ['trash'] });
     void queryClient.invalidateQueries({ queryKey: ['shares'] });
+    void queryClient.invalidateQueries({ queryKey: ['graph'] });
   }
 
   function startRename() {
     setDraft(item.name);
     setRenaming(true);
-  }
-
-  async function exportDir() {
-    if (exporting) return;
-    setExporting(true);
-    try {
-      const result = await api.createExport({ category_path: item.path, recursive: true });
-      if (result.job_id) {
-        const jobId = result.job_id;
-        track(jobId, t('正在导出「{name}」…', { name: item.name }), () => {
-          void api
-            .getExport(jobId)
-            .then((done) => {
-              if (done.download_url) downloadUrl(done.download_url);
-            })
-            .catch(() => undefined);
-        });
-        toast(t('已开始导出笔记本'));
-      } else if (result.download_url) {
-        downloadUrl(result.download_url);
-      }
-    } catch (err) {
-      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
-    } finally {
-      setExporting(false);
-    }
   }
 
   async function submitRename() {
@@ -324,21 +295,65 @@ function MineDirNode({
     }
   }
 
+  async function uploadAttachments(fileList: FileList | null) {
+    const files = Array.from(fileList ?? []);
+    if (!files.length || uploading) return;
+    if (files.some((file) => file.size > MAX_FILE_SIZE)) {
+      toast(t('单个文件不能超过 50MB'), 'error');
+      if (uploadInputRef.current) uploadInputRef.current.value = '';
+      return;
+    }
+    setUploading(true);
+    let done = 0;
+    try {
+      for (const file of files) {
+        await uploadFile(file);
+        done += 1;
+      }
+      await queryClient.invalidateQueries({ queryKey: ['files'] });
+      toast(t('已上传 {count} 个附件', { count: done }));
+    } catch (err) {
+      toast(t('上传失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setUploading(false);
+      if (uploadInputRef.current) uploadInputRef.current.value = '';
+    }
+  }
+
   /** 笔记本行的次要操作收进「更多」菜单，避免侧栏每行挂一排按钮。 */
   const moreMenu: MenuProps = {
     items: [
-      { key: 'rename', icon: <PencilSimple size={14} />, label: t('重命名') },
-      { key: 'share', icon: <ShareNetwork size={14} />, label: t('分享') },
-      { key: 'export', icon: <CloudArrowDown size={14} />, label: t('导出'), disabled: exporting },
+      {
+        type: 'group',
+        label: t('新建'),
+        children: [
+          { key: 'new-note', icon: <FilePlus size={14} />, label: t('新建笔记') },
+          {
+            key: 'upload-file',
+            icon: <Upload size={14} />,
+            label: uploading ? t('上传中…') : t('上传文件'),
+            disabled: uploading,
+          },
+        ],
+      },
       { type: 'divider' },
-      { key: 'delete', icon: <Trash size={14} />, label: t('删除'), danger: true },
+      { key: 'manage', icon: <Settings size={14} />, label: t('笔记本管理') },
+      { key: 'rename', icon: <Pencil size={14} />, label: t('重命名') },
+      { key: 'share', icon: <Share2 size={14} />, label: t('分享') },
+      { type: 'divider' },
+      { key: 'delete', icon: <Trash2 size={14} />, label: t('删除'), danger: true },
     ],
     onClick: ({ key, domEvent }) => {
       domEvent.stopPropagation();
+      if (key === 'new-note') requestNewNote({ dir: item.path });
+      if (key === 'upload-file') uploadInputRef.current?.click();
+      if (key === 'manage') go(`/notebooks/manage?path=${encodeURIComponent(item.path)}`);
       if (key === 'rename') startRename();
       if (key === 'share') setShareOpen(true);
-      if (key === 'export') setExportConfirm(true);
-      if (key === 'delete') setConfirming(true);
+      if (key === 'delete') {
+        setDeleteTyped('');
+        setConfirming(true);
+      }
     },
   };
 
@@ -352,7 +367,7 @@ function MineDirNode({
         refreshTree();
         if (currentDir === oldPath || currentDir.startsWith(`${oldPath}/`)) go('/notes');
       });
-      toast(t('笔记本已移入回收站'));
+      toast(t('笔记本已删除'));
     } catch (err) {
       toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
@@ -363,7 +378,7 @@ function MineDirNode({
   return (
     <>
       <div
-        className={`tree-node${currentDir === item.path && !activeNote ? ' on' : ''}`}
+        className={`tree-node lq-interactive${currentDir === item.path && !activeNote ? ' on' : ''}`}
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
@@ -374,7 +389,7 @@ function MineDirNode({
           }
         }}
       >
-        <Notebook size={14} />
+        {item.icon ? <span className="tree-icon" aria-hidden="true">{item.icon}</span> : <Notebook size={14} />}
         {renaming ? (
           <input
             className="tree-rename"
@@ -392,28 +407,34 @@ function MineDirNode({
             onBlur={() => setRenaming(false)}
           />
         ) : (
-          <span className="tree-label" title={item.path}>{item.name}</span>
+          <span className="tree-label">{item.name}</span>
         )}
         {!renaming && (
-          <>
-            <TreeAddButton
-              label={t('在「{name}」下新建笔记', { name: item.name })}
-              onClick={() => requestNewNote({ dir: item.path })}
-            />
-            <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-              <button
-                type="button"
-                className="tree-add"
-                title={t('更多操作')}
-                aria-label={t('更多操作')}
-                onClick={(event) => event.stopPropagation()}
-              >
-                <DotsThree size={15} weight="bold" />
-              </button>
-            </Dropdown>
-          </>
+          <Tooltip title={t('更多操作')}>
+            <span>
+              <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="tree-add !h-6 !w-6 !p-0"
+                  aria-label={t('更多操作')}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <Ellipsis size={15} />
+                </Button>
+              </Dropdown>
+            </span>
+          </Tooltip>
         )}
       </div>
+      <input
+        ref={uploadInputRef}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => void uploadAttachments(event.target.files)}
+      />
       {renaming && (
         <div className="tree-rename-static" style={{ paddingLeft: 8 + depth * 16 + 23 }}>
           {draft || item.name}
@@ -434,28 +455,21 @@ function MineDirNode({
           <MineNoteNode key={child.path} item={child} depth={depth + 1} activeNote={activeNote} />
         ),
       )}
-      <ConfirmDialog
-        open={exportConfirm}
-        title={t('导出')}
-        body={t('确定要导出吗？')}
-        confirmText={t('导出')}
-        danger={false}
-        onConfirm={() => {
-          setExportConfirm(false);
-          void exportDir();
-        }}
-        onClose={() => setExportConfirm(false)}
-      />
-
-      <ConfirmDialog
-        open={confirming}
-        title={t('删除笔记本')}
-        body={t('「{name}」及其中的全部笔记会移入回收站，30 天内可恢复。', { name: item.name })}
-        confirmText={t('删除')}
-        busy={deleting}
-        onConfirm={() => void removeDir()}
-        onClose={() => setConfirming(false)}
-      />
+        <ConfirmDialog
+          open={confirming}
+          title={t('删除笔记本')}
+          body={t('「{name}」及其中的全部笔记会被永久删除，不会进入回收站。请输入笔记本名称确认。', { name: item.name })}
+          confirmText={t('永久删除')}
+          busy={deleting}
+          requireText={item.name}
+          typed={deleteTyped}
+          onTyped={setDeleteTyped}
+          onConfirm={() => void removeDir()}
+          onClose={() => {
+            setConfirming(false);
+            setDeleteTyped('');
+          }}
+        />
       <ShareDrawer
         open={shareOpen}
         target={{ type: 'dir', dir: item.path, title: item.name }}
@@ -470,9 +484,8 @@ function MineNoteNode({ item, depth, activeNote }: { item: DirItem; depth: numbe
   return (
     <button
       type="button"
-      className={`tree-node${activeNote === item.note_id ? ' on' : ''}`}
+      className={`tree-node lq-interactive${activeNote === item.note_id ? ' on' : ''}`}
       style={{ paddingLeft: 8 + depth * 16 }}
-      title={item.path}
       onClick={() => {
         if (activeNote === item.note_id) return;
         go(`/notes/${item.note_id}?dir=${encodeURIComponent(dirName(item.path))}`);
@@ -515,11 +528,11 @@ export function SharedTree() {
     <div className="tree">
       <button
         type="button"
-        className={`tree-node${!currentShare && !match ? ' on' : ''}`}
+        className={`tree-node lq-interactive${!currentShare && !match ? ' on' : ''}`}
         onClick={() => go('/shared')}
       >
         <span className="tree-caret" />
-        <Tray size={14} />
+        <Inbox size={14} />
         <span className="tree-label">{t('共享收件箱')}</span>
       </button>
       {items.filter((share) => share.target_type === 'dir').map((share) =>
@@ -536,7 +549,7 @@ export function SharedTree() {
           <button
             key={share.share_id}
             type="button"
-            className={`tree-node${match?.params.noteId === share.target_note_id ? ' on' : ''}`}
+            className={`tree-node lq-interactive${match?.params.noteId === share.target_note_id ? ' on' : ''}`}
             title={t('{owner} 共享的笔记', { owner: share.owner_name })}
             onClick={() => {
               if (match?.params.noteId === share.target_note_id) return;
@@ -584,7 +597,7 @@ function SharedDirNode({
   return (
     <>
       <div
-        className={`tree-node${currentShare === share.share_id && currentDir === root ? ' on' : ''}`}
+        className={`tree-node lq-interactive${currentShare === share.share_id && currentDir === root ? ' on' : ''}`}
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
@@ -622,7 +635,7 @@ function SharedDirNode({
           <button
             key={child.path}
             type="button"
-            className={`tree-node${activeNote === child.note_id ? ' on' : ''}`}
+            className={`tree-node lq-interactive${activeNote === child.note_id ? ' on' : ''}`}
             style={{ paddingLeft: 8 + (depth + 1) * 16 }}
             onClick={() => {
               if (activeNote === child.note_id) return;
@@ -672,7 +685,7 @@ function SharedChildDir({
   return (
     <>
       <div
-        className={`tree-node${currentShare === shareId && currentDir === item.path ? ' on' : ''}`}
+        className={`tree-node lq-interactive${currentShare === shareId && currentDir === item.path ? ' on' : ''}`}
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
@@ -706,7 +719,7 @@ function SharedChildDir({
           <button
             key={child.path}
             type="button"
-            className={`tree-node${activeNote === child.note_id ? ' on' : ''}`}
+            className={`tree-node lq-interactive${activeNote === child.note_id ? ' on' : ''}`}
             style={{ paddingLeft: 8 + (depth + 1) * 16 }}
             onClick={() => {
               if (activeNote === child.note_id) return;
@@ -725,59 +738,3 @@ function SharedChildDir({
   );
 }
 
-export function TrashTree() {
-  const navigate = useNavigate();
-  const { t } = useI18n();
-  const location = useLocation();
-  const current = new URLSearchParams(location.search).get('path') ?? '';
-  const trash = useQuery({ queryKey: ['trash'], queryFn: () => api.getTrash() });
-
-  if (trash.isLoading) {
-    return <div className="tree"><div className="skeleton" style={{ width: '80%', margin: '8px 10px' }} /></div>;
-  }
-  const items = trash.data?.items ?? [];
-  const dirs = items.filter((item) => item.type === 'dir');
-  const notes = items.filter((item) => item.type === 'note');
-
-  return (
-    <div className="tree">
-      <button
-        type="button"
-        className={`tree-node${!current ? ' on' : ''}`}
-        onClick={() => navigate('/trash')}
-      >
-        <span className="tree-caret" />
-        <Trash size={14} />
-        <span className="tree-label">{t('全部内容')}</span>
-        <span className="count">{trash.data?.total ?? 0}</span>
-      </button>
-      {dirs.map((dir) => (
-        <button
-          key={dir.path}
-          type="button"
-          className={`tree-node${current === dir.path ? ' on' : ''}`}
-          title={dir.path}
-          onClick={() => navigate(`/trash?path=${encodeURIComponent(dir.path)}`)}
-        >
-          <span className="tree-caret" />
-          <Notebook size={14} />
-          <span className="tree-label">{dir.name}</span>
-        </button>
-      ))}
-      {notes.map((note) => (
-        <button
-          key={note.note_id ?? note.path}
-          type="button"
-          className={`tree-node${current === note.path ? ' on' : ''}`}
-          title={note.path}
-          onClick={() => navigate(`/trash?path=${encodeURIComponent(note.path)}`)}
-        >
-          <span className="tree-caret" />
-          <FileText size={14} />
-          <span className="tree-label">{note.name.replace(/\.md$/, '')}</span>
-        </button>
-      ))}
-      {items.length === 0 && <p className="caption" style={{ padding: '8px 10px' }}>{t('回收站是空的')}</p>}
-    </div>
-  );
-}

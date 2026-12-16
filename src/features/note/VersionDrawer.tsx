@@ -7,6 +7,7 @@ import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog, Drawer } from '../../components/Overlays';
+import { Button } from '../../ui';
 
 export function VersionDrawer({
   open,
@@ -65,6 +66,8 @@ export function VersionDrawer({
         queryClient.invalidateQueries({ queryKey: ['versions', noteId] }),
         // 回滚后服务端正文与 ETag 已变，同步详情缓存，避免离开再回来沿用旧 ETag
         queryClient.invalidateQueries({ queryKey: ['note', noteId] }),
+        // 回滚会改正文里的双链，图谱 / 入链需重新拉取
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
     },
     onError: (err) => toast(t('回滚失败：{msg}', { msg: errorText(err) }), 'error'),
@@ -93,19 +96,19 @@ export function VersionDrawer({
         footer={
           compareTs && current ? (
             <>
-              <button type="button" className="btn" onClick={() => setCompareTs(null)}>
+              <Button type="button" variant="secondary" onClick={() => setCompareTs(null)}>
                 {t('返回列表')}
-              </button>
+              </Button>
               <span className="sp" />
               {isOwner && (
-                <button type="button" className="btn danger" onClick={() => setDeleteTs(current.ts)}>
+                <Button type="button" variant="danger" onClick={() => setDeleteTs(current.ts)}>
                   {t('删除此版本')}
-                </button>
+                </Button>
               )}
               {canEdit && (
-                <button type="button" className="btn primary" onClick={() => setRollbackTs(current.ts)}>
+                <Button type="button" variant="primary" onClick={() => setRollbackTs(current.ts)}>
                   {t('回滚到此版本')}
-                </button>
+                </Button>
               )}
             </>
           ) : undefined
@@ -114,7 +117,7 @@ export function VersionDrawer({
         {!compareTs && (
           <>
             <p className="caption" style={{ marginBottom: 10 }}>
-              {t('每次保存都会生成历史版本，单篇最多保留 50 条。')}
+              {t('历史版本单篇最多保留 50 条。')}
             </p>
             {versions.isLoading && <p className="caption">{t('加载中…')}</p>}
             {items.map((item) => (
@@ -163,7 +166,7 @@ export function VersionDrawer({
 
       <ConfirmDialog
         open={rollbackTs !== null}
-        layer={46}
+        layer={60}
         title={t('回滚版本')}
         body={t('回滚前会先自动保存当前内容为新版本。回滚后这篇笔记的版本号会继续增加。')}
         confirmText={t('回滚')}
@@ -173,7 +176,7 @@ export function VersionDrawer({
       />
       <ConfirmDialog
         open={deleteTs !== null}
-        layer={46}
+        layer={60}
         title={t('删除版本')}
         body={t('删除后这个历史版本无法恢复，当前正文不受影响。')}
         confirmText={t('删除版本')}
@@ -207,13 +210,13 @@ function VersionRow({
           {item.version ? `v${item.version} · ` : ''}{formatBytes(item.size)}{item.author ? ` · ${item.author}` : ''}
         </span>
       </div>
-      <button type="button" className="btn sm" onClick={onCompare}>
+      <Button type="button" variant="secondary" size="sm" onClick={onCompare}>
         {t('并排对比')}
-      </button>
+      </Button>
       {isOwner && (
-        <button type="button" className="btn sm danger" onClick={onDelete}>
+        <Button type="button" variant="danger" size="sm" onClick={onDelete}>
           {t('删除')}
-        </button>
+        </Button>
       )}
     </div>
   );

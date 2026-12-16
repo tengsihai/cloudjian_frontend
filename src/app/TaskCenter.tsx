@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import type { Job } from '../lib/types';
 import { useToast } from './ToastContext';
 import { useI18n } from './useI18n';
+import { Button, Tooltip } from '../ui';
 
 export interface TrackedJob {
   jobId: string;
@@ -88,24 +89,25 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
   return (
     <TaskCenterContext.Provider value={value}>
       {children}
-      <button
-        type="button"
-        className="task-fab"
-        title={t('任务中心')}
-        aria-label={t('任务中心')}
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <span aria-hidden>⧗</span>
-        {jobs.some((job) => job.status === 'running') && <span className="dot" />}
-      </button>
+      <Tooltip title={t('任务中心')}>
+        <button
+          type="button"
+          className="task-fab"
+          aria-label={t('任务中心')}
+          onClick={() => setOpen((prev) => !prev)}
+        >
+          <span aria-hidden>⧗</span>
+          {jobs.some((job) => job.status === 'running') && <span className="dot" />}
+        </button>
+      </Tooltip>
       {open && (
         <div className="task-panel">
           <div className="row" style={{ marginBottom: 6 }}>
             <b style={{ fontSize: 14 }}>{t('任务中心')}</b>
             <span className="sp" />
-            <button type="button" className="btn text sm" onClick={() => setJobs([])}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setJobs([])}>
               {t('清空记录')}
-            </button>
+            </Button>
           </div>
           {jobs.length === 0 && <p className="muted caption">{t('暂无进行中的任务')}</p>}
           {jobs.map((job) => (

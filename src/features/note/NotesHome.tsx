@@ -1,16 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  DotsThree,
-  FileText,
-  ListBullets,
-  Notebook,
-  Plus,
-  SquaresFour,
-} from '@phosphor-icons/react';
+import { Dropdown, IconButton, Tooltip } from '../../ui';
+import type { MenuProps } from '../../ui';
+import { Ellipsis, FileText, List, Notebook, Plus, LayoutGrid } from 'lucide-react';
 import { api } from '../../lib/api';
 import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
@@ -41,20 +34,22 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
   const [view, setView] = useState<HomeView>(readView);
   const [transfer, setTransfer] = useState<{ mode: 'move' | 'copy'; note: NoteSummary } | null>(null);
   const localDrafts = scope === 'mine' ? listLocalNotes() : [];
+  // 「共享给我」只有共享内容，不提供「最近」。
+  const activeTab: HomeTab = scope === 'shared' ? 'shared' : tab;
 
   const recent = useQuery({
     queryKey: ['notes', 'home', 'recent'],
     queryFn: () => api.getNotes({ all: true, include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
-    enabled: tab === 'recent',
+    enabled: activeTab === 'recent',
   });
   const shared = useQuery({
     queryKey: ['notes', 'home', 'shared'],
     queryFn: () =>
       api.getNotes({ scope: 'shared', include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
-    enabled: tab === 'shared',
+    enabled: activeTab === 'shared',
   });
 
-  const active = tab === 'recent' ? recent : shared;
+  const active = activeTab === 'recent' ? recent : shared;
   const items = (active.data?.items ?? []).slice(0, view === 'card' ? 24 : 50);
 
   function changeView(next: HomeView) {
@@ -110,7 +105,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
             onClick={() => requestNewNote({ dir })}
           >
             <span className="quick-action-icon">
-              <Plus size={18} weight="bold" />
+              <Plus size={18} />
             </span>
             <span className="quick-action-text">
               <b>{t('新建笔记')}</b>
@@ -155,26 +150,28 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
       )}
 
       <div className="library-bar">
-        <div className="home-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'recent'}
-            className={tab === 'recent' ? 'on' : ''}
-            onClick={() => setTab('recent')}
-          >
-            {t('最近')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'shared'}
-            className={tab === 'shared' ? 'on' : ''}
-            onClick={() => setTab('shared')}
-          >
-            {t('共享给我的')}
-          </button>
-        </div>
+        {scope === 'mine' && (
+          <div className="home-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'recent'}
+              className={activeTab === 'recent' ? 'on' : ''}
+              onClick={() => setTab('recent')}
+            >
+              {t('最近')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'shared'}
+              className={activeTab === 'shared' ? 'on' : ''}
+              onClick={() => setTab('shared')}
+            >
+              {t('共享给我的')}
+            </button>
+          </div>
+        )}
         <span className="sp" />
         {!active.isLoading && !active.isError && (
           <span className="caption num">{t('{count} 篇', { count: items.length })}</span>
@@ -188,7 +185,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
               aria-pressed={view === 'card'}
               onClick={() => changeView('card')}
             >
-              <SquaresFour size={15} />
+              <LayoutGrid size={15} />
             </button>
           </Tooltip>
           <Tooltip title={t('列表显示')} placement="bottom">
@@ -199,7 +196,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
               aria-pressed={view === 'list'}
               onClick={() => changeView('list')}
             >
-              <ListBullets size={15} />
+              <List size={15} />
             </button>
           </Tooltip>
         </div>
@@ -210,8 +207,12 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
           {[0, 1, 2, 3, 4].map((key) => (
             <div key={key} className={view === 'card' ? 'note-tile' : 'note-row-lg'}>
               <div className="skeleton" style={{ width: '46%', height: 16 }} />
-              <div className="skeleton" style={{ width: '100%', height: 12, marginTop: 10 }} />
-              <div className="skeleton" style={{ width: '72%', height: 12, marginTop: 6 }} />
+              {view === 'card' && (
+                <>
+                  <div className="skeleton" style={{ width: '100%', height: 12, marginTop: 10 }} />
+                  <div className="skeleton" style={{ width: '72%', height: 12, marginTop: 6 }} />
+                </>
+              )}
             </div>
           ))}
         </div>
@@ -219,8 +220,8 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
         <EmptyState title={t('加载失败')} hint={errorText(active.error)} />
       ) : items.length === 0 ? (
         <EmptyState
-          title={tab === 'recent' ? t('还没有笔记') : t('还没有共享给你的笔记')}
-          hint={tab === 'recent' ? t('点右上角「新建笔记」开始。') : undefined}
+          title={activeTab === 'recent' ? t('还没有笔记') : t('还没有共享给你的笔记')}
+          hint={activeTab === 'recent' ? t('点右上角「新建笔记」开始。') : undefined}
         />
       ) : view === 'card' ? (
         <div className="note-gallery">
@@ -256,7 +257,6 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
             >
               <div className="note-row-text">
                 <b>{item.title || t('未命名笔记')}</b>
-                <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
               </div>
               <div className="note-row-side">
                 <span>
@@ -265,16 +265,19 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
                 </span>
                 <span className="num">{formatDateTime(item.updated_at, uiLang)}</span>
               </div>
-              <Dropdown menu={rowMenu(item)} trigger={['click']} placement="bottomRight">
-                <button
-                  type="button"
-                  className="icon-btn note-more"
-                  aria-label={t('更多操作')}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <DotsThree size={16} weight="bold" />
-                </button>
-              </Dropdown>
+              <Tooltip title={t('更多操作')}>
+                <span>
+                  <Dropdown menu={rowMenu(item)} trigger={['click']} placement="bottomRight">
+                    <IconButton
+                      label={t('更多操作')}
+                      className="note-more"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <Ellipsis size={16} />
+                    </IconButton>
+                  </Dropdown>
+                </span>
+              </Tooltip>
             </div>
           ))}
         </div>

@@ -1,20 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Dropdown, Tooltip } from 'antd';
-import type { MenuProps } from 'antd';
-import {
-  ArrowsDownUp,
-  CheckSquare,
-  CloudArrowDown,
-  DotsThree,
-  Notebook,
-  NotePencil,
-  X,
-} from '@phosphor-icons/react';
+import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
+import { Input } from 'vitrea-ui/form';
+import type { MenuProps } from '../../ui';
+import { ArrowUpDown, SquareCheck, CloudDownload, Ellipsis, Notebook, NotebookPen, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { requestNewNote } from '../../lib/events';
-import { downloadUrl, formatDateTime, stripLeadingTitleHeading } from '../../lib/format';
+import { downloadUrl, formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -75,7 +68,11 @@ export function NoteListPane({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [exportingSelected, setExportingSelected] = useState(false);
   const [exportRequest, setExportRequest] = useState<
-    { kind: 'note'; note: NoteSummary } | { kind: 'selected' } | { kind: 'notebook' } | null
+    | { kind: 'note'; note: NoteSummary }
+    | { kind: 'note-pdf'; note: NoteSummary }
+    | { kind: 'selected' }
+    | { kind: 'notebook' }
+    | null
   >(null);
 
   useEffect(() => {
@@ -169,7 +166,7 @@ export function NoteListPane({
       const detail = await api.getNote(renameTarget.note_id);
       await api.saveNote(renameTarget.note_id, {
         title,
-        content: stripLeadingTitleHeading(detail.content, renameTarget.title || ''),
+        content: detail.content,
         tags: detail.tags,
         etag: detail.etag,
       });
@@ -177,6 +174,7 @@ export function NoteListPane({
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['note', renameTarget.note_id] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
       toast(t('已重命名'));
       setRenameTarget(null);
@@ -196,6 +194,7 @@ export function NoteListPane({
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['trash'] }),
+        queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
       toast(t('笔记已移入回收站'));
       if (activeNoteId === deleteTarget.note_id) {
@@ -224,6 +223,28 @@ export function NoteListPane({
         else toast(t('导出任务已开始'), 'info');
       })
       .catch((err) => toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error'));
+  }
+
+  async function exportNotePdf(note: NoteSummary) {
+    try {
+      const result = await api.createExport({ note_id: note.note_id, format: 'pdf' });
+      if (result.job_id) {
+        const jobId = result.job_id;
+        track(jobId, t('正在生成 PDF…'), () => {
+          void api
+            .getExport(jobId)
+            .then((done) => {
+              if (done.download_url) downloadUrl(done.download_url);
+            })
+            .catch(() => undefined);
+        });
+        toast(t('已开始生成 PDF'));
+      } else if (result.download_url) {
+        downloadUrl(result.download_url);
+      }
+    } catch (err) {
+      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
+    }
   }
 
   function enterSelecting() {
@@ -308,6 +329,7 @@ export function NoteListPane({
     setExportRequest(null);
     if (!request) return;
     if (request.kind === 'note') exportNote(request.note);
+    else if (request.kind === 'note-pdf') void exportNotePdf(request.note);
     else if (request.kind === 'selected') void exportSelected();
     else void exportNotebook();
   }
@@ -315,78 +337,77 @@ export function NoteListPane({
   return (
     <div className="note-list-pane">
       <div className="note-list-head">
-        <div className="note-list-title" title={dir}>
+        <div className="note-list-title">
           <Notebook size={14} />
           <b>{baseName(dir) || t('共享笔记本')}</b>
         </div>
         <span className="sp" />
         <Tooltip title={t('笔记排序')}>
-          <Dropdown menu={sortMenu} trigger={['click']} placement="bottomRight">
-            <button type="button" className="icon-btn" aria-label={t('笔记排序')}>
-              <ArrowsDownUp size={15} />
-            </button>
-          </Dropdown>
+          <span>
+            <Dropdown menu={sortMenu} trigger={['click']} placement="bottomRight">
+              <IconButton label={t('笔记排序')}>
+                <ArrowUpDown size={15} />
+              </IconButton>
+            </Dropdown>
+          </span>
         </Tooltip>
         {scope === 'mine' && items.length > 0 && (
           <Tooltip title={selecting ? t('取消选择') : t('导出笔记')}>
-            <button
-              type="button"
-              className={`icon-btn${selecting ? ' on' : ''}`}
-              aria-label={selecting ? t('取消选择') : t('导出笔记')}
+            <IconButton
+              label={selecting ? t('取消选择') : t('导出笔记')}
+              className={selecting ? 'on' : undefined}
               onClick={() => (selecting ? exitSelecting() : enterSelecting())}
             >
-              <CheckSquare size={15} />
-            </button>
+              <SquareCheck size={15} />
+            </IconButton>
           </Tooltip>
         )}
         {scope === 'mine' && (
           <Tooltip title={t('导出笔记本')}>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={t('导出笔记本')}
+            <IconButton
+              label={t('导出笔记本')}
               disabled={exporting || selecting}
               onClick={() => setExportRequest({ kind: 'notebook' })}
             >
-              <CloudArrowDown size={15} />
-            </button>
+              <CloudDownload size={15} />
+            </IconButton>
           </Tooltip>
         )}
-        <button
-          type="button"
-          className="icon-btn"
-          title={t('在当前笔记本新建笔记')}
-          aria-label={t('在当前笔记本新建笔记')}
-          onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
-        >
-          <NotePencil size={15} />
-        </button>
+        <Tooltip title={t('在当前笔记本新建笔记')}>
+          <IconButton
+            label={t('在当前笔记本新建笔记')}
+            onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
+          >
+            <NotebookPen size={15} />
+          </IconButton>
+        </Tooltip>
       </div>
 
       {selecting && (
         <div className="note-select-bar">
-          <button
+          <Button
             type="button"
-            className="btn sm primary"
+            variant="primary"
+            size="sm"
             disabled={!selectedIds.length || exportingSelected}
             onClick={() => setExportRequest({ kind: 'selected' })}
           >
-            <CloudArrowDown size={15} />{' '}
+            <CloudDownload size={15} />{' '}
             {exportingSelected ? t('导出中…') : `${t('导出所选')} (${selectedIds.length})`}
-          </button>
+          </Button>
           <span className="sp" />
-          <button type="button" className="btn sm text" onClick={toggleSelectAll}>
+          <Button type="button" variant="ghost" size="sm" onClick={toggleSelectAll}>
             {allSelected ? t('取消全选') : t('全选')}
-          </button>
-          <button
-            type="button"
-            className="icon-btn note-select-close"
-            aria-label={t('取消选择')}
-            title={t('取消选择')}
-            onClick={exitSelecting}
-          >
-            <X size={15} />
-          </button>
+          </Button>
+          <Tooltip title={t('取消选择')}>
+            <IconButton
+              label={t('取消选择')}
+              className="note-select-close"
+              onClick={exitSelecting}
+            >
+              <X size={15} />
+            </IconButton>
+          </Tooltip>
         </div>
       )}
 
@@ -407,7 +428,7 @@ export function NoteListPane({
               role="button"
               tabIndex={0}
               aria-pressed={selecting ? selectedIds.includes(item.note_id) : undefined}
-              className={`note-row${activeNoteId === item.note_id ? ' on' : ''}${
+              className={`note-row lq-interactive${activeNoteId === item.note_id ? ' on' : ''}${
                 selecting ? ' selecting' : ''
               }${selecting && selectedIds.includes(item.note_id) ? ' selected' : ''}`}
               onClick={() => (selecting ? toggleSelected(item.note_id) : open(item.note_id))}
@@ -441,6 +462,7 @@ export function NoteListPane({
                       items: [
                         { key: 'rename', label: t('重命名') },
                         { key: 'export', label: t('导出 Markdown') },
+                        { key: 'export-pdf', label: t('导出 PDF') },
                         { type: 'divider' as const },
                         { key: 'move', label: t('移动到其他笔记本') },
                         { key: 'copy', label: t('复制到其他笔记本') },
@@ -451,19 +473,22 @@ export function NoteListPane({
                         domEvent.stopPropagation();
                         if (key === 'rename') startRename(item);
                         else if (key === 'export') setExportRequest({ kind: 'note', note: item });
+                        else if (key === 'export-pdf') setExportRequest({ kind: 'note-pdf', note: item });
                         else if (key === 'delete') setDeleteTarget(item);
                         else setTransfer({ mode: key === 'move' ? 'move' : 'copy', note: item });
                       },
                     }}
                   >
-                    <button
+                    <Button
                       type="button"
-                      className="note-row-more"
+                      variant="ghost"
+                      size="xs"
+                      className="note-row-more !h-6 !w-6 !p-0"
                       aria-label={t('更多操作')}
                       onClick={(event) => event.stopPropagation()}
                     >
-                      <DotsThree size={15} weight="bold" />
-                    </button>
+                      <Ellipsis size={15} />
+                    </Button>
                   </Dropdown>
                 )}
               </span>
@@ -486,24 +511,24 @@ export function NoteListPane({
         onClose={() => setRenameTarget(null)}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
+            <Button type="button" variant="secondary" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
               {t('取消')}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="btn primary"
+              variant="primary"
               disabled={renameBusy || !renameDraft.trim()}
               onClick={() => void submitRename()}
             >
               {renameBusy ? t('保存中…') : t('保存')}
-            </button>
+            </Button>
           </>
         }
       >
         <label className="label" htmlFor="rename-note-title">{t('标题')}</label>
-        <input
+        <Input
           id="rename-note-title"
-          className="field"
+          className="w-full"
           autoFocus
           value={renameDraft}
           maxLength={120}
@@ -516,8 +541,14 @@ export function NoteListPane({
 
       <ConfirmDialog
         open={exportRequest !== null}
-        title={t('导出')}
-        body={t('确定要导出吗？')}
+        title={exportRequest?.kind === 'note-pdf' ? t('导出 PDF') : t('导出')}
+        body={
+          exportRequest?.kind === 'note-pdf'
+            ? t('将把「{title}」导出为 PDF 文件，是否继续？', {
+                title: exportRequest.note.title || t('无标题文档'),
+              })
+            : t('确定要导出吗？')
+        }
         confirmText={t('导出')}
         danger={false}
         onConfirm={confirmExport}

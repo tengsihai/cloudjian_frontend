@@ -32,9 +32,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const next = (event as CustomEvent<AuthSession>).detail;
       if (next) setSession(next);
     };
+    // 其他标签页续期或退出时同步本页登录态。
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== authLib.AUTH_STORAGE_KEY) return;
+      setSession(authLib.getSession());
+    };
     window.addEventListener('cloudjian:session', onSession);
-    return () => window.removeEventListener('cloudjian:session', onSession);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('cloudjian:session', onSession);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
+
+  // 页面长时间不发请求时也在 AccessToken 到期前主动续期，避免隔天打开就重登。
+  useEffect(() => {
+    if (!session?.refreshToken) return undefined;
+    const remaining = session.expiresAt - Date.now();
+    if (remaining <= 60_000) {
+      void authLib.refreshSession();
+      return undefined;
+    }
+    const id = window.setTimeout(
+      () => void authLib.refreshSession(),
+      Math.max(1_000, remaining - 5 * 60_000),
+    );
+    return () => window.clearTimeout(id);
+  }, [session?.expiresAt, session?.refreshToken]);
 
   const signIn = useCallback(async (username: string, password: string) => {
     let next = await authLib.signIn(username, password);

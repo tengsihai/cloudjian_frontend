@@ -1,5 +1,5 @@
 import { API_BASE } from './config';
-import { getAccessTokenAsync, onPasswordChangeRequired, onUnauthorized } from './auth';
+import { getAccessTokenAsync, onPasswordChangeRequired, onUnauthorized, recoverSession } from './auth';
 import { localizeVars } from './i18n';
 
 export class HttpError extends Error {
@@ -45,18 +45,29 @@ export async function request<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<ApiResponse<T>> {
-  const headers = new Headers(options.headers);
-  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  const url = buildUrl(path, options.query);
+  const body = options.body === undefined ? undefined : JSON.stringify(options.body);
+  const baseHeaders = new Headers(options.headers);
+  if (options.body !== undefined) baseHeaders.set('Content-Type', 'application/json');
+
+  let token: string | null = null;
   if (!options.anonymous) {
-    const token = await getAccessTokenAsync();
-    if (token) headers.set('Authorization', `Bearer ${token}`);
+    token = await getAccessTokenAsync();
+    if (token) baseHeaders.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(buildUrl(path, options.query), {
-    method,
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
+  const send = (authToken: string | null) => {
+    const headers = new Headers(baseHeaders);
+    if (authToken) headers.set('Authorization', `Bearer ${authToken}`);
+    return fetch(url, { method, headers, body });
+  };
+
+  let response = await send(token);
+  if (response.status === 401 && !options.anonymous) {
+    // token 可能刚过期的边界情况，或多标签页轮换竞态：换一次 token 再重试。
+    const next = await recoverSession(token);
+    if (next && next !== token) response = await send(next);
+  }
 
   if (response.status === 401) onUnauthorized();
   if (response.status === 428) onPasswordChangeRequired();

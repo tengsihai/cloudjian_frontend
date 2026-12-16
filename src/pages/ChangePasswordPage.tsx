@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../app/AuthContext';
 import { useI18n } from '../app/useI18n';
+import { Input } from 'vitrea-ui/form';
+import { Button } from '../ui';
 import { validatePassword } from '../lib/auth';
 
 /**
@@ -16,7 +18,6 @@ export function ChangePasswordPage() {
   const [previous, setPrevious] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,39 +64,33 @@ export function ChangePasswordPage() {
 
           <div className="form-row" style={{ marginBottom: 14 }}>
             <label className="label" htmlFor="prev-password">{t('当前密码')}</label>
-            <input
+            <Input
               id="prev-password"
-              className="field"
-              type={visible ? 'text' : 'password'}
+              className="w-full"
+              type="password"
               value={previous}
               autoFocus
               autoComplete="current-password"
               disabled={busy}
+              showPasswordLabel={t('显示')}
+              hidePasswordLabel={t('隐藏')}
               onChange={(event) => setPrevious(event.target.value)}
             />
           </div>
 
           <div className="form-row" style={{ marginBottom: 14 }}>
             <label className="label" htmlFor="new-password">{t('新密码')}</label>
-            <div style={{ position: 'relative' }}>
-              <input
-                id="new-password"
-                className="field"
-                style={{ paddingRight: 58 }}
-                type={visible ? 'text' : 'password'}
-                value={password}
-                autoComplete="new-password"
-                disabled={busy}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-              <button
-                type="button"
-                className="btn text sm login-reveal"
-                onClick={() => setVisible((prev) => !prev)}
-              >
-                {visible ? t('隐藏') : t('显示')}
-              </button>
-            </div>
+            <Input
+              id="new-password"
+              className="w-full"
+              type="password"
+              value={password}
+              autoComplete="new-password"
+              disabled={busy}
+              showPasswordLabel={t('显示')}
+              hidePasswordLabel={t('隐藏')}
+              onChange={(event) => setPassword(event.target.value)}
+            />
             <p className="caption" style={{ marginTop: 6 }}>
               {t('8–20 位，需包含大写字母、小写字母和数字。')}
             </p>
@@ -106,13 +101,15 @@ export function ChangePasswordPage() {
 
           <div className="form-row" style={{ marginBottom: 22 }}>
             <label className="label" htmlFor="confirm-password">{t('确认新密码')}</label>
-            <input
+            <Input
               id="confirm-password"
-              className="field"
-              type={visible ? 'text' : 'password'}
+              className="w-full"
+              type="password"
               value={confirm}
               autoComplete="new-password"
               disabled={busy}
+              showPasswordLabel={t('显示')}
+              hidePasswordLabel={t('隐藏')}
               onChange={(event) => setConfirm(event.target.value)}
             />
             {mismatch && (
@@ -120,9 +117,9 @@ export function ChangePasswordPage() {
             )}
           </div>
 
-          <button className="btn primary login-submit" type="submit" disabled={!canSubmit}>
+          <Button type="submit" variant="primary" size="lg" className="login-submit w-full" disabled={!canSubmit}>
             {busy ? t('提交中…') : t('设置新密码并重新登录')}
-          </button>
+          </Button>
 
           <div className="login-hint">{t('改密前不能进入任何业务页面，也不能跳过。')}</div>
         </form>

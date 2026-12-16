@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Check } from 'lucide-react';
 
 /**
  * 下拉选项统一样式：对号固定在最左侧占位，文字统一左对齐。
@@ -8,7 +9,7 @@ export function MenuLabel({ active, children }: { active: boolean; children: Rea
   return (
     <span className="menu-label">
       <span className="menu-check" aria-hidden={!active}>
-        {active ? '✓' : ''}
+        {active ? <Check size={13} aria-hidden /> : null}
       </span>
       <span className="menu-text">{children}</span>
     </span>

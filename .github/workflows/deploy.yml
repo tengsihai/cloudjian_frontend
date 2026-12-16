@@ -82,10 +82,15 @@ jobs:
         run: |
           aws s3 sync dist/ "s3://${BUCKET}/web/" --delete \
             --exclude "index.html" \
+            --exclude "favicon-v2.svg" \
             --cache-control "public,max-age=31536000,immutable"
           aws s3 cp dist/index.html "s3://${BUCKET}/web/index.html" \
             --cache-control "no-cache,must-revalidate" \
             --content-type "text/html; charset=utf-8"
+          # favicon 曾被 1 年 immutable 缓存卡住，换名后单独用短缓存，避免下次改图标又被旧缓存挡住。
+          aws s3 cp dist/favicon-v2.svg "s3://${BUCKET}/web/favicon-v2.svg" \
+            --cache-control "public,max-age=3600" \
+            --content-type "image/svg+xml"
 
       - name: Invalidate CDN
         run: |

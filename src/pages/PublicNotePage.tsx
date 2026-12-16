@@ -3,17 +3,21 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
-import { mountMindmaps } from '../lib/markmap';
+import { destroyMindMaps, mountMindMaps } from '../lib/mindmapView';
 import { renderMarkdown } from '../lib/markdown';
+import { hydrateMermaid } from '../lib/mermaid';
+import { hydrateFileMedia } from '../lib/fileMedia';
+import { hydrateCodeCopyButtons } from '../lib/codeCopy';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
-import { errorText } from '../app/ToastContext';
+import { errorText, useToast } from '../app/ToastContext';
 import { EmptyState } from '../components/EmptyState';
 
 export function PublicNotePage() {
   const { token = '' } = useParams();
-  const { uiLang } = usePreferences();
+  const { uiLang, resolvedTheme } = usePreferences();
   const { t } = useI18n();
+  const { toast } = useToast();
   const previewRef = useRef<HTMLDivElement>(null);
   const query = useQuery({
     queryKey: ['public-note', token],
@@ -22,12 +26,22 @@ export function PublicNotePage() {
   });
 
   useEffect(() => {
-    if (!query.data?.content || !previewRef.current) return undefined;
+    const container = previewRef.current;
+    if (!query.data?.content || !container) return undefined;
     const id = window.setTimeout(() => {
-      if (previewRef.current) mountMindmaps(previewRef.current);
+      if (previewRef.current) {
+        mountMindMaps(previewRef.current);
+        // 公开页不调用登录态换签接口；用户上传的音视频附件由服务端在响应正文时解析。
+        void hydrateFileMedia(previewRef.current, { skipFetch: true });
+        hydrateCodeCopyButtons(previewRef.current);
+        void hydrateMermaid(previewRef.current, resolvedTheme);
+      }
     }, 0);
-    return () => window.clearTimeout(id);
-  }, [query.data?.content]);
+    return () => {
+      window.clearTimeout(id);
+      destroyMindMaps(container);
+    };
+  }, [query.data?.content, resolvedTheme, uiLang]);
 
   if (query.isLoading) {
     return (
@@ -77,6 +91,12 @@ export function PublicNotePage() {
           ref={previewRef}
           className="md-preview"
           style={{ padding: 0, fontSize: 16, lineHeight: 1.85 }}
+          onClick={(event) => {
+            const link = (event.target as HTMLElement).closest<HTMLElement>('[data-wiki-target]');
+            if (!link) return;
+            event.preventDefault();
+            toast(t('双链笔记需要登录后查看'));
+          }}
           dangerouslySetInnerHTML={{ __html: renderMarkdown(query.data.content) }}
         />
       </article>

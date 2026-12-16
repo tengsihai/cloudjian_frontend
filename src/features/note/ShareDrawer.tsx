@@ -7,6 +7,8 @@ import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { ConfirmDialog, Drawer } from '../../components/Overlays';
+import { Button, SelectField } from '../../ui';
+import { Input } from 'vitrea-ui/form';
 
 export interface ShareTarget {
   type: 'note' | 'dir';
@@ -99,25 +101,19 @@ export function ShareDrawer({
         }
         onClose={onClose}
       >
-        <p className="caption" style={{ marginBottom: 12 }}>
-          {target.type === 'dir'
-            ? t('共享给团队成员后，对方会在「共享给我」中看到这个笔记本。')
-            : t('共享给团队成员后，对方会在「共享给我」中看到这篇笔记。')}
-        </p>
-
         <label className="label" htmlFor="share-search">{t('添加成员')}</label>
         <div className="inline-form">
-          <input
+          <Input
             id="share-search"
-            className="field"
+            className="flex-1"
             placeholder={t('按用户名前缀搜索')}
             value={q}
             onChange={(event) => setQ(event.target.value)}
           />
-          <select className="select" value={level} onChange={(event) => setLevel(event.target.value as 'read' | 'edit')}>
+          <SelectField className="select" value={level} onChange={(event) => setLevel(event.target.value as 'read' | 'edit')}>
             <option value="read">{t('只读')}</option>
             <option value="edit">{t('可编辑')}</option>
-          </select>
+          </SelectField>
         </div>
 
         {q.trim() && (
@@ -130,14 +126,15 @@ export function ShareDrawer({
                 <div className="t">
                   <b>{candidate.username}</b>
                 </div>
-                <button
+                <Button
                   type="button"
-                  className="btn sm primary"
+                  variant="primary"
+                  size="sm"
                   disabled={create.isPending}
                   onClick={() => create.mutate(candidate)}
                 >
                   {t('添加')}
-                </button>
+                </Button>
               </div>
             ))}
           </div>
@@ -155,16 +152,16 @@ export function ShareDrawer({
                 {share.level === 'edit' ? t('可编辑') : t('只读')} · {formatDateTime(share.created_at, uiLang)}
               </span>
             </div>
-            <button type="button" className="btn sm danger" onClick={() => setRevoking(share.share_id)}>
+            <Button type="button" variant="danger" size="sm" onClick={() => setRevoking(share.share_id)}>
               {t('撤销')}
-            </button>
+            </Button>
           </div>
         ))}
       </Drawer>
 
       <ConfirmDialog
         open={!!revoking}
-        layer={46}
+        layer={60}
         title={t('撤销共享')}
         body={t('撤销后对方将失去访问权限，最长 15 分钟后生效。对方正在编辑的内容会保留。')}
         confirmText={t('撤销共享')}

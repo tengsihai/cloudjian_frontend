@@ -6,12 +6,9 @@
 
 | 来源 | 许可证 | 使用位置 | 义务 |
 |-|-|-|-|
-| [Ant Design Icons](https://github.com/ant-design/ant-design-icons) / antd | MIT | 部分图标（表格操作、菜单、编辑器格式栏、抽屉等） | 保留版权与许可声明 |
-| [Phosphor Icons](https://github.com/phosphor-icons/react) | MIT | 侧栏导航、顶栏、笔记列表、设置与回收站图标 | 保留版权与许可声明 |
-| [IconPark](https://github.com/bytedance/IconPark) `earth` | Apache-2.0（Copyright ByteDance） | `src/components/icons.tsx` 的 `PublicIcon`（公开状态地球线稿） | 保留版权 / 许可声明，附许可证副本 |
+| [Lucide](https://github.com/lucide-icons/lucide) / `lucide-react` | ISC | 全部界面线性图标（侧栏、顶栏、表格操作、菜单、编辑器工具栏、抽屉等） | 保留版权与许可声明 |
 | 自有品牌图形（favicon、品牌「云」字） | 本项目所有 | `public/favicon.svg`、侧栏品牌区 | 无 |
 
-- Lark / 飞书客户端的 `larkui-icon` sprite 为字节内部资源，**未**复制进本仓库；公开状态图标使用字节官方开源 IconPark 的同源线稿重绘。
 - 图标以 inline SVG / React 组件形式打包，不依赖任何 icon font 字体文件。
 
 ## 代码依赖（与图标链路相关）
@@ -22,7 +19,10 @@
 | [DOMPurify](https://github.com/cure53/DOMPurify) | MPL-2.0 OR Apache-2.0（本项目按 Apache-2.0 使用） | Markdown / SVG 清洗 |
 | CodeMirror 6 / Lezer（`@codemirror/*`、`@lezer/*`、`@uiw/react-codemirror`） | MIT | 源码编辑器与代码块高亮 |
 | [amazon-cognito-identity-js](https://github.com/amazon-archives/amazon-cognito-identity-js) / AWS SDK 相关包 | Apache-2.0 | SRP 登录 |
-| [marked](https://github.com/markedjs/marked) / React / antd / Phosphor Icons | MIT | Markdown 渲染与界面 |
+| [marked](https://github.com/markedjs/marked) / React | MIT | Markdown 渲染与界面 |
+| [KaTeX](https://github.com/KaTeX/KaTeX)（含 mhchem 扩展） | MIT | 数学 / 化学公式渲染 |
+| [Mermaid](https://github.com/mermaid-js/mermaid) | MIT | Markdown 中的流程图、时序图等图表渲染（按需加载） |
+| [simple-mind-map](https://github.com/wanglin2/mind-map) / [svg.js](https://github.com/svgdotjs/svg.js) | MIT | 思维导图编辑与预览渲染 |
 
 ## 字体
 
