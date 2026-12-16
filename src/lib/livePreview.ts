@@ -17,6 +17,7 @@ import { clampImageWidth, parseImageSrc } from './imageSize';
 import { hydrateFileMedia } from './fileMedia';
 import { sanitizeEmbedHtml, sanitizeInlineHtml } from './markdown';
 import { CALLOUT_META, parseCalloutHeader, type CalloutType } from './callouts';
+import { findEmojiShortcodes } from './emoji';
 import { parseMindMapSource, sanitizeMindMapDoc } from './mindmap';
 import { createMindMap } from './mindmapView';
 import { createCodeCopyButton } from './codeCopy';
@@ -1429,6 +1430,44 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
         claim(start, end);
       }
     }
+    }
+
+    // Emoji 短码：:smile: → 😄；光标进入短码内时显示源码便于编辑。
+    if (text.includes(':')) {
+      const protectedSpans: Array<[number, number]> = [];
+      const protect = (regex: RegExp) => {
+        regex.lastIndex = 0;
+        let protectedMatch: RegExpExecArray | null;
+        while ((protectedMatch = regex.exec(text))) {
+          const from = line.from + protectedMatch.index;
+          protectedSpans.push([from, from + protectedMatch[0].length]);
+        }
+      };
+      protect(/`[^`\n]+`/g);
+      protect(/(?<!\\)\$(?!\s)[^$\n]+?(?<!\s)\$(?!\d)/g);
+      protect(/<[^<>\n]+>/g);
+      protect(/https?:\/\/[^\s<>()]+/g);
+      protect(/\]\([^)\n]*\)/g);
+      for (const shortcode of findEmojiShortcodes(text)) {
+        const start = line.from + shortcode.start;
+        const end = line.from + shortcode.end;
+        if (
+          cursorIn(start, end) ||
+          overlaps(claimedInline, start, end) ||
+          overlaps(multiClaims, start, end) ||
+          overlaps(protectedSpans, start, end)
+        ) {
+          continue;
+        }
+        entries.push({
+          from: start,
+          to: end,
+          decoration: Decoration.replace({
+            widget: new TextWidget(shortcode.emoji, 'cm-lp-emoji'),
+          }),
+        });
+        claim(start, end);
+      }
     }
   }
 

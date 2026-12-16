@@ -1,8 +1,17 @@
-import { marked, Renderer, type RendererThis, type TokenizerThis, type Tokens } from 'marked';
+import {
+  marked,
+  Renderer,
+  type RendererThis,
+  type Token,
+  type TokenizerThis,
+  type Tokens,
+  type TokensList,
+} from 'marked';
 import DOMPurify from 'dompurify';
 import { parseImageSrc } from './imageSize';
 import { fileIdFromEmbedSrc, isHttpUrl } from './embeds';
 import { CALLOUT_META, calloutIconSvg, type CalloutType } from './callouts';
+import { replaceEmojiShortcodes } from './emoji';
 import hljs from 'highlight.js/lib/common';
 import * as katex from 'katex';
 import 'katex/contrib/mhchem';
@@ -113,7 +122,7 @@ const wikiLink = {
     };
   },
   renderer(token: { target: string; label: string }) {
-    return `<a class="wiki-link" href="#" data-wiki-target="${escapeHtml(token.target)}">${escapeHtml(token.label)}</a>`;
+    return `<a class="wiki-link" href="#" data-wiki-target="${escapeHtml(token.target)}">${escapeHtml(replaceEmojiShortcodes(token.label))}</a>`;
   },
 };
 
@@ -139,7 +148,44 @@ const highlightMark = {
   },
 };
 
-marked.use({ extensions: [inlineMath, blockMath, callout, wikiLink, highlightMark] });
+interface EmojiToken {
+  type?: string;
+  text?: string;
+  autolink?: boolean;
+  tokens?: Token[];
+  titleTokens?: Token[];
+  items?: Token[];
+  header?: Token[];
+  rows?: Token[][];
+}
+
+/** Emoji 短码只转换纯文本 token：代码、公式、HTML 与链接地址由各自 token 保护，自动链接保持原样。 */
+function convertEmojiShortcodes(tokens: Token[] | undefined) {
+  if (!tokens) return;
+  for (const raw of tokens) {
+    const token = raw as unknown as EmojiToken;
+    if (token.type === 'text') {
+      if (typeof token.text === 'string') token.text = replaceEmojiShortcodes(token.text);
+      continue;
+    }
+    if (token.type === 'link' && token.autolink) continue;
+    convertEmojiShortcodes(token.tokens);
+    convertEmojiShortcodes(token.titleTokens);
+    convertEmojiShortcodes(token.items);
+    convertEmojiShortcodes(token.header);
+    if (token.rows) for (const row of token.rows) convertEmojiShortcodes(row);
+  }
+}
+
+marked.use({
+  extensions: [inlineMath, blockMath, callout, wikiLink, highlightMark],
+  hooks: {
+    processAllTokens(tokens: Token[] | TokensList) {
+      convertEmojiShortcodes(tokens);
+      return tokens;
+    },
+  },
+});
 
 /**
  * highlight.js 的 markdown 语法把单词内的 `_`（如 snake_case）识别为斜体起始，
