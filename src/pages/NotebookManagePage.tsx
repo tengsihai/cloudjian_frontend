@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronsUpDown, CloudDownload, FileText, Notebook, Search, Share2, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChartColumn, ChevronLeft, ChevronsUpDown, CloudDownload, FileText, Notebook, Search, Share2, Trash2 } from 'lucide-react';
 import { Input } from 'vitrea-ui/form';
 import { Button } from '../ui';
 import { api } from '../lib/api';
@@ -14,8 +14,9 @@ import { errorText, useToast } from '../app/ToastContext';
 import { EmptyState } from '../components/EmptyState';
 import { ConfirmDialog } from '../components/Overlays';
 import { ShareDrawer } from '../features/note/ShareDrawer';
+import { NotebookStatsPanel } from '../features/notebook/NotebookStatsPanel';
 
-type Tab = 'info' | 'share' | 'export' | 'trash';
+type Tab = 'info' | 'stats' | 'share' | 'export' | 'trash';
 type TrashSortKey = 'name' | 'deleted_at';
 
 const ICON_PRESETS = ['📁', '📘', '📗', '📙', '🗂️', '📌', '⭐', '🧭', '💼', '🧪', '🎨', '🏷️'];
@@ -207,6 +208,7 @@ export function NotebookManagePage() {
 
   const navItems: Array<{ key: Tab; label: string; icon: ReactNode }> = [
     { key: 'info', label: t('笔记本信息'), icon: <Notebook size={15} /> },
+    { key: 'stats', label: t('统计'), icon: <ChartColumn size={15} /> },
     { key: 'share', label: t('共享权限'), icon: <Share2 size={15} /> },
     { key: 'export', label: t('导出迁移'), icon: <CloudDownload size={15} /> },
     { key: 'trash', label: t('回收站'), icon: <Trash2 size={15} /> },
@@ -281,6 +283,8 @@ export function NotebookManagePage() {
             </div>
           </div>
         )}
+
+        {tab === 'stats' && <NotebookStatsPanel path={path} />}
 
         {tab === 'share' && (
           <div className="manage-card">

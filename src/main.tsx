@@ -6,6 +6,7 @@ import App from './App';
 import { AuthProvider } from './app/AuthContext';
 import { PreferencesProvider, usePreferences } from './app/PreferencesContext';
 import { ToastProvider } from './app/ToastContext';
+import '@fontsource/noto-color-emoji/400.css';
 import 'katex/dist/katex.min.css';
 import 'vitrea-ui/styles.css';
 import './index.css';
