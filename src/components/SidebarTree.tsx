@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
-import { ArrowUpDown, ChevronDown, ChevronRight, Ellipsis, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, ChevronRight, Ellipsis, FilePlus, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox, Upload } from 'lucide-react';
 import { api } from '../lib/api';
 import { MenuLabel } from './MenuLabel';
 import { useAuth } from '../app/AuthContext';
@@ -12,6 +12,7 @@ import { useI18n } from '../app/useI18n';
 import { errorText, useToast } from '../app/ToastContext';
 import { clearDirCache, readDirCache, writeDirCache } from '../lib/dirCache';
 import { canNavigate, requestNewNote } from '../lib/events';
+import { MAX_FILE_SIZE, uploadFile } from '../lib/files';
 import type { DirItem, ShareItem } from '../lib/types';
 import { baseName, dirName, joinPath } from '../lib/paths';
 import { ConfirmDialog } from './Overlays';
@@ -221,6 +222,8 @@ function MineDirNode({
   const [confirming, setConfirming] = useState(false);
   const [deleteTyped, setDeleteTyped] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
   const children = useQuery({
     queryKey: ['dirs', 'mine', userUuid, item.path, sort, sortDir],
     queryFn: () => api.getDirs({ scope: 'mine', path: item.path, sort, sort_dir: sortDir }),
@@ -292,9 +295,48 @@ function MineDirNode({
     }
   }
 
+  async function uploadAttachments(fileList: FileList | null) {
+    const files = Array.from(fileList ?? []);
+    if (!files.length || uploading) return;
+    if (files.some((file) => file.size > MAX_FILE_SIZE)) {
+      toast(t('单个文件不能超过 50MB'), 'error');
+      if (uploadInputRef.current) uploadInputRef.current.value = '';
+      return;
+    }
+    setUploading(true);
+    let done = 0;
+    try {
+      for (const file of files) {
+        await uploadFile(file);
+        done += 1;
+      }
+      await queryClient.invalidateQueries({ queryKey: ['files'] });
+      toast(t('已上传 {count} 个附件', { count: done }));
+    } catch (err) {
+      toast(t('上传失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setUploading(false);
+      if (uploadInputRef.current) uploadInputRef.current.value = '';
+    }
+  }
+
   /** 笔记本行的次要操作收进「更多」菜单，避免侧栏每行挂一排按钮。 */
   const moreMenu: MenuProps = {
     items: [
+      {
+        type: 'group',
+        label: t('新建'),
+        children: [
+          { key: 'new-note', icon: <FilePlus size={14} />, label: t('新建笔记') },
+          {
+            key: 'upload-file',
+            icon: <Upload size={14} />,
+            label: uploading ? t('上传中…') : t('上传文件'),
+            disabled: uploading,
+          },
+        ],
+      },
+      { type: 'divider' },
       { key: 'manage', icon: <Settings size={14} />, label: t('笔记本管理') },
       { key: 'rename', icon: <Pencil size={14} />, label: t('重命名') },
       { key: 'share', icon: <Share2 size={14} />, label: t('分享') },
@@ -303,6 +345,8 @@ function MineDirNode({
     ],
     onClick: ({ key, domEvent }) => {
       domEvent.stopPropagation();
+      if (key === 'new-note') requestNewNote({ dir: item.path });
+      if (key === 'upload-file') uploadInputRef.current?.click();
       if (key === 'manage') go(`/notebooks/manage?path=${encodeURIComponent(item.path)}`);
       if (key === 'rename') startRename();
       if (key === 'share') setShareOpen(true);
@@ -366,30 +410,31 @@ function MineDirNode({
           <span className="tree-label">{item.name}</span>
         )}
         {!renaming && (
-          <>
-            <TreeAddButton
-              label={t('在「{name}」下新建笔记', { name: item.name })}
-              onClick={() => requestNewNote({ dir: item.path })}
-            />
-            <Tooltip title={t('更多操作')}>
-              <span>
-                <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    className="tree-add !h-6 !w-6 !p-0"
-                    aria-label={t('更多操作')}
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <Ellipsis size={15} />
-                  </Button>
-                </Dropdown>
-              </span>
-            </Tooltip>
-          </>
+          <Tooltip title={t('更多操作')}>
+            <span>
+              <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="tree-add !h-6 !w-6 !p-0"
+                  aria-label={t('更多操作')}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <Ellipsis size={15} />
+                </Button>
+              </Dropdown>
+            </span>
+          </Tooltip>
         )}
       </div>
+      <input
+        ref={uploadInputRef}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => void uploadAttachments(event.target.files)}
+      />
       {renaming && (
         <div className="tree-rename-static" style={{ paddingLeft: 8 + depth * 16 + 23 }}>
           {draft || item.name}

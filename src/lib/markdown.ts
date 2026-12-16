@@ -261,6 +261,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'hr',
     'strong',
     'em',
+    'u',
     'del',
     'mark',
     'code',

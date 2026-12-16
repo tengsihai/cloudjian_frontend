@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Video, WandSparkles, Waypoints, Workflow } from 'lucide-react';
+import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Underline, Video, WandSparkles, Waypoints, Workflow } from 'lucide-react';
 import { formatMarkdownDocument, insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
 import { MERMAID_TEMPLATES } from '../../lib/mermaidTemplates';
 import type { EmbedKind } from '../../lib/embeds';
@@ -99,6 +99,12 @@ export function EditorToolbar({
   const buttons = [
     { key: 'bold', title: t('粗体'), icon: <Bold size={15} />, action: run((view) => wrapInline(view, '**', '**', t('文本'))) },
     { key: 'italic', title: t('斜体'), icon: <Italic size={15} />, action: run((view) => wrapInline(view, '_', '_', t('文本'))) },
+    {
+      key: 'underline',
+      title: t('下划线'),
+      icon: <Underline size={15} />,
+      action: run((view) => wrapInline(view, '<u>', '</u>', t('文本'))),
+    },
     {
       key: 'strike',
       title: t('删除线'),
