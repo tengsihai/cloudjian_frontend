@@ -1,6 +1,7 @@
 import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { mermaidTemplateBlock } from '../../lib/mermaidTemplates';
+import { formatMarkdownWithMeta } from '../../lib/markdownFormat';
 
 /** 选区包裹：选中文本加前后标记；无选区时插入占位文本并选中。 */
 export function wrapInline(view: EditorView, before: string, after = before, placeholder = '文本') {
@@ -190,6 +191,60 @@ export function insertLink(view: EditorView, placeholder = '链接文字') {
   view.dispatch({
     changes: { from, to, insert },
     selection: { anchor: urlStart, head: urlStart + url.length },
+  });
+  view.focus();
+}
+
+/** 格式化整篇 Markdown 文档，并尽量保持当前光标 / 选区位置。 */
+export function formatMarkdownDocument(view: EditorView) {
+  const current = view.state.doc.toString();
+  const { text, lineOrigins } = formatMarkdownWithMeta(current);
+  if (text === current) {
+    view.focus();
+    return;
+  }
+
+  const contentLines = text.endsWith('\n') ? text.slice(0, -1).split('\n') : text.split('\n');
+  const lineStarts: number[] = [];
+  let offset = 0;
+  for (const line of contentLines) {
+    lineStarts.push(offset);
+    offset += line.length + 1;
+  }
+  const originToLine = new Map<number, number>();
+  lineOrigins.forEach((origin, lineIndex) => {
+    if (origin !== null && !originToLine.has(origin)) originToLine.set(origin, lineIndex);
+  });
+
+  const mapPosition = (position: number) => {
+    const oldLine = view.state.doc.lineAt(position);
+    const oldLineIndex = oldLine.number - 1;
+    const column = position - oldLine.from;
+    const exact = originToLine.get(oldLineIndex);
+    if (exact !== undefined) {
+      const lineStart = lineStarts[exact] ?? text.length;
+      const lineLength = contentLines[exact]?.length ?? 0;
+      return lineStart + Math.min(column, lineLength);
+    }
+    // 原行被合并 / 删除（例如多余的空白行）时，落到其后第一行行首；否则落到文末。
+    for (let index = 0; index < lineOrigins.length; index += 1) {
+      const origin = lineOrigins[index];
+      if (origin !== null && origin > oldLineIndex) {
+        return lineStarts[index] ?? text.length;
+      }
+    }
+    return text.length;
+  };
+
+  const selection = EditorSelection.create(
+    view.state.selection.ranges.map((range) =>
+      EditorSelection.range(mapPosition(range.anchor), mapPosition(range.head)),
+    ),
+    view.state.selection.mainIndex,
+  );
+  view.dispatch({
+    changes: { from: 0, to: current.length, insert: text },
+    selection,
   });
   view.focus();
 }
