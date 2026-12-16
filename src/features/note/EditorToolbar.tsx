@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Video, Waypoints, Workflow } from 'lucide-react';
-import { insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
+import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Video, WandSparkles, Waypoints, Workflow } from 'lucide-react';
+import { formatMarkdownDocument, insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
 import { MERMAID_TEMPLATES } from '../../lib/mermaidTemplates';
 import type { EmbedKind } from '../../lib/embeds';
 import { useI18n } from '../../app/useI18n';
@@ -164,6 +164,13 @@ export function EditorToolbar({
     { key: 'mindmap', title: t('插入思维导图'), icon: <GitFork size={15} />, action: onMindmap },
     // 图表按钮使用类型下拉菜单，action 仅用于保持按钮数组形状一致。
     { key: 'diagram', title: t('插入图表'), icon: <Workflow size={15} />, action: () => {} },
+    { key: 'sep4', separator: true },
+    {
+      key: 'format',
+      title: t('格式化文档'),
+      icon: <WandSparkles size={15} />,
+      action: run((view) => formatMarkdownDocument(view)),
+    },
   ];
 
   return (
