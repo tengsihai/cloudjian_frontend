@@ -91,6 +91,37 @@ const highlightMark = {
 
 marked.use({ extensions: [inlineMath, blockMath, wikiLink, highlightMark] });
 
+/**
+ * highlight.js 的 markdown 语法把单词内的 `_`（如 snake_case）识别为斜体起始，
+ * 且缺少闭合 `_` 时该模式会一直延伸到代码块末尾，导致后续行不再高亮。
+ * 按 CommonMark 规则修补 `_` / `__` 强调分隔符：单词内部的下划线不参与强调，然后重新注册语法。
+ */
+function patchMarkdownGrammar() {
+  const definition = hljs.getLanguage('markdown')?.rawDefinition?.();
+  if (!definition) return;
+
+  // highlight.js 编译正则时会丢弃 u 标志，需显式开启 unicodeRegex 才能使用 \p{L}。
+  definition.unicodeRegex = true;
+
+  const patchVariants = (className: string, beginPattern: RegExp, begin: RegExp, end: RegExp) => {
+    const mode = definition.contains.find((item) => item.className === className);
+    for (const variant of mode?.variants ?? []) {
+      if (beginPattern.test(String(variant.begin))) {
+        variant.begin = begin;
+        variant.end = end;
+      }
+    }
+  };
+
+  // 嵌套的 strong / emphasis 与顶层共用同一份 variants 引用，修补一处即可覆盖嵌套场景。
+  patchVariants('emphasis', /_\(\?!/, /(?<![\p{L}\p{N}_])_(?![\s_])/u, /_(?![\p{L}\p{N}_])/u);
+  patchVariants('strong', /_\{2\}/, /(?<![\p{L}\p{N}_])_{2}(?![\s_])/u, /_{2}(?![\p{L}\p{N}_])/u);
+
+  hljs.registerLanguage('markdown', () => definition);
+}
+
+patchMarkdownGrammar();
+
 const SVG_TAGS = [
   'svg',
   'g',
