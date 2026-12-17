@@ -1679,58 +1679,75 @@ body.pane-resizing {
   color: var(--ink-2);
 }
 
-/* 提示块（callout）：> [!NOTE] 等，预览 / 分屏 / 公开分享页与所见即所得共用配色。 */
+/* 提示块：GitHub Alerts 风格，预览 / 分屏 / 公开分享页与所见即所得共用配色。 */
 .md-callout,
 .cm-lp-callout {
-  --callout-accent: var(--info);
-  --callout-soft: var(--info-soft);
+  --callout-note: #0969da;
+  --callout-tip: #1a7f37;
+  --callout-important: #8250df;
+  --callout-warning: #9a6700;
+  --callout-caution: #cf222e;
+}
+
+.dark .md-callout,
+.dark .cm-lp-callout {
+  --callout-note: #2f81f7;
+  --callout-tip: #3fb950;
+  --callout-important: #a371f7;
+  --callout-warning: #d29922;
+  --callout-caution: #f85149;
+}
+
+.md-callout-note,
+.cm-lp-callout-note {
+  --callout-accent: var(--callout-note);
 }
 
 .md-callout-tip,
 .cm-lp-callout-tip {
-  --callout-accent: var(--success);
-  --callout-soft: var(--success-soft);
+  --callout-accent: var(--callout-tip);
 }
 
 .md-callout-important,
 .cm-lp-callout-important {
-  --callout-accent: var(--purple-text);
-  --callout-soft: var(--purple-soft);
+  --callout-accent: var(--callout-important);
 }
 
 .md-callout-warning,
 .cm-lp-callout-warning {
-  --callout-accent: var(--warning);
-  --callout-soft: var(--warning-soft);
+  --callout-accent: var(--callout-warning);
 }
 
 .md-callout-caution,
 .cm-lp-callout-caution {
-  --callout-accent: var(--danger);
-  --callout-soft: var(--danger-soft);
+  --callout-accent: var(--callout-caution);
 }
 
 .md-preview .md-callout {
   margin: 1em 0;
-  padding: 10px 14px;
-  border-left: 3px solid var(--callout-accent);
-  border-radius: 0 var(--r-sm) var(--r-sm) 0;
-  background: var(--callout-soft);
+  padding: 8px 16px;
+  border-left: 4px solid var(--callout-accent);
   color: var(--ink-1);
 }
 
 .md-preview .md-callout-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
+  gap: 8px;
+  margin-bottom: 8px;
   color: var(--callout-accent);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1;
 }
 
-.md-callout-icon {
+/* 覆盖预览区通用 svg 的 display / margin / height:auto，否则图标会撑高标题并把文字挤偏。 */
+.md-preview .md-callout-icon {
+  display: block;
   flex: none;
+  width: 16px;
+  height: 16px;
+  max-width: none;
+  margin: 0;
 }
 
 .md-preview .md-callout-body > :first-child {
@@ -3109,6 +3126,126 @@ input[type="checkbox"] {
   border-bottom: 0;
 }
 
+/* ── 笔记大纲 ─────────────────────────────────────────────── */
+.note-outline-fab {
+  position: fixed;
+  right: 24px;
+  top: 50%;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-full);
+  background: var(--elevated);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-pop);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.note-outline-fab:hover {
+  border-color: var(--ink-3);
+  color: var(--ink-1);
+}
+
+.note-outline-fab[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.note-outline-panel {
+  position: fixed;
+  right: 80px;
+  top: 50%;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  max-height: min(60vh, 560px);
+  transform: translateY(-50%);
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-md);
+  background: var(--elevated);
+  color: var(--ink-1);
+  box-shadow: var(--shadow-modal);
+}
+
+.note-outline-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--subtle);
+}
+
+.note-outline-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.note-outline-close {
+  display: grid;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.note-outline-close:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.note-outline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.note-outline-item {
+  display: block;
+  flex: none;
+  width: 100%;
+  padding: 5px 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.note-outline-item:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.note-outline-fab:focus-visible,
+.note-outline-close:focus-visible,
+.note-outline-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .skeleton {
   height: 14px;
   border-radius: 4px;
@@ -3815,10 +3952,9 @@ input[type="checkbox"] {
   background: var(--accent-soft);
 }
 .cm-lp-callout {
-  border-left: 3px solid var(--callout-accent);
-  padding-left: 10px;
+  border-left: 4px solid var(--callout-accent);
+  padding-left: 12px;
   padding-right: 8px;
-  background: var(--callout-soft);
   color: var(--ink-1);
 }
 .cm-lp-callout-first {
@@ -3830,10 +3966,16 @@ input[type="checkbox"] {
 .cm-lp-callout-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-right: 4px;
+  gap: 8px;
+  margin-right: 8px;
   color: var(--callout-accent);
   font-weight: 600;
+  line-height: 1;
+  vertical-align: -3px;
+}
+.cm-lp-callout-badge svg {
+  display: block;
+  flex: none;
 }
 .cm-lp-callout-title {
   color: var(--callout-accent);
@@ -3861,7 +4003,8 @@ input[type="checkbox"] {
   right: 8px;
   z-index: 2;
 }
-.cm-lp-mindmap-hidden {
+/* 优先级需高于 CodeMirror 基础主题的 .cm-line { display: block }，否则折叠行仍占行高。 */
+.md-cm .cm-line.cm-lp-mindmap-hidden {
   display: none;
 }
 
@@ -4212,7 +4355,7 @@ input[type="checkbox"] {
   font-size: var(--text-caption);
 }
 
-.cm-lp-embed-hidden {
+.md-cm .cm-line.cm-lp-embed-hidden {
   display: none;
 }
 
@@ -4376,8 +4519,8 @@ input[type="checkbox"] {
   overflow-x: auto;
 }
 
-.cm-lp-math-hidden,
-.cm-lp-mermaid-hidden {
+.md-cm .cm-line.cm-lp-math-hidden,
+.md-cm .cm-line.cm-lp-mermaid-hidden {
   display: none;
 }
 

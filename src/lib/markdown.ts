@@ -665,3 +665,115 @@ export function renderMarkdown(source: string) {
   const raw = marked.parse(source ?? '', { async: false, renderer: svgRenderer });
   return DOMPurify.sanitize(raw, MARKDOWN_SANITIZE_CONFIG);
 }
+
+export interface OutlineHeading {
+  level: number;
+  text: string;
+  /** 标题起始行号（1-based），用于在编辑器中定位。 */
+  line: number;
+}
+
+interface OutlineToken {
+  type?: string;
+  depth?: number;
+  text?: string;
+  raw?: string;
+  label?: string;
+  tokens?: unknown;
+}
+
+function decodeHtmlEntities(text: string): string {
+  if (!text.includes('&')) return text;
+  const decoder = document.createElement('textarea');
+  decoder.innerHTML = text;
+  return decoder.value;
+}
+
+/** 标题 token 内是否包含图片（含嵌套在链接、强调或内联 HTML 中的图片）。 */
+function containsImageToken(tokens: unknown): boolean {
+  if (!Array.isArray(tokens)) return false;
+  for (const raw of tokens) {
+    if (!raw || typeof raw !== 'object') continue;
+    const token = raw as OutlineToken;
+    if (token.type === 'image') return true;
+    if (token.type === 'html' && /<img\b/i.test(token.text ?? token.raw ?? '')) return true;
+    if (containsImageToken(token.tokens)) return true;
+  }
+  return false;
+}
+
+/** 提取标题 token 的行内纯文本：去掉强调 / 链接 / 双链等标记与图片，保留代码、公式与 Emoji 文本。 */
+function plainInlineText(tokens: unknown): string {
+  if (!Array.isArray(tokens)) return '';
+  let result = '';
+  for (const raw of tokens) {
+    if (!raw || typeof raw !== 'object') continue;
+    const token = raw as OutlineToken;
+    if (token.type === 'inlineMath') {
+      result += token.text ?? '';
+      continue;
+    }
+    if (token.type === 'wikiLink') {
+      result += token.label ?? token.text ?? '';
+      continue;
+    }
+    if (token.type === 'image') {
+      // 图片不进入大纲。
+      continue;
+    }
+    if (token.type === 'html') {
+      result += decodeHtmlEntities((token.text ?? token.raw ?? '').replace(/<[^>]*>/g, ''));
+      continue;
+    }
+    if (token.type === 'br') {
+      result += ' ';
+      continue;
+    }
+    if (Array.isArray(token.tokens)) {
+      result += plainInlineText(token.tokens);
+      continue;
+    }
+    if (typeof token.text === 'string') {
+      const text = decodeHtmlEntities(token.text);
+      result += token.type === 'codespan' ? text : replaceEmojiShortcodes(text);
+      continue;
+    }
+    if (typeof token.raw === 'string') result += decodeHtmlEntities(token.raw);
+  }
+  return result;
+}
+
+/**
+ * 提取正文顶层标题供笔记大纲使用。
+ * 与预览渲染共用 marked 词法分析，自动跳过代码块、块级公式与嵌套在引用 / 列表内的标题。
+ */
+export function extractOutlineHeadings(source: string): OutlineHeading[] {
+  const normalized = (source ?? '').replace(/\r\n?/g, '\n');
+  if (!normalized) return [];
+  const tokens = marked.lexer(normalized) as unknown as OutlineToken[];
+  const headings: OutlineHeading[] = [];
+  let line = 1;
+  for (const token of tokens) {
+    if (token.type === 'heading') {
+      const rawText = token.text ?? '';
+      const text = plainInlineText(token.tokens)
+        .replace(/\s+/g, ' ')
+        .trim();
+      // 仅含图片的标题（如图片行紧跟 --- 被解析为 Setext 标题）不生成大纲项。
+      const hasImage =
+        containsImageToken(token.tokens) || /!\[[^\]]*\]\(|<img\b/i.test(rawText);
+      if (text || !hasImage) {
+        headings.push({
+          level: Math.min(6, Math.max(1, token.depth ?? 1)),
+          text: text || rawText.trim(),
+          line,
+        });
+      }
+    }
+    const raw = token.raw ?? '';
+    for (let index = 0; index < raw.length; index += 1) {
+      if (raw.charCodeAt(index) === 10) line += 1;
+    }
+  }
+  return headings;
+}

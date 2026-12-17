@@ -16,7 +16,7 @@ import { resolveAssetPreview } from './assets';
 import { clampImageWidth, parseImageSrc } from './imageSize';
 import { hydrateFileMedia } from './fileMedia';
 import { sanitizeEmbedHtml, sanitizeInlineHtml } from './markdown';
-import { CALLOUT_META, parseCalloutHeader, type CalloutType } from './callouts';
+import { CALLOUT_META, calloutIconPath, parseCalloutHeader, type CalloutType } from './callouts';
 import { findEmojiShortcodes } from './emoji';
 import { parseMindMapSource, sanitizeMindMapDoc } from './mindmap';
 import { createMindMap } from './mindmapView';
@@ -104,6 +104,19 @@ class TextWidget extends WidgetType {
   }
 }
 
+function calloutIconSvgElement(type: CalloutType, size = 16) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('fill', 'currentColor');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', calloutIconPath(type));
+  svg.appendChild(path);
+  return svg;
+}
+
 class CalloutBadgeWidget extends WidgetType {
   constructor(
     private readonly type: CalloutType,
@@ -119,7 +132,7 @@ class CalloutBadgeWidget extends WidgetType {
   toDOM() {
     const wrap = document.createElement('span');
     wrap.className = 'cm-lp-callout-badge';
-    wrap.appendChild(iconSvg(CALLOUT_META[this.type].icon, 14));
+    wrap.appendChild(calloutIconSvgElement(this.type));
     if (this.label) {
       const text = document.createElement('span');
       text.className = 'cm-lp-callout-label';
