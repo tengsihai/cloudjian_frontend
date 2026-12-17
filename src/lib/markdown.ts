@@ -16,7 +16,9 @@ import hljs from 'highlight.js/lib/common';
 import * as katex from 'katex';
 import 'katex/contrib/mhchem';
 
-marked.setOptions({ gfm: true, breaks: false });
+// breaks: true —— 单个换行渲染为 <br>，与所见即所得里按行显示的编辑视图一致，
+// 避免编辑时看到两行、切到预览后合并成一行。
+marked.setOptions({ gfm: true, breaks: true });
 
 /** 行内公式 $...$；不匹配货币符号与跨行片段。 */
 const inlineMath = {

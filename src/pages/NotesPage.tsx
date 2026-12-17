@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/events';
@@ -13,7 +13,7 @@ import { EmptyState } from '../components/EmptyState';
 import { NoteEditor } from '../features/note/NoteEditor';
 import { NoteListPane } from '../features/note/NoteListPane';
 import { NotesHome } from '../features/note/NotesHome';
-import { createLocalNote } from '../lib/localNotes';
+import { createLocalNote, isLocalNoteId } from '../lib/localNotes';
 import { usePaneWidth } from '../lib/usePaneWidth';
 
 interface NewNoteDraft {
@@ -25,10 +25,15 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const params = useParams();
   const [search] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { t } = useI18n();
   const noteId = params.noteId ?? null;
+  // 本地新笔记首次保存后 URL 从 local-* 换成真实 id：沿用原来的 key 保持编辑器实例，
+  // 避免重挂载导致正在输入的内容丢失或焦点被抢回标题。
+  const savedLocalId = (location.state as { savedLocalId?: string } | null)?.savedLocalId;
+  const editorKey = noteId && !isLocalNoteId(noteId) && savedLocalId ? savedLocalId : noteId;
   const dir = search.get('dir') ?? '';
   const shareId = search.get('share') ?? '';
   const [dirty, setDirty] = useState(false);
@@ -120,7 +125,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
       )}
       <section className={`editor-pane${noteId ? ' has-note' : ''}`}>
         {noteId ? (
-          <NoteEditor key={noteId} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
+          <NoteEditor key={editorKey} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
         ) : showList ? (
           <div style={{ display: 'grid', height: '100%', placeItems: 'center' }}>
             <EmptyState
