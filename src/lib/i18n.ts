@@ -1854,55 +1854,6 @@ Object.assign(ja, {
   '复制代码': 'コードをコピー',
 } as Dict);
 
-Object.assign(en, {
-  '恢复笔记本（临时）': 'Restore notebook (temporary)',
-  '仅用于恢复因索引重建问题被误标为回收站的笔记本；恢复完成后会移除此入口。':
-    'Temporary entry for restoring notebooks mislabeled as trashed by the index rebuild; this entry will be removed after recovery.',
-  '刷新列表': 'Refresh list',
-  '恢复会同时恢复该笔记本此前删除进回收站的笔记；同一账号同一时间只能执行一个恢复任务，若提示任务进行中请等待后再试。':
-    'Restoring also restores notes previously deleted to trash from this notebook. Only one restore task can run per account at a time; wait and retry if a task is already running.',
-  '回收站中的目录项': 'Directory entries in trash',
-  '只列出 GET /trash 中的目录项，并排除当前仍存在的笔记本；若受损笔记本未出现，请在下方输入完整路径。':
-    'Only directory entries from GET /trash are listed, excluding notebooks that currently exist. If the affected notebook is not listed, enter its full path below.',
-  '加载失败：{msg}': 'Failed to load: {msg}',
-  '暂无可恢复的目录项': 'No directory entries to restore',
-  '可以点击右上角刷新列表，或在下方按路径恢复。':
-    'Click Refresh list at the top right, or restore by path below.',
-  '删除时间：{time} · 剩余 {days} 天': 'Deleted: {time} · {days} days left',
-  '恢复中…': 'Restoring…',
-  '按路径恢复': 'Restore by path',
-  '笔记本路径': 'Notebook path',
-  '输入要恢复的笔记本完整路径，例如「工作/项目」。':
-    'Enter the full path of the notebook to restore, e.g. “Work/Project”.',
-  '完整路径': 'Full path',
-  '已提交恢复任务': 'Restore task submitted',
-  '正在恢复「{name}」…': 'Restoring “{name}”…',
-});
-Object.assign(ja, {
-  '恢复笔记本（临时）': 'ノートブック復元（一時）',
-  '仅用于恢复因索引重建问题被误标为回收站的笔记本；恢复完成后会移除此入口。':
-    'インデックス再構築でゴミ箱扱いになったノートブックを復元するための一時的な入口です。復元完了後に削除します。',
-  '刷新列表': '一覧を更新',
-  '恢复会同时恢复该笔记本此前删除进回收站的笔记；同一账号同一时间只能执行一个恢复任务，若提示任务进行中请等待后再试。':
-    '復元すると、このノートブックから以前ゴミ箱に移動したノートも復元されます。同一アカウントで同時に実行できる復元タスクは 1 つだけです。実行中の場合は待ってから再試行してください。',
-  '回收站中的目录项': 'ゴミ箱内のディレクトリ項目',
-  '只列出 GET /trash 中的目录项，并排除当前仍存在的笔记本；若受损笔记本未出现，请在下方输入完整路径。':
-    'GET /trash のディレクトリ項目のうち、現在存在するノートブックを除いて表示します。対象のノートブックがない場合は下に完全なパスを入力してください。',
-  '加载失败：{msg}': '読み込みに失敗しました：{msg}',
-  '暂无可恢复的目录项': '復元できるディレクトリ項目はありません',
-  '可以点击右上角刷新列表，或在下方按路径恢复。':
-    '右上の「一覧を更新」を押すか、下のパス入力から復元してください。',
-  '删除时间：{time} · 剩余 {days} 天': '削除日時：{time} · 残り {days} 日',
-  '恢复中…': '復元中…',
-  '按路径恢复': 'パスで復元',
-  '笔记本路径': 'ノートブックのパス',
-  '输入要恢复的笔记本完整路径，例如「工作/项目」。':
-    '復元するノートブックの完全なパスを入力してください（例：「工作/プロジェクト」）。',
-  '完整路径': '完全なパス',
-  '已提交恢复任务': '復元タスクを送信しました',
-  '正在恢复「{name}」…': '「{name}」を復元中…',
-});
-
 let activeLang: UiLang = 'zh-CN';
 
 /** 供 React 之外的工具函数（errorText 等）按当前界面语言取文案。 */
