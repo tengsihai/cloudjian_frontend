@@ -3239,13 +3239,6 @@ input[type="checkbox"] {
   color: var(--ink-1);
 }
 
-.note-outline-empty {
-  padding: 20px 14px;
-  color: var(--ink-3);
-  font-size: 13px;
-  text-align: center;
-}
-
 .note-outline-fab:focus-visible,
 .note-outline-close:focus-visible,
 .note-outline-item:focus-visible {

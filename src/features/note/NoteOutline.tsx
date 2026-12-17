@@ -35,6 +35,9 @@ export function NoteOutline({
 
   const minLevel = headings.reduce((min, heading) => Math.min(min, heading.level), 6);
 
+  // 笔记产生不了大纲时隐藏入口与面板。
+  if (headings.length === 0) return null;
+
   return (
     <>
       <Tooltip title={t('笔记大纲')} side="left">
@@ -63,27 +66,23 @@ export function NoteOutline({
               <X size={14} />
             </button>
           </div>
-          {headings.length === 0 ? (
-            <p className="note-outline-empty">{t('当前笔记没有标题')}</p>
-          ) : (
-            <nav className="note-outline-list" aria-label={t('笔记大纲')}>
-              {headings.map((heading, index) => {
-                const text = heading.text || t('空标题');
-                return (
-                  <button
-                    key={`${heading.line}-${index}`}
-                    type="button"
-                    className="note-outline-item"
-                    style={{ paddingLeft: 8 + (heading.level - minLevel) * 12 }}
-                    title={text}
-                    onClick={() => onJump(heading, index)}
-                  >
-                    {text}
-                  </button>
-                );
-              })}
-            </nav>
-          )}
+          <nav className="note-outline-list" aria-label={t('笔记大纲')}>
+            {headings.map((heading, index) => {
+              const text = heading.text || t('空标题');
+              return (
+                <button
+                  key={`${heading.line}-${index}`}
+                  type="button"
+                  className="note-outline-item"
+                  style={{ paddingLeft: 8 + (heading.level - minLevel) * 12 }}
+                  title={text}
+                  onClick={() => onJump(heading, index)}
+                >
+                  {text}
+                </button>
+              );
+            })}
+          </nav>
         </aside>
       )}
     </>
