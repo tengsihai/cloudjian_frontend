@@ -1,30 +1,51 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { Button } from '../ui';
 import { useAuth } from '../app/AuthContext';
-import { useTaskCenter } from '../app/TaskCenter';
+import { useTaskBusy, useTaskCenter } from '../app/TaskCenter';
 import { useI18n } from '../app/useI18n';
 import { errorText, useToast } from '../app/ToastContext';
-import { JOB_TYPE_LABELS } from '../lib/jobLabels';
+import { isJobConflictError } from '../lib/jobs';
+import { TaskInlineProgress } from '../components/TaskBusyOverlay';
 
 export function AdminIndexPage() {
   const { session } = useAuth();
   const { track } = useTaskCenter();
+  const queryClient = useQueryClient();
+  const runningRebuild = useTaskBusy({ types: ['rebuild_index'] });
   const { toast } = useToast();
   const { t } = useI18n();
   const [scope, setScope] = useState<'all' | 'user'>('all');
   const [busy, setBusy] = useState(false);
 
   async function submit() {
+    if (runningRebuild) return;
+    const payload = scope === 'user' && session ? { user_uuid: session.user.user_uuid } : {};
     setBusy(true);
     try {
-      const { job_id } = await api.rebuildIndex(
-        scope === 'user' && session ? { user_uuid: session.user.user_uuid } : {},
-      );
-      track(job_id, t(JOB_TYPE_LABELS.rebuild_index));
+      const { job_id } = await api.rebuildIndex(payload);
+      track(job_id, {
+        type: 'rebuild_index',
+        target: scope === 'user' && session ? session.user.username : undefined,
+        onFinish: () => {
+          void queryClient.invalidateQueries({ queryKey: ['notes'] });
+          void queryClient.invalidateQueries({ queryKey: ['dirs'] });
+          void queryClient.invalidateQueries({ queryKey: ['graph'] });
+          void queryClient.invalidateQueries({ queryKey: ['search'] });
+        },
+        retry: async () => {
+          const retried = await api.rebuildIndex(payload);
+          return retried.job_id;
+        },
+      });
       toast(t('重建索引任务已提交，可在任务中心查看进度'));
     } catch (err) {
-      toast(t('提交失败：{msg}', { msg: errorText(err) }), 'error');
+      if (isJobConflictError(err)) {
+        toast(t('已有重建任务进行中，请稍后再试'), 'error');
+      } else {
+        toast(t('提交失败：{msg}', { msg: errorText(err) }), 'error');
+      }
     } finally {
       setBusy(false);
     }
@@ -38,14 +59,21 @@ export function AdminIndexPage() {
           <p>{t('从正文重新生成列表、搜索、引用等辅助索引，不修改笔记正文。')}</p>
         </div>
         <span className="sp" />
-        <Button type="button" variant="primary" disabled={busy} onClick={() => void submit()}>
-          {busy ? t('提交中…') : t('开始重建')}
+        <Button
+          type="button"
+          variant="primary"
+          disabled={busy || Boolean(runningRebuild)}
+          onClick={() => void submit()}
+        >
+          {runningRebuild ? t('重建中…') : busy ? t('提交中…') : t('开始重建')}
         </Button>
       </div>
 
+      {runningRebuild && <TaskInlineProgress job={runningRebuild} />}
+
       <div className="banner index-banner" style={{ borderRadius: 'var(--r-sm)', border: 0, marginBottom: 14 }}>
         <p>{t('只重建辅助索引（笔记表项、搜索段、_refs.msgpack 等），绝不修改正文。')}</p>
-        <p>{t('同一时刻全局只允许一个重建任务；已有任务时提交会返回 409。')}</p>
+        <p>{t('同一管理员同一时刻只允许一个重建任务；已有任务时提交会返回 409。')}</p>
       </div>
 
       <div className="card">

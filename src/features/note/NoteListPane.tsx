@@ -12,8 +12,9 @@ import { baseName } from '../../lib/paths';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
-import { useTaskCenter } from '../../app/TaskCenter';
+import { NOTEBOOK_SCOPE_JOB_TYPES, useTaskBusy, useTaskCenter } from '../../app/TaskCenter';
 import { errorText, useToast } from '../../app/ToastContext';
+import { TaskBusyOverlay } from '../../components/TaskBusyOverlay';
 import { ConfirmDialog, Modal } from '../../components/Overlays';
 import { MenuLabel } from '../../components/MenuLabel';
 import { TransferNoteModal } from './TransferNoteModal';
@@ -55,6 +56,11 @@ export function NoteListPane({
   const { toast } = useToast();
   const { track } = useTaskCenter();
   const queryClient = useQueryClient();
+  const busyScope = scope === 'mine' ? dir : '';
+  const taskBusy = useTaskBusy({ path: busyScope, types: NOTEBOOK_SCOPE_JOB_TYPES });
+  const notebookBusy = scope === 'mine' ? taskBusy : null;
+  const taskExportBusy = useTaskBusy({ path: busyScope, types: ['export_dir'] });
+  const exportBusy = scope === 'mine' ? taskExportBusy : null;
   const [sortState, setSortState] = useState(readSort);
   const { sort, sortDir } = sortState;
   const [transfer, setTransfer] = useState<{ mode: 'move' | 'copy'; note: NoteSummary } | null>(null);
@@ -155,7 +161,7 @@ export function NoteListPane({
   }
 
   async function submitRename() {
-    if (!renameTarget || renameBusy) return;
+    if (!renameTarget || renameBusy || notebookBusy) return;
     const title = renameDraft.trim();
     if (!title) {
       toast(t('标题不能为空'), 'error');
@@ -186,7 +192,7 @@ export function NoteListPane({
   }
 
   async function removeNote() {
-    if (!deleteTarget || deleteBusy) return;
+    if (!deleteTarget || deleteBusy || notebookBusy) return;
     setDeleteBusy(true);
     try {
       await api.deleteNote(deleteTarget.note_id);
@@ -216,6 +222,7 @@ export function NoteListPane({
   }
 
   function exportNote(note: NoteSummary) {
+    if (notebookBusy) return;
     void api
       .createExport({ note_id: note.note_id })
       .then((result) => {
@@ -226,17 +233,27 @@ export function NoteListPane({
   }
 
   async function exportNotePdf(note: NoteSummary) {
+    if (notebookBusy) return;
     try {
       const result = await api.createExport({ note_id: note.note_id, format: 'pdf' });
       if (result.job_id) {
-        const jobId = result.job_id;
-        track(jobId, t('正在生成 PDF…'), () => {
-          void api
-            .getExport(jobId)
-            .then((done) => {
-              if (done.download_url) downloadUrl(done.download_url);
-            })
-            .catch(() => undefined);
+        track(result.job_id, {
+          type: 'export_pdf',
+          target: note.title || t('无标题文档'),
+          noteIds: [note.note_id],
+          onFinish: (job) => {
+            if (job.status !== 'done') return;
+            void api
+              .getExport(job.job_id)
+              .then((done) => {
+                if (done.download_url) downloadUrl(done.download_url);
+              })
+              .catch(() => undefined);
+          },
+          retry: async () => {
+            const retried = await api.createExport({ note_id: note.note_id, format: 'pdf' });
+            return retried.job_id;
+          },
         });
         toast(t('已开始生成 PDF'));
       } else if (result.download_url) {
@@ -248,6 +265,7 @@ export function NoteListPane({
   }
 
   function enterSelecting() {
+    if (notebookBusy) return;
     setSelecting(true);
     setSelectedIds([]);
   }
@@ -270,20 +288,30 @@ export function NoteListPane({
   }
 
   async function exportSelected() {
-    if (!selectedIds.length || exportingSelected) return;
-    const count = selectedIds.length;
+    if (!selectedIds.length || exportingSelected || notebookBusy) return;
+    const ids = [...selectedIds];
+    const count = ids.length;
     setExportingSelected(true);
     try {
-      const result = await api.createExport({ note_ids: selectedIds });
+      const result = await api.createExport({ note_ids: ids });
       if (result.job_id) {
-        const jobId = result.job_id;
-        track(jobId, t('正在导出 {count} 篇笔记…', { count }), () => {
-          void api
-            .getExport(jobId)
-            .then((done) => {
-              if (done.download_url) downloadUrl(done.download_url);
-            })
-            .catch(() => undefined);
+        track(result.job_id, {
+          type: 'export_dir',
+          target: t('{count} 篇', { count }),
+          noteIds: ids,
+          onFinish: (job) => {
+            if (job.status !== 'done') return;
+            void api
+              .getExport(job.job_id)
+              .then((done) => {
+                if (done.download_url) downloadUrl(done.download_url);
+              })
+              .catch(() => undefined);
+          },
+          retry: async () => {
+            const retried = await api.createExport({ note_ids: ids });
+            return retried.job_id;
+          },
         });
         toast(t('已开始导出 {count} 篇笔记', { count }));
         exitSelecting();
@@ -299,19 +327,30 @@ export function NoteListPane({
   }
 
   async function exportNotebook() {
-    if (exporting) return;
+    if (exporting || notebookBusy || exportBusy) return;
+    const dirPath = dir;
+    const targetName = baseName(dirPath) || t('笔记本');
     setExporting(true);
     try {
-      const result = await api.createExport({ category_path: dir, recursive: true });
+      const result = await api.createExport({ category_path: dirPath, recursive: true });
       if (result.job_id) {
-        const jobId = result.job_id;
-        track(jobId, t('正在导出「{name}」…', { name: baseName(dir) || t('笔记本') }), () => {
-          void api
-            .getExport(jobId)
-            .then((done) => {
-              if (done.download_url) downloadUrl(done.download_url);
-            })
-            .catch(() => undefined);
+        track(result.job_id, {
+          type: 'export_dir',
+          target: targetName,
+          paths: [dirPath],
+          onFinish: (job) => {
+            if (job.status !== 'done') return;
+            void api
+              .getExport(job.job_id)
+              .then((done) => {
+                if (done.download_url) downloadUrl(done.download_url);
+              })
+              .catch(() => undefined);
+          },
+          retry: async () => {
+            const retried = await api.createExport({ category_path: dirPath, recursive: true });
+            return retried.job_id;
+          },
         });
         toast(t('已开始导出笔记本'));
       } else if (result.download_url) {
@@ -335,7 +374,10 @@ export function NoteListPane({
   }
 
   return (
-    <div className="note-list-pane">
+    <div className={`note-list-pane${notebookBusy ? ' task-locked' : ''}`}>
+      {notebookBusy && (
+        <TaskBusyOverlay job={notebookBusy} message={t('笔记本任务进行中，当前笔记本及笔记只读')} />
+      )}
       <div className="note-list-head">
         <div className="note-list-title">
           <b>{baseName(dir) || t('共享笔记本')}</b>
@@ -351,10 +393,19 @@ export function NoteListPane({
           </span>
         </Tooltip>
         {scope === 'mine' && items.length > 0 && (
-          <Tooltip title={selecting ? t('取消选择') : t('导出笔记')}>
+          <Tooltip
+            title={
+              notebookBusy && !selecting
+                ? t('笔记本任务进行中，当前笔记本及笔记只读')
+                : selecting
+                  ? t('取消选择')
+                  : t('导出笔记')
+            }
+          >
             <IconButton
               label={selecting ? t('取消选择') : t('导出笔记')}
               className={selecting ? 'on' : undefined}
+              disabled={!!notebookBusy && !selecting}
               onClick={() => (selecting ? exitSelecting() : enterSelecting())}
             >
               <SquareCheck size={15} />
@@ -362,20 +413,33 @@ export function NoteListPane({
           </Tooltip>
         )}
         {scope === 'mine' && (
-          <Tooltip title={t('导出笔记本')}>
+          <Tooltip
+            title={
+              notebookBusy
+                ? t('笔记本任务进行中，当前笔记本只读')
+                : exportBusy
+                  ? t('正在导出…')
+                  : t('导出笔记本')
+            }
+          >
             <IconButton
               label={t('导出笔记本')}
-              disabled={exporting || selecting}
-              onClick={() => setExportRequest({ kind: 'notebook' })}
+              disabled={exporting || selecting || !!notebookBusy || !!exportBusy}
+              onClick={() => {
+                if (!notebookBusy && !exportBusy) setExportRequest({ kind: 'notebook' });
+              }}
             >
               <CloudDownload size={15} />
             </IconButton>
           </Tooltip>
         )}
-        <Tooltip title={t('在当前笔记本新建笔记')}>
+        <Tooltip title={notebookBusy ? t('笔记本任务进行中，暂不可新建') : t('在当前笔记本新建笔记')}>
           <IconButton
             label={t('在当前笔记本新建笔记')}
-            onClick={() => requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined })}
+            disabled={!!notebookBusy}
+            onClick={() => {
+              if (!notebookBusy) requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined });
+            }}
           >
             <NotebookPen size={15} />
           </IconButton>
@@ -388,14 +452,16 @@ export function NoteListPane({
             type="button"
             variant="primary"
             size="sm"
-            disabled={!selectedIds.length || exportingSelected}
-            onClick={() => setExportRequest({ kind: 'selected' })}
+            disabled={!selectedIds.length || exportingSelected || !!notebookBusy}
+            onClick={() => {
+              if (!notebookBusy) setExportRequest({ kind: 'selected' });
+            }}
           >
             <CloudDownload size={15} />{' '}
             {exportingSelected ? t('导出中…') : `${t('导出所选')} (${selectedIds.length})`}
           </Button>
           <span className="sp" />
-          <Button type="button" variant="ghost" size="sm" onClick={toggleSelectAll}>
+          <Button type="button" variant="ghost" size="sm" disabled={!!notebookBusy} onClick={toggleSelectAll}>
             {allSelected ? t('取消全选') : t('全选')}
           </Button>
           <Tooltip title={t('取消选择')}>
@@ -459,17 +525,18 @@ export function NoteListPane({
                     placement="bottomRight"
                     menu={{
                       items: [
-                        { key: 'rename', label: t('重命名') },
-                        { key: 'export', label: t('导出 Markdown') },
-                        { key: 'export-pdf', label: t('导出 PDF') },
+                        { key: 'rename', label: t('重命名'), disabled: !!notebookBusy },
+                        { key: 'export', label: t('导出 Markdown'), disabled: !!notebookBusy },
+                        { key: 'export-pdf', label: t('导出 PDF'), disabled: !!notebookBusy },
                         { type: 'divider' as const },
-                        { key: 'move', label: t('移动到其他笔记本') },
-                        { key: 'copy', label: t('复制到其他笔记本') },
+                        { key: 'move', label: t('移动到其他笔记本'), disabled: !!notebookBusy },
+                        { key: 'copy', label: t('复制到其他笔记本'), disabled: !!notebookBusy },
                         { type: 'divider' as const },
-                        { key: 'delete', label: t('删除'), danger: true },
+                        { key: 'delete', label: t('删除'), danger: true, disabled: !!notebookBusy },
                       ],
                       onClick: ({ key, domEvent }) => {
                         domEvent.stopPropagation();
+                        if (notebookBusy) return;
                         if (key === 'rename') startRename(item);
                         else if (key === 'export') setExportRequest({ kind: 'note', note: item });
                         else if (key === 'export-pdf') setExportRequest({ kind: 'note-pdf', note: item });

@@ -585,6 +585,48 @@ const enExtra: Dict = {
   '暂无进行中的任务': 'No active tasks',
   '进行中': 'In progress',
   '部分完成': 'Partially done',
+  '任务': 'Task',
+  '任务 ID': 'Task ID',
+  '任务类型': 'Task type',
+  '任务执行失败': 'Task failed',
+  '任务进行中 · 只读': 'Task running · Read-only',
+  '准备中…': 'Preparing…',
+  '同一管理员同一时刻只允许一个重建任务；已有任务时提交会返回 409。':
+    'Only one rebuild task is allowed per admin at a time; submitting while one is running returns 409.',
+  '失败项': 'Failed items',
+  '将把「{name}」导出为 ZIP 文件，是否继续？':
+    'Export “{name}” as a ZIP file. Continue?',
+  '已有清理或恢复任务在进行，请稍后再试':
+    'Another trash cleanup or restore task is in progress. Please try again later.',
+  '已有重建任务进行中，请稍后再试':
+    'A rebuild task is already in progress. Please try again later.',
+  '成功 {ok} 项，失败 {failed} 项': '{ok} succeeded, {failed} failed',
+  '收起': 'Collapse',
+  '查看': 'View',
+  '查询失败': 'Status check failed',
+  '正在删除用户并清理数据…': 'Deleting user and cleaning up data…',
+  '正在删除笔记本…': 'Deleting notebook…',
+  '正在导出…': 'Exporting…',
+  '正在导出笔记本…': 'Exporting notebook…',
+  '正在将笔记本移入回收站…': 'Moving notebook to trash…',
+  '正在移动笔记本…': 'Moving notebook…',
+  '正在重建索引…': 'Rebuilding index…',
+  '笔记本任务进行中，当前笔记只读':
+    'A notebook task is in progress; this note is read-only',
+  '笔记本任务进行中，当前笔记只读。':
+    'A notebook task is in progress; this note is read-only.',
+  '笔记本任务进行中，当前笔记本及笔记只读':
+    'A notebook task is in progress; this notebook and its notes are read-only',
+  '笔记本任务进行中，当前笔记本只读':
+    'A notebook task is in progress; this notebook is read-only',
+  '笔记本任务进行中，暂不可新建':
+    'A notebook task is in progress; creating notes is temporarily unavailable',
+  '进度查询失败：{msg}': 'Failed to check progress: {msg}',
+  '重建中…': 'Rebuilding…',
+  '重试中…': 'Retrying…',
+  '重试失败：{msg}': 'Retry failed: {msg}',
+  '{label}部分完成：成功 {ok} 项，失败 {failed} 项':
+    '{label} partially completed: {ok} succeeded, {failed} failed',
   '关闭': 'Close',
   '处理中…': 'Processing…',
   '输入「{text}」确认': 'Type “{text}” to confirm',
@@ -1106,6 +1148,48 @@ const jaExtra: Dict = {
   '暂无进行中的任务': '進行中のタスクはありません',
   '进行中': '進行中',
   '部分完成': '一部完了',
+  '任务': 'タスク',
+  '任务 ID': 'タスク ID',
+  '任务类型': 'タスク種別',
+  '任务执行失败': 'タスクの実行に失敗しました',
+  '任务进行中 · 只读': 'タスク実行中 · 読み取り専用',
+  '准备中…': '準備中…',
+  '同一管理员同一时刻只允许一个重建任务；已有任务时提交会返回 409。':
+    '同じ管理者が同時に実行できる再構築タスクは 1 つまでです。実行中の場合は送信すると 409 を返します。',
+  '失败项': '失敗した項目',
+  '将把「{name}」导出为 ZIP 文件，是否继续？':
+    '「{name}」を ZIP ファイルとしてエクスポートします。続けますか？',
+  '已有清理或恢复任务在进行，请稍后再试':
+    'ゴミ箱の整理または復元タスクが実行中です。後でもう一度お試しください。',
+  '已有重建任务进行中，请稍后再试':
+    '再構築タスクが実行中です。後でもう一度お試しください。',
+  '成功 {ok} 项，失败 {failed} 项': '成功 {ok} 件、失敗 {failed} 件',
+  '收起': '折りたたむ',
+  '查看': '表示',
+  '查询失败': '進捗取得に失敗',
+  '正在删除用户并清理数据…': 'ユーザーを削除してデータを整理中…',
+  '正在删除笔记本…': 'ノートブックを削除中…',
+  '正在导出…': 'エクスポート中…',
+  '正在导出笔记本…': 'ノートブックをエクスポート中…',
+  '正在将笔记本移入回收站…': 'ノートブックをゴミ箱へ移動中…',
+  '正在移动笔记本…': 'ノートブックを移動中…',
+  '正在重建索引…': 'インデックスを再構築中…',
+  '笔记本任务进行中，当前笔记只读':
+    'ノートブックのタスクが実行中のため、このノートは読み取り専用です',
+  '笔记本任务进行中，当前笔记只读。':
+    'ノートブックのタスクが実行中のため、このノートは読み取り専用です。',
+  '笔记本任务进行中，当前笔记本及笔记只读':
+    'ノートブックのタスクが実行中のため、このノートブックとノートは読み取り専用です',
+  '笔记本任务进行中，当前笔记本只读':
+    'ノートブックのタスクが実行中のため、このノートブックは読み取り専用です',
+  '笔记本任务进行中，暂不可新建':
+    'ノートブックのタスクが実行中のため、新規作成は一時的にできません',
+  '进度查询失败：{msg}': '進捗の取得に失敗しました：{msg}',
+  '重建中…': '再構築中…',
+  '重试中…': '再試行中…',
+  '重试失败：{msg}': '再試行に失敗しました：{msg}',
+  '{label}部分完成：成功 {ok} 项，失败 {failed} 项':
+    '{label}一部完了：成功 {ok} 件、失敗 {failed} 件',
   '关闭': '閉じる',
   '处理中…': '処理中…',
   '输入「{text}」确认': '「{text}」と入力して確認',

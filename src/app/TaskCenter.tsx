@@ -1,89 +1,325 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
+import { ApiError } from '../lib/errors';
+import { jobErrorMessage, jobFailedCount, jobFailedKeys, jobSuccessCount } from '../lib/jobs';
 import type { Job } from '../lib/types';
-import { useToast } from './ToastContext';
+import { JOB_TYPE_LABELS } from '../lib/jobLabels';
+import { errorText, useToast } from './ToastContext';
 import { useI18n } from './useI18n';
 import { Button, Tooltip } from '../ui';
 
+export interface TrackJobOptions {
+  /** 任务类型；用于展示类型文案与 delete_user 404 语义。 */
+  type?: string;
+  /** 目标名称（笔记本名 / 笔记标题 / 用户名等）。 */
+  target?: string;
+  /** 受影响的笔记本路径（含子路径），供任务中只读遮罩/按钮禁用匹配。 */
+  paths?: string[];
+  /** 受影响的笔记 ID，供回收站行禁用等匹配。 */
+  noteIds?: string[];
+  /** 受影响的用户 ID（如 delete_user）。 */
+  userUuid?: string;
+  /** 任务到达终态（done / partial / failed）时调用；delete_user 成功 404 也按 done 调用。 */
+  onFinish?: (job: Job) => void;
+  /** 失败 / partial 重试：重新提交对应操作并返回新 job_id。 */
+  retry?: () => Promise<string | null | undefined> | string | null | undefined;
+}
+
 export interface TrackedJob {
   jobId: string;
-  label: string;
+  type: string;
+  target?: string;
+  paths?: string[];
+  noteIds?: string[];
+  userUuid?: string;
+  canRetry: boolean;
   status: Job['status'];
   progress: number;
   total: number;
-  error?: string | null;
+  error?: Job['error'];
+  result?: Record<string, unknown> | null;
+  /** GET /jobs/{job_id} 失败时的错误文案；保留任务，不视作完成。 */
+  pollError?: string | null;
+  retrying?: boolean;
+  retryError?: string | null;
+  expanded?: boolean;
+  createdAt: number;
 }
 
 interface TaskCenterValue {
   jobs: TrackedJob[];
-  track: (jobId: string, label: string, onDone?: () => void) => void;
+  track: (jobId: string, options?: TrackJobOptions) => void;
   busy: boolean;
+  resumeJob: (jobId: string) => void;
+  retryJob: (jobId: string) => Promise<void>;
+  clearAll: () => void;
 }
 
 const TaskCenterContext = createContext<TaskCenterValue | null>(null);
+
+function labelFor(type: string, t: (zh: string, vars?: Record<string, string | number>) => string): string {
+  const key = JOB_TYPE_LABELS[type] ?? type;
+  return key ? t(key) : '';
+}
+
+function taskAffectsPath(job: TrackedJob, path: string): boolean {
+  if (!path || !job.paths?.length) return false;
+  return job.paths.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+function taskAffectsNote(job: TrackedJob, noteId: string): boolean {
+  return Boolean(noteId) && Boolean(job.noteIds?.includes(noteId));
+}
+
+export interface TaskBusyFilter {
+  types?: string[];
+  /** 笔记本路径；匹配任务 paths 中任一路径本身或其子路径。 */
+  path?: string;
+  noteId?: string;
+  userUuid?: string;
+}
+
+/** 查询当前运行中且命中指定范围的任务（tag 用局部只读遮罩/禁用）。 */
+export function useTaskBusy(filter: TaskBusyFilter): TrackedJob | null {
+  const { jobs } = useTaskCenter();
+  return (
+    jobs.find((job) => {
+      if (job.status !== 'running') return false;
+      if (filter.types && !filter.types.includes(job.type)) return false;
+      if (filter.path !== undefined && !taskAffectsPath(job, filter.path)) return false;
+      if (filter.noteId !== undefined && !taskAffectsNote(job, filter.noteId)) return false;
+      if (filter.userUuid !== undefined && job.userUuid !== filter.userUuid) return false;
+      return true;
+    }) ?? null
+  );
+}
+
+export const NOTEBOOK_SCOPE_JOB_TYPES = ['move_dir', 'trash_dir', 'delete_dir'];
+export const TRASH_JOB_TYPES = ['restore_dir', 'purge_note', 'purge_notes', 'purge_dir', 'purge_all'];
+export const EXPORT_JOB_TYPES = ['export_dir', 'export_pdf'];
 
 export function TaskCenterProvider({ children }: { children: ReactNode }) {
   const [jobs, setJobs] = useState<TrackedJob[]>([]);
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const { t } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   const timers = useRef<Map<string, number>>(new Map());
+  const metaRef = useRef<Map<string, TrackJobOptions>>(new Map());
+  const genRef = useRef<Map<string, number>>(new Map());
+  const mountedRef = useRef(true);
 
-  const track = useCallback(
-    (jobId: string, label: string, onDone?: () => void) => {
-      setJobs((prev) => [
-        { jobId, label, status: 'running', progress: 0, total: 0 },
-        ...prev.filter((job) => job.jobId !== jobId),
-      ]);
-      setOpen(true);
+  const clearTimer = (jobId: string) => {
+    const existing = timers.current.get(jobId);
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+      timers.current.delete(jobId);
+    }
+  };
 
-      const started = Date.now();
-      const tick = async () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      timers.current.forEach((id) => window.clearTimeout(id));
+      timers.current.clear();
+    };
+  }, []);
+
+  const tickRef = useRef<(jobId: string) => Promise<void>>(async () => undefined);
+
+  const tick = useCallback(async (jobId: string) => {
+    const gen = genRef.current.get(jobId) ?? 0;
+    const meta = metaRef.current.get(jobId) ?? {};
+    try {
+      const job = await api.getJob(jobId);
+      if (!mountedRef.current || (genRef.current.get(jobId) ?? 0) !== gen) return;
+      setJobs((prev) =>
+        prev.map((item) =>
+          item.jobId === jobId
+            ? {
+                ...item,
+                type: job.type || item.type,
+                status: job.status,
+                progress: job.progress ?? item.progress,
+                total: job.total ?? item.total,
+                error: job.error ?? null,
+                result: job.result ?? null,
+                pollError: null,
+                retryError: null,
+              }
+            : item,
+        ),
+      );
+      if (job.status === 'running') {
+        clearTimer(jobId);
+        timers.current.set(
+          jobId,
+          window.setTimeout(() => {
+            void tickRef.current(jobId);
+          }, 650),
+        );
+        return;
+      }
+      clearTimer(jobId);
+      const type = job.type || meta.type || '';
+      const label = labelFor(type, tRef.current);
+      if (job.status === 'done') {
+        toastRef.current(`${label}${tRef.current('已完成')}`);
+      } else if (job.status === 'partial') {
+        toastRef.current(
+          tRef.current('{label}部分完成：成功 {ok} 项，失败 {failed} 项', {
+            label,
+            ok: jobSuccessCount(job),
+            failed: jobFailedCount(job),
+          }),
+        );
+      } else if (job.status === 'failed') {
+        const reason = jobErrorMessage(job.error);
+        toastRef.current(`${label}${tRef.current('失败')}${reason ? `：${reason}` : ''}`, 'error');
+      }
+      try {
+        meta.onFinish?.(job);
+      } catch {
+        // 回调异常不影响任务中心记录终态。
+      }
+    } catch (err) {
+      if (!mountedRef.current || (genRef.current.get(jobId) ?? 0) !== gen) return;
+      const type = meta.type ?? '';
+      // delete_user 成功完成后任务记录会被删除，GET 再查返回 404；按完成处理。
+      if (err instanceof ApiError && err.status === 404 && type === 'delete_user') {
+        clearTimer(jobId);
+        setJobs((prev) =>
+          prev.map((item) =>
+            item.jobId === jobId
+              ? {
+                  ...item,
+                  type: item.type || 'delete_user',
+                  status: 'done',
+                  progress: item.total || item.progress || 1,
+                  total: item.total || 1,
+                  error: null,
+                  pollError: null,
+                  retryError: null,
+                }
+              : item,
+          ),
+        );
+        const label = labelFor('delete_user', tRef.current);
+        toastRef.current(`${label}${tRef.current('已完成')}`);
         try {
-          const job = await api.getJob(jobId);
-          setJobs((prev) =>
-            prev.map((item) =>
-              item.jobId === jobId
-                ? {
-                    ...item,
-                    status: job.status,
-                    progress: job.progress,
-                    total: job.total,
-                    error: job.error,
-                  }
-                : item,
-            ),
-          );
-          if (job.status === 'running' && Date.now() - started < 30_000) {
-            timers.current.set(jobId, window.setTimeout(tick, 650));
-            return;
-          }
-          if (job.status === 'done' || job.status === 'partial') {
-            toast(`${label}${t('已完成')}`);
-          }
-          if (job.status === 'failed') {
-            toast(`${label}${t('失败')}${job.error ? `：${job.error}` : ''}`, 'error');
-          }
-          onDone?.();
+          meta.onFinish?.({
+            job_id: jobId,
+            type: 'delete_user',
+            status: 'done',
+            progress: 1,
+            total: 1,
+            error: null,
+            result: null,
+          });
         } catch {
-          setJobs((prev) =>
-            prev.map((item) => (item.jobId === jobId ? { ...item, status: 'done', progress: 1, total: 1 } : item)),
-          );
-          onDone?.();
+          // 同上。
         }
-      };
-      timers.current.set(jobId, window.setTimeout(tick, 450));
+        return;
+      }
+      const msg = errorText(err);
+      clearTimer(jobId);
+      setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, pollError: msg } : item)));
+      toastRef.current(tRef.current('进度查询失败：{msg}', { msg }), 'error');
+    }
+  }, []);
+
+  tickRef.current = tick;
+
+  const track = useCallback((jobId: string, options: TrackJobOptions = {}) => {
+    clearTimer(jobId);
+    genRef.current.set(jobId, (genRef.current.get(jobId) ?? 0) + 1);
+    metaRef.current.set(jobId, options);
+    const type = options.type ?? '';
+    setJobs((prev) => [
+      {
+        jobId,
+        type,
+        target: options.target,
+        paths: options.paths,
+        noteIds: options.noteIds,
+        userUuid: options.userUuid,
+        canRetry: Boolean(options.retry),
+        status: 'running',
+        progress: 0,
+        total: 0,
+        error: null,
+        result: null,
+        pollError: null,
+        retrying: false,
+        retryError: null,
+        expanded: false,
+        createdAt: Date.now(),
+      },
+      ...prev.filter((job) => job.jobId !== jobId),
+    ]);
+    setOpen(true);
+    timers.current.set(
+      jobId,
+      window.setTimeout(() => {
+        void tickRef.current(jobId);
+      }, 450),
+    );
+  }, []);
+
+  const resumeJob = useCallback((jobId: string) => {
+    if (!metaRef.current.has(jobId)) return;
+    clearTimer(jobId);
+    genRef.current.set(jobId, (genRef.current.get(jobId) ?? 0) + 1);
+    setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, pollError: null } : item)));
+    timers.current.set(
+      jobId,
+      window.setTimeout(() => {
+        void tickRef.current(jobId);
+      }, 0),
+    );
+  }, []);
+
+  const retryJob = useCallback(
+    async (jobId: string) => {
+      const meta = metaRef.current.get(jobId);
+      if (!meta?.retry) return;
+      setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, retrying: true, retryError: null } : item)));
+      try {
+        const nextId = await meta.retry();
+        if (!mountedRef.current) return;
+        setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, retrying: false } : item)));
+        if (typeof nextId === 'string' && nextId) {
+          track(nextId, { ...meta, retry: meta.retry });
+        }
+      } catch (err) {
+        const msg = errorText(err);
+        setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, retrying: false, retryError: msg } : item)));
+        toastRef.current(tRef.current('重试失败：{msg}', { msg }), 'error');
+      }
     },
-    [toast, t],
+    [track],
   );
 
+  const clearAll = useCallback(() => {
+    timers.current.forEach((id) => window.clearTimeout(id));
+    timers.current.clear();
+    metaRef.current.clear();
+    genRef.current.clear();
+    setJobs([]);
+  }, []);
+
+  const toggleExpanded = useCallback((jobId: string) => {
+    setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, expanded: !item.expanded } : item)));
+  }, []);
+
+  const busy = jobs.some((job) => job.status === 'running');
   const value = useMemo<TaskCenterValue>(
-    () => ({
-      jobs,
-      track,
-      busy: jobs.some((job) => job.status === 'running'),
-    }),
-    [jobs, track],
+    () => ({ jobs, track, busy, resumeJob, retryJob, clearAll }),
+    [jobs, track, busy, resumeJob, retryJob, clearAll],
   );
 
   return (
@@ -97,7 +333,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
           onClick={() => setOpen((prev) => !prev)}
         >
           <span aria-hidden>⧗</span>
-          {jobs.some((job) => job.status === 'running') && <span className="dot" />}
+          {busy && <span className="dot" />}
         </button>
       </Tooltip>
       {open && (
@@ -105,28 +341,117 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
           <div className="row" style={{ marginBottom: 6 }}>
             <b style={{ fontSize: 14 }}>{t('任务中心')}</b>
             <span className="sp" />
-            <Button type="button" variant="ghost" size="sm" onClick={() => setJobs([])}>
+            <Button type="button" variant="ghost" size="sm" onClick={clearAll}>
               {t('清空记录')}
             </Button>
           </div>
           {jobs.length === 0 && <p className="muted caption">{t('暂无进行中的任务')}</p>}
-          {jobs.map((job) => (
-            <div className="task-card" key={job.jobId}>
-              <div className="row">
-                <span>{job.label}</span>
-                <span className="sp" />
-                <span className={`badge ${job.status === 'failed' ? 'bad' : job.status === 'running' ? 'info' : 'ok'}`}>
-                  {job.status === 'running' ? t('进行中') : job.status === 'failed' ? t('失败') : job.status === 'partial' ? t('部分完成') : t('已完成')}
-                </span>
-              </div>
-              {job.status === 'running' && job.total > 0 && (
-                <div className="progress" style={{ marginTop: 8 }}>
-                  <span style={{ width: `${Math.min(100, Math.round((job.progress / job.total) * 100))}%` }} />
+          {jobs.map((job) => {
+            const typeLabel = labelFor(job.type, t);
+            const failedKeys = jobFailedKeys(job.error);
+            const errorMessage = jobErrorMessage(job.error);
+            const running = job.status === 'running';
+            const pollFailed = Boolean(job.pollError);
+            const failed = job.status === 'failed';
+            const partial = job.status === 'partial';
+            const pct = job.total > 0 ? Math.min(100, Math.round((job.progress / job.total) * 100)) : null;
+            const badgeClass = pollFailed || failed ? 'bad' : partial ? 'warn' : running ? 'info' : 'ok';
+            const badgeText = pollFailed
+              ? t('查询失败')
+              : running
+                ? t('进行中')
+                : failed
+                  ? t('失败')
+                  : partial
+                    ? t('部分完成')
+                    : t('已完成');
+            return (
+              <div className="task-card" key={job.jobId}>
+                <div className="row">
+                  <span>{typeLabel || job.type || t('任务')}</span>
+                  <span className="sp" />
+                  <span className={`badge ${badgeClass}`}>{badgeText}</span>
                 </div>
-              )}
-              {job.error && <p className="caption" style={{ color: 'var(--danger)', marginTop: 4 }}>{job.error}</p>}
-            </div>
-          ))}
+                {job.target && <div className="caption task-target">{job.target}</div>}
+                {running && (
+                  <div style={{ marginTop: 8 }}>
+                    <div className="progress">
+                      <span style={{ width: pct !== null ? `${pct}%` : '30%' }} />
+                    </div>
+                    <div className="row caption" style={{ marginTop: 4 }}>
+                      <span>{job.total > 0 ? `${job.progress} / ${job.total}` : t('准备中…')}</span>
+                      <span className="sp" />
+                      {pct !== null && <span>{pct}%</span>}
+                    </div>
+                  </div>
+                )}
+                {pollFailed && (
+                  <p className="caption task-error">
+                    {t('进度查询失败：{msg}', { msg: job.pollError ?? '' })}
+                  </p>
+                )}
+                {partial && (
+                  <>
+                    <p className="caption" style={{ marginTop: 4 }}>
+                      {t('成功 {ok} 项，失败 {failed} 项', {
+                        ok: jobSuccessCount(job),
+                        failed: jobFailedCount(job),
+                      })}
+                    </p>
+                    {errorMessage && <p className="caption task-warn">{errorMessage}</p>}
+                    {failedKeys.length > 0 && (
+                      <div className="task-failed-keys">
+                        <span className="caption">{t('失败项')}</span>
+                        <ul>
+                          {failedKeys.map((key) => (
+                            <li key={key}>{key}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                )}
+                {failed && (
+                  <p className="caption task-error">{errorMessage || t('任务执行失败')}</p>
+                )}
+                {job.retryError && <p className="caption task-error">{t('重试失败：{msg}', { msg: job.retryError })}</p>}
+                {job.expanded && (
+                  <div className="task-detail caption">
+                    <div>
+                      {t('任务 ID')}: <code>{job.jobId}</code>
+                    </div>
+                    <div>
+                      {t('任务类型')}: <code>{job.type || '—'}</code>
+                    </div>
+                    {job.result && (
+                      <pre>{JSON.stringify(job.result, null, 2)}</pre>
+                    )}
+                  </div>
+                )}
+                <div className="row task-actions">
+                  <Button type="button" variant="ghost" size="xs" onClick={() => toggleExpanded(job.jobId)}>
+                    {job.expanded ? t('收起') : t('查看')}
+                  </Button>
+                  {pollFailed && (
+                    <Button type="button" variant="secondary" size="xs" onClick={() => resumeJob(job.jobId)}>
+                      {t('重试')}
+                    </Button>
+                  )}
+                  {(failed || partial) && job.canRetry && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="xs"
+                      disabled={job.retrying}
+                      onClick={() => void retryJob(job.jobId)}
+                    >
+                      {job.retrying ? t('重试中…') : t('重试')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </TaskCenterContext.Provider>

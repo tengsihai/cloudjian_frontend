@@ -189,13 +189,21 @@ export interface AccessLogItem {
   location: string;
 }
 
+export interface JobError {
+  code?: string;
+  message?: string;
+  failed_keys?: string[];
+}
+
 export interface Job {
   job_id: string;
   type: string;
   status: 'running' | 'done' | 'failed' | 'partial';
   progress: number;
   total: number;
-  error?: string | null;
+  cursor?: unknown;
+  /** 服务端返回 `{code,message,failed_keys}`；兼容旧数据 / mock 的字符串形态。 */
+  error?: JobError | string | null;
   result?: Record<string, unknown> | null;
 }
 

@@ -3126,6 +3126,150 @@ input[type="checkbox"] {
   border-bottom: 0;
 }
 
+/* 任务中心详情 / 错误 / 失败项 */
+.task-target {
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-error {
+  margin-top: 6px;
+  color: var(--danger);
+}
+
+.task-warn {
+  margin-top: 4px;
+  color: var(--warning-ink);
+}
+
+.task-failed-keys {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+}
+
+.task-failed-keys ul {
+  max-height: 110px;
+  margin: 4px 0 0;
+  padding-left: 16px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: var(--text-caption);
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+.task-detail {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  font-family: var(--mono);
+  font-size: var(--text-caption);
+  line-height: 1.6;
+}
+
+.task-detail code {
+  font-family: var(--mono);
+  word-break: break-all;
+}
+
+.task-detail pre {
+  max-height: 140px;
+  margin: 6px 0 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.task-actions {
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* 任务进行中的局部只读遮罩（不拦截滚动/阅读，控件由各页面禁用） */
+.note-list-pane,
+.editor-pane,
+.notebook-manage {
+  position: relative;
+}
+
+.task-lock-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+  pointer-events: none;
+}
+
+.task-lock-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, 100%);
+  padding: 10px 14px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-md);
+  background: var(--elevated);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink-1);
+  font-size: var(--text-callout);
+}
+
+.task-lock-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-lock-progress {
+  width: min(300px, 70%);
+}
+
+/* 区域内联任务进度条 */
+.task-inline-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.task-inline-label {
+  color: var(--ink-1);
+  font-size: var(--text-callout);
+  font-weight: 500;
+}
+
+.task-inline-progress .progress {
+  flex-basis: 100%;
+  width: 100%;
+}
+
+.tree-node.tree-busy .tree-label {
+  color: var(--ink-3);
+}
+
+.tree-busy-progress {
+  flex: none;
+  color: var(--accent-ink);
+  font-size: 11px;
+}
+
 /* ── 笔记大纲 ─────────────────────────────────────────────── */
 .note-outline-fab {
   position: fixed;
