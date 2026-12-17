@@ -3,14 +3,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
-import { ArrowUpDown, ChevronDown, ChevronRight, Ellipsis, FilePlus, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox, Upload } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, ChevronRight, CloudDownload, Ellipsis, FilePlus, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox, Upload } from 'lucide-react';
 import { api } from '../lib/api';
 import { MenuLabel } from './MenuLabel';
 import { useAuth } from '../app/AuthContext';
-import { useTaskCenter } from '../app/TaskCenter';
+import { NOTEBOOK_SCOPE_JOB_TYPES, useTaskBusy, useTaskCenter } from '../app/TaskCenter';
 import { useI18n } from '../app/useI18n';
 import { errorText, useToast } from '../app/ToastContext';
 import { clearDirCache, readDirCache, writeDirCache } from '../lib/dirCache';
+import { downloadUrl } from '../lib/format';
 import { canNavigate, requestNewNote } from '../lib/events';
 import { MAX_FILE_SIZE, uploadFile } from '../lib/files';
 import type { DirItem, ShareItem } from '../lib/types';
@@ -215,6 +216,8 @@ function MineDirNode({
   const { toast } = useToast();
   const { t } = useI18n();
   const { track } = useTaskCenter();
+  const notebookBusy = useTaskBusy({ path: item.path, types: NOTEBOOK_SCOPE_JOB_TYPES });
+  const exportBusy = useTaskBusy({ path: item.path, types: ['export_dir'] });
   const [open, setOpen] = useState(currentDir === item.path || currentDir.startsWith(`${item.path}/`));
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(item.name);
@@ -222,6 +225,7 @@ function MineDirNode({
   const [confirming, setConfirming] = useState(false);
   const [deleteTyped, setDeleteTyped] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [exportConfirming, setExportConfirming] = useState(false);
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const children = useQuery({
@@ -266,7 +270,7 @@ function MineDirNode({
   }
 
   async function submitRename() {
-    if (!renaming) return;
+    if (!renaming || notebookBusy) return;
     const name = draft.trim();
     if (name === item.name) {
       setRenaming(false);
@@ -281,13 +285,23 @@ function MineDirNode({
     try {
       const { job_id } = await api.moveDir({ source_path: oldPath, target_path: targetPath, mode: 'rename' });
       setRenaming(false);
-      track(job_id, t('正在重命名「{name}」…', { name: item.name }), () => {
-        refreshTree();
-        if (currentDir === oldPath) {
-          go(`/notes?dir=${encodeURIComponent(targetPath)}`);
-        } else if (currentDir.startsWith(`${oldPath}/`)) {
-          go(`/notes?dir=${encodeURIComponent(`${targetPath}${currentDir.slice(oldPath.length)}`)}`);
-        }
+      track(job_id, {
+        type: 'move_dir',
+        target: item.name,
+        paths: [oldPath],
+        onFinish: (job) => {
+          refreshTree();
+          if (job.status !== 'done') return;
+          if (currentDir === oldPath) {
+            go(`/notes?dir=${encodeURIComponent(targetPath)}`);
+          } else if (currentDir.startsWith(`${oldPath}/`)) {
+            go(`/notes?dir=${encodeURIComponent(`${targetPath}${currentDir.slice(oldPath.length)}`)}`);
+          }
+        },
+        retry: async () => {
+          const retried = await api.moveDir({ source_path: oldPath, target_path: targetPath, mode: 'rename' });
+          return retried.job_id;
+        },
       });
       toast(t('已开始重命名笔记本'));
     } catch (err) {
@@ -327,27 +341,41 @@ function MineDirNode({
         type: 'group',
         label: t('新建'),
         children: [
-          { key: 'new-note', icon: <FilePlus size={14} />, label: t('新建笔记') },
+          { key: 'new-note', icon: <FilePlus size={14} />, label: t('新建笔记'), disabled: !!notebookBusy },
           {
             key: 'upload-file',
             icon: <Upload size={14} />,
             label: uploading ? t('上传中…') : t('上传文件'),
-            disabled: uploading,
+            disabled: uploading || !!notebookBusy,
           },
         ],
       },
       { type: 'divider' },
       { key: 'manage', icon: <Settings size={14} />, label: t('笔记本管理') },
-      { key: 'rename', icon: <Pencil size={14} />, label: t('重命名') },
-      { key: 'share', icon: <Share2 size={14} />, label: t('分享') },
+      { key: 'rename', icon: <Pencil size={14} />, label: t('重命名'), disabled: !!notebookBusy },
+      {
+        key: 'export',
+        icon: <CloudDownload size={14} />,
+        label: exportBusy ? t('正在导出…') : t('导出'),
+        disabled: !!notebookBusy || !!exportBusy,
+      },
+      { key: 'share', icon: <Share2 size={14} />, label: t('分享'), disabled: !!notebookBusy },
       { type: 'divider' },
-      { key: 'delete', icon: <Trash2 size={14} />, label: t('删除'), danger: true },
+      { key: 'delete', icon: <Trash2 size={14} />, label: t('删除'), danger: true, disabled: !!notebookBusy },
     ],
     onClick: ({ key, domEvent }) => {
       domEvent.stopPropagation();
+      if (key === 'manage') {
+        go(`/notebooks/manage?path=${encodeURIComponent(item.path)}`);
+        return;
+      }
+      if (key === 'export') {
+        if (!notebookBusy && !exportBusy) setExportConfirming(true);
+        return;
+      }
+      if (notebookBusy) return;
       if (key === 'new-note') requestNewNote({ dir: item.path });
       if (key === 'upload-file') uploadInputRef.current?.click();
-      if (key === 'manage') go(`/notebooks/manage?path=${encodeURIComponent(item.path)}`);
       if (key === 'rename') startRename();
       if (key === 'share') setShareOpen(true);
       if (key === 'delete') {
@@ -357,15 +385,59 @@ function MineDirNode({
     },
   };
 
+  async function exportDir() {
+    if (notebookBusy || exportBusy) return;
+    try {
+      const result = await api.createExport({ category_path: item.path, recursive: true });
+      if (result.job_id) {
+        track(result.job_id, {
+          type: 'export_dir',
+          target: item.name,
+          paths: [item.path],
+          onFinish: (job) => {
+            if (job.status !== 'done') return;
+            void api
+              .getExport(job.job_id)
+              .then((done) => {
+                if (done.download_url) downloadUrl(done.download_url);
+              })
+              .catch(() => undefined);
+          },
+          retry: async () => {
+            const retried = await api.createExport({ category_path: item.path, recursive: true });
+            return retried.job_id;
+          },
+        });
+        toast(t('已开始导出笔记本'));
+      } else if (result.download_url) {
+        downloadUrl(result.download_url);
+      }
+    } catch (err) {
+      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
+    }
+  }
+
   async function removeDir() {
+    if (notebookBusy) return;
     setDeleting(true);
     const oldPath = item.path;
     try {
       const { job_id } = await api.deleteDir({ path: oldPath });
       setConfirming(false);
-      track(job_id, t('正在删除「{name}」…', { name: item.name }), () => {
-        refreshTree();
-        if (currentDir === oldPath || currentDir.startsWith(`${oldPath}/`)) go('/notes');
+      track(job_id, {
+        type: 'delete_dir',
+        target: item.name,
+        paths: [oldPath],
+        onFinish: (job) => {
+          refreshTree();
+          if (job.status === 'done' && (currentDir === oldPath || currentDir.startsWith(`${oldPath}/`))) {
+            go('/notes');
+          }
+        },
+        retry: async () => {
+          const retried = await api.deleteDir({ path: oldPath });
+          return retried.job_id;
+        },
       });
       toast(t('笔记本已删除'));
     } catch (err) {
@@ -378,7 +450,9 @@ function MineDirNode({
   return (
     <>
       <div
-        className={`tree-node lq-interactive${currentDir === item.path && !activeNote ? ' on' : ''}`}
+        className={`tree-node lq-interactive${currentDir === item.path && !activeNote ? ' on' : ''}${
+          notebookBusy ? ' tree-busy' : ''
+        }`}
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
@@ -408,6 +482,11 @@ function MineDirNode({
           />
         ) : (
           <span className="tree-label">{item.name}</span>
+        )}
+        {notebookBusy && (
+          <span className="caption tree-busy-progress">
+            {notebookBusy.total > 0 ? `${notebookBusy.progress}/${notebookBusy.total}` : t('处理中…')}
+          </span>
         )}
         {!renaming && (
           <Tooltip title={t('更多操作')}>
@@ -474,6 +553,18 @@ function MineDirNode({
         open={shareOpen}
         target={{ type: 'dir', dir: item.path, title: item.name }}
         onClose={() => setShareOpen(false)}
+      />
+      <ConfirmDialog
+        open={exportConfirming}
+        title={t('导出笔记本')}
+        body={t('将把「{name}」导出为 ZIP 文件，是否继续？', { name: item.name })}
+        confirmText={t('导出')}
+        danger={false}
+        onConfirm={() => {
+          setExportConfirming(false);
+          void exportDir();
+        }}
+        onClose={() => setExportConfirming(false)}
       />
     </>
   );

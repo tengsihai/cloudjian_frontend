@@ -46,7 +46,8 @@ import type { EditorMode, NoteDetail } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
-import { useTaskCenter } from '../../app/TaskCenter';
+import { NOTEBOOK_SCOPE_JOB_TYPES, useTaskBusy, useTaskCenter } from '../../app/TaskCenter';
+import { TaskBusyOverlay } from '../../components/TaskBusyOverlay';
 import { ConfirmDialog, Modal } from '../../components/Overlays';
 import { ConflictPanel } from './ConflictPanel';
 import { DocStats } from './DocStats';
@@ -392,8 +393,11 @@ export function NoteEditor({
   }, [isLocalNew, localMeta, noteId, title, tags, updatedAt, version, content]);
 
   const note = isLocalNew ? localNote : noteQuery.data;
-  const canEdit = isLocalNew || note?.level !== 'read';
+  const sharedCanEdit = isLocalNew || note?.level !== 'read';
   const isOwner = isLocalNew || note?.level === 'owner';
+  const taskBusy = useTaskBusy({ path: note?.category_path ?? '', types: NOTEBOOK_SCOPE_JOB_TYPES });
+  const taskLocked = Boolean(taskBusy);
+  const canEdit = sharedCanEdit && !taskLocked;
 
   // 新建笔记进入编辑器后光标落在标题上，直接输入笔记名。
   useEffect(() => {
@@ -1321,6 +1325,7 @@ export function NoteEditor({
   }
 
   async function deleteNote() {
+    if (taskLocked) return;
     setDeleting(true);
     try {
       await api.deleteNote(noteId);
@@ -1352,18 +1357,27 @@ export function NoteEditor({
   }
 
   async function exportPdf() {
-    if (isLocalNew) return;
+    if (isLocalNew || taskLocked) return;
     try {
       const result = await api.createExport({ note_id: noteId, format: 'pdf' });
       if (result.job_id) {
-        const jobId = result.job_id;
-        track(jobId, t('正在生成 PDF…'), () => {
-          void api
-            .getExport(jobId)
-            .then((done) => {
-              if (done.download_url) downloadUrl(done.download_url);
-            })
-            .catch(() => undefined);
+        track(result.job_id, {
+          type: 'export_pdf',
+          target: title.trim() || t('无标题文档'),
+          noteIds: [noteId],
+          onFinish: (job) => {
+            if (job.status !== 'done') return;
+            void api
+              .getExport(job.job_id)
+              .then((done) => {
+                if (done.download_url) downloadUrl(done.download_url);
+              })
+              .catch(() => undefined);
+          },
+          retry: async () => {
+            const retried = await api.createExport({ note_id: noteId, format: 'pdf' });
+            return retried.job_id;
+          },
         });
         toast(t('已开始生成 PDF'));
       } else if (result.download_url) {
@@ -1378,17 +1392,18 @@ export function NoteEditor({
     items: [
       ...(isOwner
         ? [
-            { key: 'export', icon: <CloudDownload size={15} />, label: t('导出 Markdown') },
-            { key: 'export-pdf', icon: <FileDown size={15} />, label: t('导出 PDF') },
-            { key: 'move', icon: <ArrowLeftRight size={15} />, label: t('移动到其他笔记本') },
-            { key: 'copy', icon: <Copy size={15} />, label: t('复制到其他笔记本') },
+            { key: 'export', icon: <CloudDownload size={15} />, label: t('导出 Markdown'), disabled: taskLocked },
+            { key: 'export-pdf', icon: <FileDown size={15} />, label: t('导出 PDF'), disabled: taskLocked },
+            { key: 'move', icon: <ArrowLeftRight size={15} />, label: t('移动到其他笔记本'), disabled: taskLocked },
+            { key: 'copy', icon: <Copy size={15} />, label: t('复制到其他笔记本'), disabled: taskLocked },
           ]
         : []),
-      { key: 'image', icon: <Image size={15} />, label: t('图片') },
+      { key: 'image', icon: <Image size={15} />, label: t('图片'), disabled: taskLocked },
       { type: 'divider' as const },
       { key: 'stats', icon: <Info size={15} />, label: t('文档信息') },
     ],
     onClick: ({ key }) => {
+      if (taskLocked && key !== 'stats') return;
       if (key === 'export') setExportConfirm(true);
       if (key === 'export-pdf') setPdfConfirm(true);
       if (key === 'move') setTransferMode('move');
@@ -1646,6 +1661,8 @@ export function NoteEditor({
                     </button>
                   </div>
                 )
+              ) : taskLocked ? (
+                <span className="badge warn">{t('任务进行中 · 只读')}</span>
               ) : (
                 <span className="badge warn">{t('只读共享 · 仅可阅读')}</span>
               )}
@@ -1671,12 +1688,12 @@ export function NoteEditor({
               {isOwner && !isLocalNew && (
                 <>
                   <Tooltip title={t('分享链接')} side="bottom">
-                    <IconButton label={t('分享链接')} onClick={() => setLinkOpen(true)}>
+                    <IconButton label={t('分享链接')} disabled={taskLocked} onClick={() => setLinkOpen(true)}>
                       <Share2 size={16} />
                     </IconButton>
                   </Tooltip>
                   <Tooltip title={t('共享给内部成员')} side="bottom">
-                    <IconButton label={t('共享给内部成员')} onClick={() => setShareOpen(true)}>
+                    <IconButton label={t('共享给内部成员')} disabled={taskLocked} onClick={() => setShareOpen(true)}>
                       <Users size={16} />
                     </IconButton>
                   </Tooltip>
@@ -1686,7 +1703,7 @@ export function NoteEditor({
                 <Tooltip title={isOwner ? t('导出与图片') : t('共享内容不可导出')} side="bottom">
                   <span>
                     <Dropdown menu={moreMenu} trigger={['click']} placement="bottomRight">
-                      <IconButton label={t('更多操作')}>
+                      <IconButton label={t('更多操作')} disabled={taskLocked}>
                         <Ellipsis size={17} />
                       </IconButton>
                     </Dropdown>
@@ -1695,7 +1712,7 @@ export function NoteEditor({
               )}
               {isOwner && !isLocalNew && (
                 <Tooltip title={t('删除')} side="bottom">
-                  <IconButton label={t('删除笔记')} onClick={() => setConfirmDelete(true)}>
+                  <IconButton label={t('删除笔记')} disabled={taskLocked} onClick={() => setConfirmDelete(true)}>
                     <Trash2 size={15} />
                   </IconButton>
                 </Tooltip>
@@ -1791,11 +1808,17 @@ export function NoteEditor({
 
           {!canEdit && (
             <div className="editor-actions">
-              <span className="caption">{t('共享为只读，服务端会拒绝任何写操作。')}</span>
+              <span className="caption">
+                {taskLocked
+                  ? t('笔记本任务进行中，当前笔记只读。')
+                  : t('共享为只读，服务端会拒绝任何写操作。')}
+              </span>
             </div>
           )}
         </div>
       </div>
+
+      {taskBusy && <TaskBusyOverlay job={taskBusy} message={t('笔记本任务进行中，当前笔记只读')} />}
 
       <NoteOutline
         open={outlineOpen}

@@ -10,6 +10,7 @@ import { regionOfIp } from '../lib/ipLocation';
 import type { AdminUser } from '../lib/types';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
+import { useTaskCenter } from '../app/TaskCenter';
 import { errorText, useToast } from '../app/ToastContext';
 import { ConfirmDialog, Modal } from '../components/Overlays';
 import { EmptyState } from '../components/EmptyState';
@@ -32,6 +33,7 @@ export function AdminUsersPage() {
   const { uiLang } = usePreferences();
   const { toast } = useToast();
   const { t } = useI18n();
+  const { track } = useTaskCenter();
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
@@ -77,9 +79,22 @@ export function AdminUsersPage() {
 
   async function remove() {
     if (!deleteTarget) return;
+    const target = deleteTarget;
     setBusy(true);
     try {
-      await api.deleteUser(deleteTarget.user_uuid, deleteTarget.username);
+      const { job_id } = await api.deleteUser(target.user_uuid, target.username);
+      track(job_id, {
+        type: 'delete_user',
+        target: target.username,
+        userUuid: target.user_uuid,
+        onFinish: () => {
+          void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+        },
+        retry: async () => {
+          const retried = await api.deleteUser(target.user_uuid, target.username);
+          return retried.job_id;
+        },
+      });
       toast(t('已提交删除任务，进度见任务中心'));
       setDeleteTarget(null);
       setTyped('');

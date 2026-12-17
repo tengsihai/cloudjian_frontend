@@ -9,9 +9,11 @@ import { downloadUrl, formatDateTime } from '../lib/format';
 import type { DirItem, ShareItem, TrashItem } from '../lib/types';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
-import { useTaskCenter } from '../app/TaskCenter';
+import { NOTEBOOK_SCOPE_JOB_TYPES, TRASH_JOB_TYPES, useTaskBusy, useTaskCenter } from '../app/TaskCenter';
 import { errorText, useToast } from '../app/ToastContext';
+import { isJobConflictError } from '../lib/jobs';
 import { EmptyState } from '../components/EmptyState';
+import { TaskBusyOverlay, TaskInlineProgress } from '../components/TaskBusyOverlay';
 import { ConfirmDialog } from '../components/Overlays';
 import { ShareDrawer } from '../features/note/ShareDrawer';
 import { NotebookStatsPanel } from '../features/notebook/NotebookStatsPanel';
@@ -31,6 +33,12 @@ export function NotebookManagePage() {
   const queryClient = useQueryClient();
   const path = params.get('path') ?? '';
   const [tab, setTab] = useState<Tab>('info');
+  const notebookBusy = useTaskBusy({ path, types: NOTEBOOK_SCOPE_JOB_TYPES });
+  const trashBusy = useTaskBusy({ types: TRASH_JOB_TYPES });
+  const exportBusy = useTaskBusy({ path, types: ['export_dir'] });
+  const notebookLocked = Boolean(notebookBusy);
+  const trashLocked = Boolean(trashBusy);
+  const exportLocked = Boolean(exportBusy);
 
   const dirs = useQuery({
     queryKey: ['dirs', 'mine', 'manage', ''],
@@ -46,6 +54,7 @@ export function NotebookManagePage() {
   const [icon, setIcon] = useState<string | null>(dir?.icon ?? null);
   const [saving, setSaving] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [exportConfirming, setExportConfirming] = useState(false);
 
   useEffect(() => {
     setDraftName(name);
@@ -124,6 +133,7 @@ export function NotebookManagePage() {
   }
 
   async function saveInfo() {
+    if (notebookBusy) return;
     const nextName = draftName.trim();
     if (!nextName || /[\\/]/.test(nextName) || nextName.startsWith('.')) {
       toast(t('笔记本名不能为空，不能含 / 或 \\，也不能以 . 开头'), 'error');
@@ -142,10 +152,21 @@ export function NotebookManagePage() {
         const target = path.includes('/')
           ? `${path.slice(0, path.lastIndexOf('/'))}/${nextName}`
           : nextName;
-        const { job_id } = await api.moveDir({ source_path: path, target_path: target, mode: 'rename' });
-        track(job_id, t('正在重命名「{name}」…', { name }), () => {
-          refreshAll();
-          navigate(`/notebooks/manage?path=${encodeURIComponent(target)}`, { replace: true });
+        const oldPath = path;
+        const { job_id } = await api.moveDir({ source_path: oldPath, target_path: target, mode: 'rename' });
+        track(job_id, {
+          type: 'move_dir',
+          target: name,
+          paths: [oldPath],
+          onFinish: (job) => {
+            refreshAll();
+            if (job.status !== 'done') return;
+            navigate(`/notebooks/manage?path=${encodeURIComponent(target)}`, { replace: true });
+          },
+          retry: async () => {
+            const retried = await api.moveDir({ source_path: oldPath, target_path: target, mode: 'rename' });
+            return retried.job_id;
+          },
         });
       }
       refreshAll();
@@ -158,17 +179,29 @@ export function NotebookManagePage() {
   }
 
   async function exportNotebook() {
+    if (notebookBusy || exportBusy) return;
+    const dirPath = path;
+    const targetName = name;
     try {
-      const result = await api.createExport({ category_path: path, recursive: true });
+      const result = await api.createExport({ category_path: dirPath, recursive: true });
       if (result.job_id) {
-        const jobId = result.job_id;
-        track(jobId, t('正在导出「{name}」…', { name }), () => {
-          void api
-            .getExport(jobId)
-            .then((done) => {
-              if (done.download_url) downloadUrl(done.download_url);
-            })
-            .catch(() => undefined);
+        track(result.job_id, {
+          type: 'export_dir',
+          target: targetName,
+          paths: [dirPath],
+          onFinish: (job) => {
+            if (job.status !== 'done') return;
+            void api
+              .getExport(job.job_id)
+              .then((done) => {
+                if (done.download_url) downloadUrl(done.download_url);
+              })
+              .catch(() => undefined);
+          },
+          retry: async () => {
+            const retried = await api.createExport({ category_path: dirPath, recursive: true });
+            return retried.job_id;
+          },
         });
         toast(t('已开始导出笔记本'));
       } else if (result.download_url) {
@@ -180,27 +213,57 @@ export function NotebookManagePage() {
   }
 
   async function restore(item: TrashItem) {
+    if (notebookBusy || trashBusy) return;
     setBusy(true);
     try {
-      const { job_id } = await api.restoreTrash({ note_id: item.note_id ?? undefined });
-      track(job_id, t('正在恢复…'), refreshAll);
+      const noteId = item.note_id ?? undefined;
+      const { job_id } = await api.restoreTrash({ note_id: noteId });
+      track(job_id, {
+        type: 'restore_dir',
+        target: item.name,
+        noteIds: noteId ? [noteId] : undefined,
+        onFinish: refreshAll,
+        retry: async () => {
+          const retried = await api.restoreTrash({ note_id: noteId });
+          return retried.job_id;
+        },
+      });
       toast(t('已开始恢复'));
     } catch (err) {
-      toast(t('恢复失败：{msg}', { msg: errorText(err) }), 'error');
+      if (isJobConflictError(err)) {
+        toast(t('已有清理或恢复任务在进行，请稍后再试'), 'error');
+      } else {
+        toast(t('恢复失败：{msg}', { msg: errorText(err) }), 'error');
+      }
     } finally {
       setBusy(false);
     }
   }
 
   async function purge(item: TrashItem) {
+    if (notebookBusy || trashBusy) return;
     setBusy(true);
     try {
-      const { job_id } = await api.purgeTrash({ scope: 'note', note_id: item.note_id ?? undefined });
-      track(job_id, t('正在彻底删除笔记…'), refreshAll);
+      const noteId = item.note_id ?? undefined;
+      const { job_id } = await api.purgeTrash({ scope: 'note', note_id: noteId });
+      track(job_id, {
+        type: 'purge_note',
+        target: item.name,
+        noteIds: noteId ? [noteId] : undefined,
+        onFinish: refreshAll,
+        retry: async () => {
+          const retried = await api.purgeTrash({ scope: 'note', note_id: noteId });
+          return retried.job_id;
+        },
+      });
       toast(t('已开始彻底删除'));
       setPurgeTarget(null);
     } catch (err) {
-      toast(t('彻底删除失败：{msg}', { msg: errorText(err) }), 'error');
+      if (isJobConflictError(err)) {
+        toast(t('已有清理或恢复任务在进行，请稍后再试'), 'error');
+      } else {
+        toast(t('彻底删除失败：{msg}', { msg: errorText(err) }), 'error');
+      }
     } finally {
       setBusy(false);
     }
@@ -217,7 +280,7 @@ export function NotebookManagePage() {
   if (!path) return <EmptyState title={t('未选择笔记本')} hint={t('请从左侧笔记本菜单进入管理。')} />;
 
   return (
-    <div className="notebook-manage">
+    <div className={`notebook-manage${notebookLocked ? ' task-locked' : ''}`}>
       <aside className="manage-side">
         <button type="button" className="manage-back" onClick={goBack}>
           <ChevronLeft size={15} />
@@ -251,6 +314,7 @@ export function NotebookManagePage() {
               <button
                 type="button"
                 className={`icon-choice${icon ? '' : ' on'}`}
+                disabled={notebookLocked}
                 onClick={() => setIcon(null)}
                 aria-label={t('默认图标')}
               >
@@ -261,6 +325,7 @@ export function NotebookManagePage() {
                   key={value}
                   type="button"
                   className={`icon-choice${icon === value ? ' on' : ''}`}
+                  disabled={notebookLocked}
                   onClick={() => setIcon(value)}
                   aria-label={value}
                 >
@@ -274,10 +339,11 @@ export function NotebookManagePage() {
               className="setting-input w-full"
               value={draftName}
               maxLength={64}
+              disabled={notebookLocked}
               onChange={(event) => setDraftName(event.target.value)}
             />
             <div className="manage-actions">
-              <Button type="button" variant="primary" disabled={saving} onClick={() => void saveInfo()}>
+              <Button type="button" variant="primary" disabled={saving || notebookLocked} onClick={() => void saveInfo()}>
                 {saving ? t('保存中…') : t('保存')}
               </Button>
             </div>
@@ -291,7 +357,14 @@ export function NotebookManagePage() {
             <h2>{t('共享权限')}</h2>
             <p className="caption">{t('共享后成员可在「共享给我」中访问整个笔记本。')}</p>
             <div className="manage-actions">
-              <Button type="button" variant="primary" onClick={() => setShareOpen(true)}>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={notebookLocked}
+                onClick={() => {
+                  if (!notebookLocked) setShareOpen(true);
+                }}
+              >
                 {t('设置共享')}
               </Button>
             </div>
@@ -315,11 +388,17 @@ export function NotebookManagePage() {
             <h2>{t('导出迁移')}</h2>
             <p className="caption">{t('把整个笔记本导出为 ZIP，包含正文与图片。')}</p>
             <div className="manage-actions">
-              <Button type="button" variant="primary" onClick={() => void exportNotebook()}>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={notebookLocked || exportLocked}
+                onClick={() => setExportConfirming(true)}
+              >
                 <CloudDownload size={15} />
                 {t('导出整个笔记本')}
               </Button>
             </div>
+            {exportBusy && <TaskInlineProgress job={exportBusy} />}
           </div>
         )}
 
@@ -342,6 +421,8 @@ export function NotebookManagePage() {
                 />
               </label>
             </div>
+
+            {trashBusy && <TaskInlineProgress job={trashBusy} />}
 
             <div className="trash-table manage-trash-table" role="table" aria-label={t('回收站')}>
               <div className="trash-table-row trash-table-head" role="row">
@@ -375,10 +456,22 @@ export function NotebookManagePage() {
                     <span role="cell" className="caption">{item.operator_name || '—'}</span>
                     <span role="cell" className="caption">{formatDateTime(item.deleted_at, uiLang)}</span>
                     <div className="trash-actions" role="cell">
-                      <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void restore(item)}>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busy || notebookLocked || trashLocked}
+                        onClick={() => void restore(item)}
+                      >
                         {t('恢复')}
                       </Button>
-                      <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => setPurgeTarget(item)}>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        disabled={busy || notebookLocked || trashLocked}
+                        onClick={() => setPurgeTarget(item)}
+                      >
                         {t('彻底删除')}
                       </Button>
                     </div>
@@ -394,6 +487,10 @@ export function NotebookManagePage() {
           </div>
         )}
       </section>
+
+      {notebookBusy && (
+        <TaskBusyOverlay job={notebookBusy} message={t('笔记本任务进行中，当前笔记本只读')} />
+      )}
 
       <ShareDrawer
         open={shareOpen}
@@ -411,6 +508,18 @@ export function NotebookManagePage() {
         busy={busy}
         onClose={() => setPurgeTarget(null)}
         onConfirm={() => purgeTarget && void purge(purgeTarget)}
+      />
+      <ConfirmDialog
+        open={exportConfirming}
+        title={t('导出整个笔记本')}
+        body={t('将把「{name}」导出为 ZIP 文件，是否继续？', { name })}
+        confirmText={t('导出')}
+        busy={notebookLocked || exportLocked}
+        onClose={() => setExportConfirming(false)}
+        onConfirm={() => {
+          setExportConfirming(false);
+          void exportNotebook();
+        }}
       />
     </div>
   );

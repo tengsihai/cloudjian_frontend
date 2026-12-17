@@ -1890,7 +1890,8 @@ export const mockApi = {
       if (job) job.progress = done;
       if (done >= 6) {
         next.users = next.users.filter((entry) => entry.user_uuid !== userUuid);
-        if (job) job.status = 'done';
+        // 删除成功后任务记录被移除，后续查询返回 404 JOB_NOT_FOUND（与 04-接口文档一致）。
+        next.jobs = next.jobs.filter((entry) => entry.job_id !== jobId);
       }
       saveDb(next);
       if (done < 6) window.setTimeout(step, 700);
