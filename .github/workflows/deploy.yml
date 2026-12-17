@@ -56,14 +56,28 @@ jobs:
 
       - name: Read deploy contract from SSM
         run: |
-          get() { aws ssm get-parameter --name "$1" --query Parameter.Value --output text; }
+          set -euo pipefail
+          get() {
+            local name="$1" val
+            if ! val=$(aws ssm get-parameter --name "$name" --query Parameter.Value --output text 2>/dev/null) || [[ -z "$val" ]]; then
+              echo "::error::缺少 SSM 参数 ${name}；请先执行 cloudjian_infra 流水线（infra 先行）" >&2
+              return 1
+            fi
+            printf '%s' "$val"
+          }
           {
-            echo "BUCKET=$(get /cloudjian/bucket)"
-            echo "CDN_DOMAIN=$(get /cloudjian/cdn-domain)"
-            echo "CDN_ARN=$(get /cloudjian/cdn-arn)"
-            echo "API_URL=$(get /cloudjian/api-url)"
-            echo "USER_POOL_ID=$(get /cloudjian/user-pool-id)"
-            echo "CLIENT_ID=$(get /cloudjian/client-id)"
+            BUCKET="$(get /cloudjian/bucket)"
+            CDN_DOMAIN="$(get /cloudjian/cdn-domain)"
+            CDN_ARN="$(get /cloudjian/cdn-arn)"
+            API_URL="$(get /cloudjian/api-url)"
+            USER_POOL_ID="$(get /cloudjian/user-pool-id)"
+            CLIENT_ID="$(get /cloudjian/client-id)"
+            echo "BUCKET=${BUCKET}"
+            echo "CDN_DOMAIN=${CDN_DOMAIN}"
+            echo "CDN_ARN=${CDN_ARN}"
+            echo "API_URL=${API_URL}"
+            echo "USER_POOL_ID=${USER_POOL_ID}"
+            echo "CLIENT_ID=${CLIENT_ID}"
           } >> "$GITHUB_ENV"
 
       - run: npm ci
