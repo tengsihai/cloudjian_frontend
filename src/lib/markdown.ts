@@ -689,7 +689,20 @@ function decodeHtmlEntities(text: string): string {
   return decoder.value;
 }
 
-/** 提取标题 token 的行内纯文本：去掉强调 / 链接 / 双链等标记，保留代码、公式与 Emoji 文本。 */
+/** 标题 token 内是否包含图片（含嵌套在链接、强调或内联 HTML 中的图片）。 */
+function containsImageToken(tokens: unknown): boolean {
+  if (!Array.isArray(tokens)) return false;
+  for (const raw of tokens) {
+    if (!raw || typeof raw !== 'object') continue;
+    const token = raw as OutlineToken;
+    if (token.type === 'image') return true;
+    if (token.type === 'html' && /<img\b/i.test(token.text ?? token.raw ?? '')) return true;
+    if (containsImageToken(token.tokens)) return true;
+  }
+  return false;
+}
+
+/** 提取标题 token 的行内纯文本：去掉强调 / 链接 / 双链等标记与图片，保留代码、公式与 Emoji 文本。 */
 function plainInlineText(tokens: unknown): string {
   if (!Array.isArray(tokens)) return '';
   let result = '';
@@ -705,7 +718,7 @@ function plainInlineText(tokens: unknown): string {
       continue;
     }
     if (token.type === 'image') {
-      result += token.text ?? '';
+      // 图片不进入大纲。
       continue;
     }
     if (token.type === 'html') {
@@ -742,14 +755,20 @@ export function extractOutlineHeadings(source: string): OutlineHeading[] {
   let line = 1;
   for (const token of tokens) {
     if (token.type === 'heading') {
+      const rawText = token.text ?? '';
       const text = plainInlineText(token.tokens)
         .replace(/\s+/g, ' ')
         .trim();
-      headings.push({
-        level: Math.min(6, Math.max(1, token.depth ?? 1)),
-        text: text || (token.text ?? '').trim(),
-        line,
-      });
+      // 仅含图片的标题（如图片行紧跟 --- 被解析为 Setext 标题）不生成大纲项。
+      const hasImage =
+        containsImageToken(token.tokens) || /!\[[^\]]*\]\(|<img\b/i.test(rawText);
+      if (text || !hasImage) {
+        headings.push({
+          level: Math.min(6, Math.max(1, token.depth ?? 1)),
+          text: text || rawText.trim(),
+          line,
+        });
+      }
     }
     const raw = token.raw ?? '';
     for (let index = 0; index < raw.length; index += 1) {

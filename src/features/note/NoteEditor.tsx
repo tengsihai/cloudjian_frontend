@@ -474,16 +474,16 @@ export function NoteEditor({
   const outlineInput = showPreviewHtml ? previewText : content;
   const [outlineSource, setOutlineSource] = useState(outlineInput);
   useEffect(() => {
-    if (!outlineOpen) return undefined;
-    // 输入时短暂防抖，避免大文档逐字跑完整 Markdown 词法分析。
+    if (outlineSource === outlineInput) return undefined;
+    // 输入时短暂防抖，避免大文档逐字跑完整 Markdown 词法分析；关闭时也要计算以决定入口显隐。
     const id = window.setTimeout(() => setOutlineSource(outlineInput), 180);
     return () => window.clearTimeout(id);
-  }, [outlineInput, outlineOpen]);
-  const outlineHeadings = useMemo(
-    () => (outlineOpen ? extractOutlineHeadings(outlineSource) : []),
-    [outlineOpen, outlineSource],
-  );
+  }, [outlineInput, outlineSource]);
+  const outlineHeadings = useMemo(() => extractOutlineHeadings(outlineSource), [outlineSource]);
   const closeOutline = useCallback(() => setOutlineOpen(false), []);
+  useEffect(() => {
+    if (outlineOpen && outlineHeadings.length === 0) setOutlineOpen(false);
+  }, [outlineOpen, outlineHeadings.length]);
   const toggleOutline = useCallback(() => {
     if (outlineOpen) {
       setOutlineOpen(false);
@@ -1371,26 +1371,41 @@ export function NoteEditor({
       (child): child is HTMLElement => /^H[1-6]$/.test(child.tagName),
     );
     const normalize = (value: string) => value.replace(/\s+/g, ' ').trim();
-    const expected = normalize(heading.text);
-    const matches = (element: HTMLElement) =>
-      Number(element.tagName.slice(1)) === heading.level &&
-      (!expected || normalize(element.textContent ?? '') === expected);
-    const direct = candidates[index] ?? null;
-    let target = direct && matches(direct) ? direct : null;
-    if (!target) {
-      // 原始 HTML 标题等不在大纲里的顶层标题会导致序号偏移，按级别 + 文本就近匹配。
-      let bestDistance = Infinity;
-      for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex += 1) {
-        const candidate = candidates[candidateIndex];
-        if (!matches(candidate)) continue;
-        const distance = Math.abs(candidateIndex - index);
-        if (distance < bestDistance) {
-          target = candidate;
-          bestDistance = distance;
+    const matches = (element: HTMLElement, item: OutlineHeading) => {
+      if (Number(element.tagName.slice(1)) !== item.level) return false;
+      const expected = normalize(item.text);
+      return !expected || normalize(element.textContent ?? '') === expected;
+    };
+    // 按顺序对齐大纲与预览标题，跳过仅含图片 / 原始 HTML 等不在大纲中的顶层标题。
+    let target: HTMLElement | null = null;
+    let cursor = 0;
+    for (let outlineIndex = 0; outlineIndex <= index; outlineIndex += 1) {
+      const item = outlineHeadings[outlineIndex];
+      if (!item) break;
+      let found = -1;
+      for (let candidateIndex = cursor; candidateIndex < candidates.length; candidateIndex += 1) {
+        if (matches(candidates[candidateIndex], item)) {
+          found = candidateIndex;
+          break;
         }
       }
+      if (found < 0) break;
+      if (outlineIndex === index) {
+        target = candidates[found];
+        break;
+      }
+      cursor = found + 1;
     }
-    target = target ?? direct;
+    if (!target) {
+      // 行内公式等渲染文本与大纲文本不一致时，退回按序号 / 级别定位。
+      const direct = candidates[index] ?? null;
+      target =
+        direct && Number(direct.tagName.slice(1)) === heading.level
+          ? direct
+          : candidates.find(
+              (candidate) => Number(candidate.tagName.slice(1)) === heading.level,
+            ) ?? direct;
+    }
     if (!target) return;
     const preview = root.parentElement;
     if (preview && preview.classList.contains('md-preview') && preview.scrollHeight > preview.clientHeight + 1) {
