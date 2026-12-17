@@ -6,6 +6,7 @@ import { Input } from 'vitrea-ui/form';
 import type { TableColumnsType } from '../ui';
 import { Check, Circle, Settings, LockKeyhole, CircleHelp, Type } from 'lucide-react';
 import { api } from '../lib/api';
+import { ApiError } from '../lib/errors';
 import { formatDateTime } from '../lib/format';
 import type { AccessLogItem, EditorMode, ListSort, Profile, Theme, UiLang } from '../lib/types';
 import { useAuth } from '../app/AuthContext';
@@ -40,13 +41,15 @@ function sameProfile(a: Profile, b: Profile) {
 
 export function SettingsPage() {
   const navigate = useNavigate();
-  const { profile, loaded, saveProfile, applyTheme, applyLanguage } = usePreferences();
+  const { profile, loaded, saveProfile, refreshProfile, applyTheme, applyLanguage } = usePreferences();
   const { signOut, session } = useAuth();
   const { toast } = useToast();
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>('general');
   const [draft, setDraft] = useState<Profile>(profile);
   const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [conflict, setConflict] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const dirtyRef = useRef(false);
   const savedThemeRef = useRef<Theme>(profile.theme);
@@ -101,15 +104,39 @@ export function SettingsPage() {
 
   async function save() {
     setSaving(true);
+    setConflict(null);
     try {
       const next = await saveProfile(draft);
       // 保存后以服务端返回为准（含 version），否则 draft 还停在旧对象上
       setDraft(next);
       toast(t('设置已保存'));
     } catch (err) {
-      toast(t('保存失败：{msg}', { msg: errorText(err) }), 'error');
+      if (err instanceof ApiError && err.status === 412) {
+        // 偏好被其他设备或窗口修改：提示刷新，重新拉取服务端最新设置后再编辑。
+        const message = errorText(err) || t('设置已被修改，请刷新');
+        setConflict(message);
+        toast(message, 'error');
+      } else {
+        toast(t('保存失败：{msg}', { msg: errorText(err) }), 'error');
+      }
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function refreshAfterConflict() {
+    setRefreshing(true);
+    try {
+      const fresh = await refreshProfile();
+      setDraft(fresh);
+      applyTheme(fresh.theme);
+      applyLanguage(fresh.ui_lang);
+      setConflict(null);
+      toast(t('已加载最新设置'));
+    } catch (err) {
+      toast(t('刷新失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -124,10 +151,26 @@ export function SettingsPage() {
         <span className={`save-state ${dirty ? 'dirty' : 'saved'}`}>
           {saving ? t('保存中…') : dirty ? t('有未保存修改') : t('已保存')}
         </span>
-        <Button type="button" variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
+        <Button type="button" variant="primary" disabled={!dirty || saving || !!conflict} onClick={() => void save()}>
           {t('保存设置')}
         </Button>
       </div>
+
+      {conflict && (
+        <div className="banner error" style={{ margin: '0 0 12px', borderRadius: 'var(--r-sm)', border: 0 }}>
+          <span>{conflict}</span>
+          <span className="sp" />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={refreshing}
+            onClick={() => void refreshAfterConflict()}
+          >
+            {refreshing ? t('加载中…') : t('刷新')}
+          </Button>
+        </div>
+      )}
 
       <div className="settings-layout">
         <nav className="settings-nav">

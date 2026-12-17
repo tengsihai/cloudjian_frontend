@@ -11,6 +11,7 @@ import type {
   NotePage,
   NoteSummary,
   Profile,
+  ProfileDetail,
   PublicNote,
   SearchHit,
   ShareCandidate,
@@ -58,14 +59,17 @@ async function findAdminUser(userUuid: string): Promise<AdminUser | null> {
 }
 
 export const realApi = {
-  async getProfile(): Promise<Profile> {
+  async getProfile(): Promise<ProfileDetail> {
     const res = await request<Profile>('GET', '/profile');
-    return res.data;
+    return { ...res.data, etag: res.etag };
   },
 
-  async updateProfile(patch: Partial<Profile>): Promise<Profile> {
-    const res = await request<Profile>('PUT', '/profile', { body: patch });
-    return res.data;
+  async updateProfile(patch: Partial<Profile>, etag: string | null = null): Promise<ProfileDetail> {
+    const res = await request<Profile>('PUT', '/profile', {
+      headers: etag ? { 'If-Match': etag } : undefined,
+      body: patch,
+    });
+    return { ...res.data, etag: res.etag };
   },
 
   async getDirs(params: {

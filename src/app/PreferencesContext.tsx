@@ -4,12 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { api } from '../lib/api';
 import { setActiveLang } from '../lib/i18n';
-import type { Profile, Theme, UiLang } from '../lib/types';
+import type { Profile, ProfileDetail, Theme, UiLang } from '../lib/types';
 import { useAuth } from './AuthContext';
 
 const THEME_KEY = ['cloudjian', 'theme'].join('.');
@@ -37,7 +38,7 @@ interface PreferencesContextValue {
   /** 语言即时预览：设置页改语言、顶栏切换都先走这里，落库仍由保存动作完成。 */
   applyLanguage: (lang: UiLang) => void;
   saveProfile: (patch: Partial<Profile>) => Promise<Profile>;
-  refreshProfile: () => Promise<void>;
+  refreshProfile: () => Promise<Profile>;
 }
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
@@ -67,6 +68,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [systemDark, setSystemDark] = useState(systemPrefersDark);
   const [loaded, setLoaded] = useState(false);
   const [previewLang, setPreviewLang] = useState<UiLang | null>(null);
+  // 偏好使用 ETag / If-Match 乐观锁；保存在 ref 中，避免连续/并发保存拿到过期闭包值。
+  const profileEtagRef = useRef<string | null>(null);
 
   const applyTheme = useCallback((theme: Theme) => {
     localStorage.setItem(THEME_KEY, theme);
@@ -78,19 +81,31 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     setPreviewLang(lang);
   }, []);
 
+  const applyProfile = useCallback((data: ProfileDetail) => {
+    const { etag, ...raw } = data;
+    const next = normalizeProfile(raw);
+    profileEtagRef.current = etag;
+    setProfile(next);
+    setPreviewLang(null);
+    document.documentElement.lang = next.ui_lang;
+    localStorage.setItem(THEME_KEY, next.theme);
+    return next;
+  }, []);
+
+  const fetchProfile = useCallback(async () => {
+    return applyProfile(await api.getProfile());
+  }, [applyProfile]);
+
   const load = useCallback(async () => {
     try {
-      const next = normalizeProfile(await api.getProfile());
-      setProfile(next);
-      setPreviewLang(null);
-      document.documentElement.lang = next.ui_lang;
-      localStorage.setItem(THEME_KEY, next.theme);
+      await fetchProfile();
     } catch {
+      profileEtagRef.current = null;
       setProfile((prev) => ({ ...prev, theme: readStoredTheme() }));
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [fetchProfile]);
 
   const resolvedTheme = resolveTheme(profile.theme, systemDark);
 
@@ -114,6 +129,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     } else {
       setLoaded(false);
       setPreviewLang(null);
+      profileEtagRef.current = null;
       document.documentElement.lang = DEFAULT_PROFILE.ui_lang;
       setProfile((prev) => ({ ...DEFAULT_PROFILE, theme: prev.theme }));
     }
@@ -121,7 +137,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   const saveProfile = useCallback(
     async (patch: Partial<Profile>) => {
-      const next = normalizeProfile(await api.updateProfile(patch));
+      const data = await api.updateProfile(patch, profileEtagRef.current);
+      const { etag, ...raw } = data;
+      const next = normalizeProfile(raw);
+      profileEtagRef.current = etag;
       setProfile(next);
       if (patch.theme) applyTheme(next.theme);
       // 落库成功后以服务端值为准，撤掉即时预览
@@ -151,9 +170,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       applyTheme,
       applyLanguage,
       saveProfile,
-      refreshProfile: load,
+      refreshProfile: fetchProfile,
     }),
-    [profile, loaded, uiLang, resolvedTheme, applyTheme, applyLanguage, saveProfile, load],
+    [profile, loaded, uiLang, resolvedTheme, applyTheme, applyLanguage, saveProfile, fetchProfile],
   );
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;

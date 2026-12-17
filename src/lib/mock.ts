@@ -15,6 +15,7 @@ import type {
   NotePage,
   NoteSummary,
   Profile,
+  ProfileDetail,
   PublicNote,
   SearchHit,
   ShareCandidate,
@@ -63,6 +64,8 @@ interface TrashedDir {
 interface MockDb {
   me: { user_uuid: string; username: string; role: 'admin' | 'user' };
   profile: Profile;
+  /** 偏好版本号，mock 用它生成与后端一致的 ETag，并校验 If-Match。 */
+  profileVersion?: number;
   users: AdminUser[];
   notes: MockNote[];
   assets: Record<string, MockAsset>;
@@ -391,6 +394,7 @@ function seed(): MockDb {
       page_size: 20,
       avatar: null,
     },
+    profileVersion: 1,
     users: [
       {
         user_uuid: me.user_uuid,
@@ -485,6 +489,7 @@ function loadDb(): MockDb {
       }
       if (!db.accessLogs?.length) db.accessLogs = defaultAccessLogs();
       db.profile.nickname ??= null;
+      db.profileVersion ??= 1;
       for (const asset of Object.values(db.assets ?? {})) {
         if (asset.preview_url.startsWith('data:')) {
           objectUrls.set(asset.asset_id, asset.preview_url);
@@ -769,20 +774,26 @@ function sharedItems(db: MockDb, share: ShareItem, path: string, depth: number):
 }
 
 export const mockApi = {
-  async getProfile(): Promise<Profile> {
-    await delay();
-    return loadDb().profile;
-  },
-
-  async updateProfile(patch: Partial<Profile>): Promise<Profile> {
+  async getProfile(): Promise<ProfileDetail> {
     await delay();
     const db = loadDb();
+    return { ...db.profile, etag: String(db.profileVersion ?? 1) };
+  },
+
+  async updateProfile(patch: Partial<Profile>, etag: string | null = null): Promise<ProfileDetail> {
+    await delay();
+    const db = loadDb();
+    const currentEtag = String(db.profileVersion ?? 1);
+    if (etag && etag !== currentEtag) {
+      throw new ApiError(412, '设置已被修改，请刷新', 'PROFILE_CONFLICT');
+    }
     db.profile = { ...db.profile, ...patch };
     if (patch.nickname !== undefined) {
       db.profile.nickname = patch.nickname?.trim() ? patch.nickname.trim() : null;
     }
+    db.profileVersion = (db.profileVersion ?? 1) + 1;
     saveDb(db);
-    return db.profile;
+    return { ...db.profile, etag: String(db.profileVersion) };
   },
 
   async getDirs(params: {

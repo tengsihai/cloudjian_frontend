@@ -4,6 +4,7 @@ import { Dropdown, IconButton, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
 import { Contrast, Database, FileText, Network, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
+import { ApiError } from '../lib/errors';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
 import { LANG_LABEL } from '../lib/i18n';
@@ -32,7 +33,7 @@ if (
 
 export function AppShell() {
   const { session, signOut } = useAuth();
-  const { profile, uiLang, theme, applyTheme, applyLanguage, saveProfile } = usePreferences();
+  const { profile, uiLang, theme, applyTheme, applyLanguage, saveProfile, refreshProfile } = usePreferences();
   const { toast } = useToast();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -105,7 +106,13 @@ export function AppShell() {
       try {
         await saveProfile({ ui_lang: lang });
         toast(t('界面语言已切换为 {lang}', { lang: LANG_LABEL[lang] }));
-      } catch {
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 412) {
+          // 偏好已被其他设备修改：重新拉取服务端值并提示刷新，避免继续用旧 ETag。
+          await refreshProfile().catch(() => undefined);
+          toast(t('设置已被修改，请刷新'), 'error');
+          return;
+        }
         applyLanguage(uiLang);
         toast(t('语言切换失败，请稍后重试'), 'error');
       }
@@ -126,7 +133,12 @@ export function AppShell() {
       applyTheme(next);
       try {
         await saveProfile({ theme: next });
-      } catch {
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 412) {
+          await refreshProfile().catch(() => undefined);
+          toast(t('设置已被修改，请刷新'), 'error');
+          return;
+        }
         toast(t('主题偏好保存失败，本次仅在本机生效'), 'error');
       }
     },

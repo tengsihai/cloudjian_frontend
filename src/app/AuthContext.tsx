@@ -10,7 +10,7 @@ import {
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useCognito, useRealApi } from '../lib/config';
-import { HttpError } from '../lib/http';
+import { ApiError } from '../lib/errors';
 import * as authLib from '../lib/auth';
 import type { AuthSession } from '../lib/auth';
 
@@ -68,10 +68,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await api.getProfile();
       } catch (err) {
-        if (err instanceof HttpError && err.status === 428) {
+        if (err instanceof ApiError && err.status === 428) {
           next = { ...next, mustChangePassword: true };
           authLib.saveSession(next);
-        } else if (err instanceof HttpError && err.status === 401) {
+        } else if (err instanceof ApiError && err.status === 401) {
           // 刚拿到的 Token 仍被判失效：不要落一个僵尸会话
           throw err;
         }
