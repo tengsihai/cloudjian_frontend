@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, IconButton, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
-import { Contrast, Database, FileText, Network, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
+import { Contrast, Database, FileText, Network, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users, Wrench } from 'lucide-react';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { ApiError } from '../lib/errors';
 import { usePaneWidth } from '../lib/usePaneWidth';
@@ -76,6 +76,7 @@ export function AppShell() {
     if (location.pathname.startsWith('/shared')) return 'shared';
     if (location.pathname.startsWith('/graph')) return 'graph';
     if (location.pathname.startsWith('/settings')) return 'settings';
+    if (location.pathname.startsWith('/recovery')) return 'recovery';
     if (location.pathname.startsWith('/admin')) return 'admin';
     return 'notes';
   }, [location.pathname]);
@@ -300,6 +301,19 @@ export function AppShell() {
             >
               <Network size={15} />
               <span className="nav-label">{t('双链图谱')}</span>
+            </Link>
+          </Tooltip>
+          {/* 临时恢复入口：H-13 恢复完成后删除此导航项。 */}
+          <Tooltip title={rail ? t('恢复笔记本（临时）') : undefined}>
+            <Link
+              to="/recovery"
+              className={section === 'recovery' ? 'on' : ''}
+              onClick={(event) => {
+                if (!canNavigate()) event.preventDefault();
+              }}
+            >
+              <Wrench size={15} />
+              <span className="nav-label">{t('恢复笔记本（临时）')}</span>
             </Link>
           </Tooltip>
           {isAdmin && (

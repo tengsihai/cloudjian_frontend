@@ -12,6 +12,7 @@ import { NotesPage } from './pages/NotesPage';
 import { NotebookManagePage } from './pages/NotebookManagePage';
 import { PublicNotePage } from './pages/PublicNotePage';
 import { SettingsPage } from './pages/SettingsPage';
+import { TemporaryRecoveryPage } from './pages/TemporaryRecoveryPage';
 
 export default function App() {
   return (
@@ -33,6 +34,8 @@ export default function App() {
           <Route path="/notebooks/manage" element={<NotebookManagePage />} />
           <Route path="/graph" element={<GraphPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          {/* 临时恢复入口：H-13 恢复完成后删除此路由与页面。 */}
+          <Route path="/recovery" element={<TemporaryRecoveryPage />} />
 
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
