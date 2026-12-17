@@ -3126,6 +3126,133 @@ input[type="checkbox"] {
   border-bottom: 0;
 }
 
+/* ── 笔记大纲 ─────────────────────────────────────────────── */
+.note-outline-fab {
+  position: fixed;
+  right: 24px;
+  top: 50%;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-full);
+  background: var(--elevated);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-pop);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.note-outline-fab:hover {
+  border-color: var(--ink-3);
+  color: var(--ink-1);
+}
+
+.note-outline-fab[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.note-outline-panel {
+  position: fixed;
+  right: 80px;
+  top: 50%;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  max-height: min(60vh, 560px);
+  transform: translateY(-50%);
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-md);
+  background: var(--elevated);
+  color: var(--ink-1);
+  box-shadow: var(--shadow-modal);
+}
+
+.note-outline-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--subtle);
+}
+
+.note-outline-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.note-outline-close {
+  display: grid;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.note-outline-close:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.note-outline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.note-outline-item {
+  display: block;
+  flex: none;
+  width: 100%;
+  padding: 5px 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.note-outline-item:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
+.note-outline-empty {
+  padding: 20px 14px;
+  color: var(--ink-3);
+  font-size: 13px;
+  text-align: center;
+}
+
+.note-outline-fab:focus-visible,
+.note-outline-close:focus-visible,
+.note-outline-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .skeleton {
   height: 14px;
   border-radius: 4px;
