@@ -1740,8 +1740,14 @@ body.pane-resizing {
   line-height: 1;
 }
 
-.md-callout-icon {
+/* 覆盖预览区通用 svg 的 display / margin / height:auto，否则图标会撑高标题并把文字挤偏。 */
+.md-preview .md-callout-icon {
+  display: block;
   flex: none;
+  width: 16px;
+  height: 16px;
+  max-width: none;
+  margin: 0;
 }
 
 .md-preview .md-callout-body > :first-child {
