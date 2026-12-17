@@ -1747,16 +1747,7 @@ export const mockApi = {
       }
     }
     if (input.path) {
-      const path = input.path;
-      const under = (value: string) => value === path || value.startsWith(`${path}/`);
-      const restoredDirs = db.trashedDirs.filter((item) => under(item.path));
-      db.trashedDirs = db.trashedDirs.filter((item) => !under(item.path));
-      for (const dir of restoredDirs) {
-        if (!db.dirs.includes(dir.path)) db.dirs.push(dir.path);
-      }
-      const restoredNotes = db.trashedNotes.filter((item) => under(item.category_path));
-      db.trashedNotes = db.trashedNotes.filter((item) => !under(item.category_path));
-      db.notes.push(...restoredNotes);
+      db.trashedDirs = db.trashedDirs.filter((item) => item.path !== input.path);
     }
     const jobId = uid('job');
     db.jobs.push({
