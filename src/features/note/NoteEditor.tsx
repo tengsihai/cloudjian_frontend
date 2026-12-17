@@ -1005,47 +1005,67 @@ export function NoteEditor({
         tags: snapshot.tags,
       });
       let detail = created.detail;
-      // 创建请求期间可能又输入了内容；补存一次，避免首屏内容落后于编辑器。
-      const after = latestRef.current;
-      if (
-        after.content !== detail.content ||
-        after.title !== detail.title ||
-        after.tags.join('\u0000') !== detail.tags.join('\u0000')
-      ) {
-        const nextTitleAfter = after.title || detail.title;
+      const matchesDetail = (latest: typeof snapshot) =>
+        latest.content === detail.content &&
+        (latest.title || detail.title) === detail.title &&
+        latest.tags.join('\u0000') === detail.tags.join('\u0000');
+      const syncLatest = async (latest: typeof snapshot) => {
+        const nextTitleAfter = latest.title || detail.title;
         try {
           const saved = await api.saveNote(created.note_id, {
             title: nextTitleAfter,
-            content: after.content,
-            tags: after.tags,
+            content: latest.content,
+            tags: latest.tags,
             etag: detail.etag,
           });
           detail = {
             ...detail,
             title: nextTitleAfter,
-            content: after.content,
-            tags: after.tags,
+            content: latest.content,
+            tags: latest.tags,
             etag: saved.etag,
             version: saved.version,
             updated_at: saved.updated_at,
           };
         } catch {
-          detail = { ...detail, title: nextTitleAfter, content: after.content, tags: after.tags };
+          // 补存失败不阻断切换：保留最新内容并继续标脏，稍后自动保存重试。
+          detail = { ...detail, title: nextTitleAfter, content: latest.content, tags: latest.tags };
         }
+      };
+      // 创建请求期间可能又输入了内容；补存直到追上编辑器，避免首屏内容落后。
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const after = latestRef.current;
+        if (matchesDetail(after)) break;
+        await syncLatest(after);
       }
-      removeLocalNote(noteId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['notes'] }),
         queryClient.invalidateQueries({ queryKey: ['dirs'] }),
         queryClient.invalidateQueries({ queryKey: ['shares'] }),
         queryClient.invalidateQueries({ queryKey: ['graph'] }),
       ]);
+      // 等待期间仍可能继续输入：切换前再同步一次，剩余差异交给真实笔记的自动保存。
+      if (!matchesDetail(latestRef.current)) await syncLatest(latestRef.current);
+      const latest = latestRef.current;
+      const synced = matchesDetail(latest);
+      removeLocalNote(noteId);
+      setEtag(detail.etag);
+      setUpdatedAt(detail.updated_at);
+      setVersion(detail.version);
+      if (synced) {
+        setTitle(latest.title || detail.title);
+        setDirty(false);
+        setDraft(null);
+        localStorage.removeItem(draftKey);
+      } else {
+        setDirty(true);
+      }
       // 先把详情写进缓存：编辑器切到真实 id 时直接渲染，不会闪骨架屏。
       queryClient.setQueryData(['note', created.note_id], detail);
       const base = location.pathname.split('/').slice(0, -1).join('/');
       navigate(`${base}/${created.note_id}${location.search}`, {
         replace: true,
-        state: { editNew: true },
+        state: { editNew: true, savedLocalId: noteId },
       });
       return true;
     } catch (err) {
@@ -1083,7 +1103,7 @@ export function NoteEditor({
     // 停顿 3 秒后自动保存；连续输入会不断重置计时，避免保存响应打断输入。
     const id = window.setTimeout(() => void saveRef.current(), 3_000);
     return () => window.clearTimeout(id);
-  }, [loaded, canEdit, dirty, content, title, titleDraft, tags]);
+  }, [loaded, canEdit, dirty, content, title, titleDraft, tags, isLocalNew, noteId]);
 
   useEffect(() => {
     const onVisibility = () => {

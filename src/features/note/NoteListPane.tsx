@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
 import { Input } from 'vitrea-ui/form';
 import type { MenuProps } from '../../ui';
-import { ArrowUpDown, SquareCheck, CloudDownload, Ellipsis, Notebook, NotebookPen, X } from 'lucide-react';
+import { ArrowUpDown, SquareCheck, CloudDownload, Ellipsis, NotebookPen, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { requestNewNote } from '../../lib/events';
 import { downloadUrl, formatDateTime } from '../../lib/format';
@@ -338,7 +338,6 @@ export function NoteListPane({
     <div className="note-list-pane">
       <div className="note-list-head">
         <div className="note-list-title">
-          <Notebook size={14} />
           <b>{baseName(dir) || t('共享笔记本')}</b>
         </div>
         <span className="sp" />
