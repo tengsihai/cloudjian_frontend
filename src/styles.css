@@ -4003,7 +4003,8 @@ input[type="checkbox"] {
   right: 8px;
   z-index: 2;
 }
-.cm-lp-mindmap-hidden {
+/* 优先级需高于 CodeMirror 基础主题的 .cm-line { display: block }，否则折叠行仍占行高。 */
+.md-cm .cm-line.cm-lp-mindmap-hidden {
   display: none;
 }
 
@@ -4354,7 +4355,7 @@ input[type="checkbox"] {
   font-size: var(--text-caption);
 }
 
-.cm-lp-embed-hidden {
+.md-cm .cm-line.cm-lp-embed-hidden {
   display: none;
 }
 
@@ -4518,8 +4519,8 @@ input[type="checkbox"] {
   overflow-x: auto;
 }
 
-.cm-lp-math-hidden,
-.cm-lp-mermaid-hidden {
+.md-cm .cm-line.cm-lp-math-hidden,
+.md-cm .cm-line.cm-lp-mermaid-hidden {
   display: none;
 }
 
