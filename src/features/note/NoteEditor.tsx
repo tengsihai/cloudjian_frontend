@@ -32,7 +32,7 @@ import {
 } from '../../lib/mindmap';
 import { formatDateTime, downloadUrl, titleFromMarkdown } from '../../lib/format';
 import { clampImageWidth, parseImageSrc, replaceImageWidthInMarkdown, rewriteImageMarkdownWidth } from '../../lib/imageSize';
-import { renderMarkdown } from '../../lib/markdown';
+import { extractOutlineHeadings, renderMarkdown, type OutlineHeading } from '../../lib/markdown';
 import { patchPreviewHtml } from '../../lib/previewPatch';
 import { hydrateMermaid } from '../../lib/mermaid';
 import { backlinks, resolveWikiLink } from '../../lib/wikiLinks';
@@ -53,6 +53,7 @@ import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
 import { FileDrawer } from './FileDrawer';
 import { NoteBacklinksFooter } from './NoteBacklinksFooter';
+import { NoteOutline } from './NoteOutline';
 import { EmbedDialog } from './EmbedDialog';
 import { BacklinksDrawer } from './BacklinksDrawer';
 import { FindPopover } from './FindPopover';
@@ -234,6 +235,7 @@ export function NoteEditor({
   const [fileOpen, setFileOpen] = useState(false);
   const [embedKind, setEmbedKind] = useState<EmbedKind | null>(null);
   const [backlinksOpen, setBacklinksOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const [mindMapOpen, setMindMapOpen] = useState(false);
   const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
   const openMindmapRef = useRef<(source?: string, index?: number) => void>(() => {});
@@ -468,6 +470,29 @@ export function NoteEditor({
 
   const previewText = mode === 'split' ? previewSource : content;
   const showPreviewHtml = mode === 'preview' || mode === 'split' || !canEdit;
+  // 大纲跟随当前可见正文：分屏 / 预览与预览 DOM 同源，编辑模式跟随编辑器内容。
+  const outlineInput = showPreviewHtml ? previewText : content;
+  const [outlineSource, setOutlineSource] = useState(outlineInput);
+  useEffect(() => {
+    if (!outlineOpen) return undefined;
+    // 输入时短暂防抖，避免大文档逐字跑完整 Markdown 词法分析。
+    const id = window.setTimeout(() => setOutlineSource(outlineInput), 180);
+    return () => window.clearTimeout(id);
+  }, [outlineInput, outlineOpen]);
+  const outlineHeadings = useMemo(
+    () => (outlineOpen ? extractOutlineHeadings(outlineSource) : []),
+    [outlineOpen, outlineSource],
+  );
+  const closeOutline = useCallback(() => setOutlineOpen(false), []);
+  const toggleOutline = useCallback(() => {
+    if (outlineOpen) {
+      setOutlineOpen(false);
+      return;
+    }
+    setOutlineSource(outlineInput);
+    setOutlineOpen(true);
+  }, [outlineInput, outlineOpen]);
+
   const previewHtml = useMemo(
     () => (showPreviewHtml ? renderMarkdown(previewText || t('_还没有内容_')) : ''),
     [showPreviewHtml, previewText, t],
@@ -1338,6 +1363,75 @@ export function NoteEditor({
 
   const showEdit = mode !== 'preview' && canEdit;
   const showPreview = mode === 'preview' || mode === 'split' || !canEdit;
+
+  function scrollPreviewToHeading(heading: OutlineHeading, index: number) {
+    const root = previewRef.current;
+    if (!root) return;
+    const candidates = Array.from(root.children).filter(
+      (child): child is HTMLElement => /^H[1-6]$/.test(child.tagName),
+    );
+    const normalize = (value: string) => value.replace(/\s+/g, ' ').trim();
+    const expected = normalize(heading.text);
+    const matches = (element: HTMLElement) =>
+      Number(element.tagName.slice(1)) === heading.level &&
+      (!expected || normalize(element.textContent ?? '') === expected);
+    const direct = candidates[index] ?? null;
+    let target = direct && matches(direct) ? direct : null;
+    if (!target) {
+      // 原始 HTML 标题等不在大纲里的顶层标题会导致序号偏移，按级别 + 文本就近匹配。
+      let bestDistance = Infinity;
+      for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex += 1) {
+        const candidate = candidates[candidateIndex];
+        if (!matches(candidate)) continue;
+        const distance = Math.abs(candidateIndex - index);
+        if (distance < bestDistance) {
+          target = candidate;
+          bestDistance = distance;
+        }
+      }
+    }
+    target = target ?? direct;
+    if (!target) return;
+    const preview = root.parentElement;
+    if (preview && preview.classList.contains('md-preview') && preview.scrollHeight > preview.clientHeight + 1) {
+      const top =
+        target.getBoundingClientRect().top - preview.getBoundingClientRect().top + preview.scrollTop - 16;
+      preview.scrollTo({ top: Math.max(0, top) });
+      return;
+    }
+    const scroller = root.closest<HTMLElement>('.editor-scroll');
+    if (!scroller) {
+      target.scrollIntoView({ block: 'start' });
+      return;
+    }
+    const titleBar = scroller.querySelector<HTMLElement>('.editor-title-bar');
+    const sticky = scroller.querySelector<HTMLElement>('.editor-sticky');
+    const offset =
+      (titleBar?.getBoundingClientRect().height ?? 48) +
+      (sticky?.getBoundingClientRect().height ?? 0) +
+      16;
+    const top =
+      target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - offset;
+    scroller.scrollTo({ top: Math.max(0, top) });
+  }
+
+  function moveEditorToHeading(line: number) {
+    const view = viewRef.current;
+    if (!view) return;
+    const docLine = view.state.doc.line(Math.min(Math.max(1, line), view.state.doc.lines));
+    const prefix = mode === 'wysiwyg' ? /^ {0,3}#{1,6}(?:[ \t]+)?/.exec(docLine.text)?.[0].length ?? 0 : 0;
+    view.dispatch({
+      selection: { anchor: docLine.from + prefix },
+      effects: EditorView.scrollIntoView(docLine.from, { y: 'center' }),
+    });
+    view.focus();
+  }
+
+  function jumpToOutlineHeading(heading: OutlineHeading, index: number) {
+    if (showPreview) scrollPreviewToHeading(heading, index);
+    if (showEdit) moveEditorToHeading(heading.line);
+  }
+
   const changeMode = (next: ViewMode) => {
     // 切入分屏时立刻同步当前正文，避免等 200ms 防抖期间显示旧预览或空白。
     if (next === 'split') setPreviewSource(latestRef.current.content);
@@ -1619,6 +1713,14 @@ export function NoteEditor({
           )}
         </div>
       </div>
+
+      <NoteOutline
+        open={outlineOpen}
+        headings={outlineHeadings}
+        onToggle={toggleOutline}
+        onClose={closeOutline}
+        onJump={jumpToOutlineHeading}
+      />
 
       {activeImage && canEdit && (
         <div
