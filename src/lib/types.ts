@@ -28,6 +28,11 @@ export interface Profile {
   page_size: 20 | 50 | 100;
 }
 
+/** GET /profile 的返回：服务端已有 profile 时带 ETag；未初始化时为 null。 */
+export interface ProfileDetail extends Profile {
+  etag: string | null;
+}
+
 export interface SessionUser {
   user_uuid: string;
   username: string;

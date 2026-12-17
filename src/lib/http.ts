@@ -1,16 +1,7 @@
 import { API_BASE } from './config';
 import { getAccessTokenAsync, onPasswordChangeRequired, onUnauthorized, recoverSession } from './auth';
+import { ApiError } from './errors';
 import { localizeVars } from './i18n';
-
-export class HttpError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = 'HttpError';
-    this.status = status;
-  }
-}
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 
@@ -86,7 +77,9 @@ export async function request<T>(
     const envelope = payload as { error_message?: string; message?: string } | null;
     const message =
       envelope?.error_message ?? envelope?.message ?? localizeVars('请求失败（{status}）', { status: response.status });
-    throw new HttpError(response.status, message);
+    // 错误码不随响应下发（见 04-接口文档），code 仅保留自行构造错误的 mock 使用；
+    // body / etag 原样保留，调用方仍按 status + error_message 处理。
+    throw new ApiError(response.status, message, undefined, payload, response.headers.get('etag'));
   }
 
   const envelope = payload as { statuscode?: number; body?: T } | null;

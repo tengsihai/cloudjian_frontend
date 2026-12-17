@@ -151,6 +151,18 @@ interface DraftPayload {
   at: number;
 }
 
+interface SaveFailure {
+  status: number | null;
+  message: string;
+}
+
+function toSaveFailure(err: unknown): SaveFailure {
+  return {
+    status: err instanceof ApiError ? err.status : null,
+    message: errorText(err),
+  };
+}
+
 export function NoteEditor({
   noteId,
   onDirtyChange,
@@ -195,7 +207,7 @@ export function NoteEditor({
   const [version, setVersion] = useState(cachedNote?.version ?? 1);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<SaveFailure | null>(null);
   // 打开笔记先进入预览；新建笔记首次打开则直接进编辑，点右上角也可切换。
   const [mode, setMode] = useState<ViewMode>(openInEditorRef.current ? 'wysiwyg' : 'preview');
   const [findOpen, setFindOpen] = useState(false);
@@ -771,12 +783,15 @@ export function NoteEditor({
     setDirty(true);
     try {
       if (etag) {
-        const ok = await commit({
-          title: documentTitle(next),
-          content: next,
-          tags,
-          etag,
-        });
+        const ok = await commit(
+          {
+            title: documentTitle(next),
+            content: next,
+            tags,
+            etag,
+          },
+          true,
+        );
         if (ok && assetId && isOwner) {
           try {
             await api.deleteAsset(assetId);
@@ -869,12 +884,15 @@ export function NoteEditor({
     setConflict(fresh);
   }
 
-  async function commit(input: {
-    title: string;
-    content: string;
-    tags: string[];
-    etag: string;
-  }): Promise<boolean> {
+  async function commit(
+    input: {
+      title: string;
+      content: string;
+      tags: string[];
+      etag: string;
+    },
+    manual = false,
+  ): Promise<boolean> {
     setSaving(true);
     setSaveError(null);
     try {
@@ -920,12 +938,22 @@ export function NoteEditor({
       return true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 412) {
-        await refetchServer();
+        try {
+          await refetchServer();
+        } catch (refreshErr) {
+          const failure = toSaveFailure(refreshErr);
+          setSaveError(failure);
+          persistDraftNow();
+          if (manual) toast(t('保存失败：{msg}', { msg: failure.message }), 'error');
+        }
         return false;
       }
-      setSaveError(errorText(err));
+      const failure = toSaveFailure(err);
+      // 409 资源忙时暂缓自动保存（saveNow 按 status 判断）；其他失败保留草稿，
+      // 下次输入 / 网络恢复 / 手动重试继续保存。413 内容不丢且不标记已保存。
+      setSaveError(failure);
       persistDraftNow();
-      toast(t('保存失败：{msg}', { msg: errorText(err) }), 'error');
+      if (manual) toast(t('保存失败：{msg}', { msg: failure.message }), 'error');
       return false;
     } finally {
       setSaving(false);
@@ -983,7 +1011,7 @@ export function NoteEditor({
     }
   }
 
-  async function saveLocal(): Promise<boolean> {
+  async function saveLocal(manual = false): Promise<boolean> {
     if (!localMeta || saving) return false;
     const nextTitle = (titleDraft ?? title).trim();
     persistLocalDraft();
@@ -1069,20 +1097,25 @@ export function NoteEditor({
       });
       return true;
     } catch (err) {
-      setSaveError(errorText(err));
-      toast(t('保存失败：{msg}', { msg: errorText(err) }), 'error');
+      const failure = toSaveFailure(err);
+      setSaveError(failure);
+      persistLocalDraft();
+      if (manual) toast(t('保存失败：{msg}', { msg: failure.message }), 'error');
       return false;
     } finally {
       setSaving(false);
     }
   }
 
-  async function saveNow(): Promise<boolean> {
+  async function saveNow(options: { manual?: boolean } = {}): Promise<boolean> {
     if (saving) return false;
-    if (isLocalNew) return saveLocal();
+    if (conflict) return false;
+    // 409 暂缓自动保存；手动保存 / 重试仍允许立即试探。
+    if (!options.manual && saveError?.status === 409) return false;
+    if (isLocalNew) return saveLocal(options.manual);
     if (!etag || !canEdit) return false;
     if (!dirty) return true;
-    return commit({ title: documentTitle(), content, tags, etag });
+    return commit({ title: documentTitle(), content, tags, etag }, options.manual);
   }
 
   const saveRef = useRef(saveNow);
@@ -1098,12 +1131,14 @@ export function NoteEditor({
     return () => window.removeEventListener('cloudjian:save', handler);
   }, []);
 
+  const autoSavePaused = saveError?.status === 409;
+
   useEffect(() => {
-    if (!loaded || !canEdit || !dirty) return undefined;
+    if (!loaded || !canEdit || !dirty || conflict || autoSavePaused) return undefined;
     // 停顿 3 秒后自动保存；连续输入会不断重置计时，避免保存响应打断输入。
     const id = window.setTimeout(() => void saveRef.current(), 3_000);
     return () => window.clearTimeout(id);
-  }, [loaded, canEdit, dirty, content, title, titleDraft, tags, isLocalNew, noteId]);
+  }, [loaded, canEdit, dirty, conflict, autoSavePaused, content, title, titleDraft, tags, isLocalNew, noteId]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -1140,7 +1175,7 @@ export function NoteEditor({
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         // 只有手动保存才提示，避免自动保存频繁打断写作。
-        void saveRef.current().then((ok) => {
+        void saveRef.current({ manual: true }).then((ok) => {
           if (ok) toast(t('保存成功'));
         });
       }
@@ -1152,18 +1187,21 @@ export function NoteEditor({
   async function applyMerged(merged: string) {
     if (!conflict) return;
     const mergedTitle = documentTitle(merged);
-    const ok = await commit({
-      title: mergedTitle,
-      content: merged,
-      tags,
-      etag: conflict.etag,
-    });
+    const ok = await commit(
+      {
+        title: mergedTitle,
+        content: merged,
+        tags,
+        etag: conflict.etag,
+      },
+      true,
+    );
     if (ok) setConflict(null);
   }
 
   async function overwriteServer() {
     if (!conflict) return;
-    const ok = await commit({ title: documentTitle(), content, tags, etag: conflict.etag });
+    const ok = await commit({ title: documentTitle(), content, tags, etag: conflict.etag }, true);
     if (ok) setConflict(null);
   }
 
@@ -1572,7 +1610,17 @@ export function NoteEditor({
 
           {saveError && (
             <div className="banner error" style={{ margin: '12px 0', borderRadius: 'var(--r-sm)', border: 0 }}>
-              {saveError}
+              <span>{saveError.message}</span>
+              <span className="sp" />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={saving}
+                onClick={() => void saveRef.current({ manual: true })}
+              >
+                {saving ? t('保存中…') : t('重试')}
+              </Button>
             </div>
           )}
 
