@@ -226,8 +226,10 @@ const en: Dict = {
   '恢复': 'Restore',
   '丢弃': 'Discard',
   '笔记已移入回收站': 'Note moved to Trash',
-  '「{title}」会移入回收站，30 天后自动清理。共享给其他成员的内容也会同步失效。':
-    '“{title}” will be moved to Trash and permanently deleted after 30 days. Shares to other members will also be revoked.',
+  '「{title}」会移入回收站，14 天后自动清理。':
+    '“{title}” will be moved to Trash and permanently deleted after 14 days.',
+  '「{title}」会移入回收站，14 天后自动清理。共享给其他成员的内容也会同步失效。':
+    '“{title}” will be moved to Trash and permanently deleted after 14 days. Shares to other members will also be revoked.',
   '共享为只读，服务端会拒绝任何写操作。':
     'This share is read-only; the server rejects all writes.',
 
@@ -494,8 +496,10 @@ const ja: Dict = {
   '恢复': '復元',
   '丢弃': '破棄',
   '笔记已移入回收站': 'ノートをゴミ箱に移動しました',
-  '「{title}」会移入回收站，30 天后自动清理。共享给其他成员的内容也会同步失效。':
-    '「{title}」はゴミ箱に移動し、30 日後に完全削除されます。他のメンバーへの共有も解除されます。',
+  '「{title}」会移入回收站，14 天后自动清理。':
+    '「{title}」はゴミ箱に移動し、14 日後に完全削除されます。',
+  '「{title}」会移入回收站，14 天后自动清理。共享给其他成员的内容也会同步失效。':
+    '「{title}」はゴミ箱に移動し、14 日後に完全削除されます。他のメンバーへの共有も解除されます。',
   '共享为只读，服务端会拒绝任何写操作。':
     'この共有は読み取り専用です。書き込みはサーバー側で拒否されます。',
 
@@ -889,12 +893,8 @@ const enExtra: Dict = {
   '批量选择': 'Batch select',
   '已选 {count} 项': '{count} selected',
   '彻底删除': 'Delete permanently',
-  '内容保留 30 天，到期自动清理。':
-    'Items are kept for 30 days and then cleaned up automatically.',
   '清空回收站': 'Empty trash',
   '约 {days} 天后清理': 'Cleans up in about {days} days',
-  '删除的笔记和笔记本会在这里保留 30 天。':
-    'Deleted notes and notebooks are kept here for 30 days.',
   '笔记本': 'Notebook',
   '删除于 {time}': 'Deleted {time}',
   '原路径': 'Original path',
@@ -1459,12 +1459,8 @@ const jaExtra: Dict = {
   '批量选择': '一括選択',
   '已选 {count} 项': '{count} 件選択中',
   '彻底删除': '完全削除',
-  '内容保留 30 天，到期自动清理。':
-    '内容は 30 日間保持され、期限後に自動削除されます。',
   '清空回收站': 'ゴミ箱を空にする',
   '约 {days} 天后清理': '約 {days} 日後に削除',
-  '删除的笔记和笔记本会在这里保留 30 天。':
-    '削除したノートとノートブックはここに 30 日間保持されます。',
   '笔记本': 'ノートブック',
   '删除于 {time}': '{time} に削除',
   '原路径': '元のパス',

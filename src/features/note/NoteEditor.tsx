@@ -2081,7 +2081,7 @@ export function NoteEditor({
       <ConfirmDialog
         open={confirmDelete}
         title={t('删除笔记')}
-        body={t('「{title}」会移入回收站，30 天后自动清理。共享给其他成员的内容也会同步失效。', { title: displayTitle })}
+        body={t('「{title}」会移入回收站，14 天后自动清理。共享给其他成员的内容也会同步失效。', { title: displayTitle })}
         confirmText={t('删除')}
         busy={deleting}
         onClose={() => setConfirmDelete(false)}
