@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useBlocker, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button, SelectField, Table, Tooltip } from '../ui';
 import { Input } from 'vitrea-ui/form';
@@ -14,6 +14,8 @@ import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
 import { errorText, useToast } from '../app/ToastContext';
 import { fileToAvatar } from '../lib/avatar';
+import { getSession } from '../lib/auth';
+import { ConfirmDialog } from '../components/Overlays';
 
 type Tab = 'general' | 'editor' | 'security';
 
@@ -52,6 +54,7 @@ export function SettingsPage() {
   const [conflict, setConflict] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const dirtyRef = useRef(false);
+  const bypassBlockRef = useRef(false);
   const savedThemeRef = useRef<Theme>(profile.theme);
   const savedLangRef = useRef(profile.ui_lang);
 
@@ -69,6 +72,18 @@ export function SettingsPage() {
 
   const dirty = !sameProfile(draft, profile);
   dirtyRef.current = dirty;
+
+  // 站内路由切换（侧栏链接、浏览器前进/后退、代码 navigate）统一拦截；
+  // 关闭/刷新标签页仍由下面的 beforeunload 处理。
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    // 已退出登录（主动登出 / 401 / 改密）时不再拦截，否则会被卡在设置页。
+    // 直接读本地会话而不是组件里的 session：登出时 RequireAuth 的跳转可能先于本组件重渲染。
+    if (bypassBlockRef.current || !dirty || !getSession()) return false;
+    return (
+      currentLocation.pathname !== nextLocation.pathname ||
+      currentLocation.search !== nextLocation.search
+    );
+  });
 
   useEffect(() => {
     if (!dirty) return undefined;
@@ -333,6 +348,8 @@ export function SettingsPage() {
           {tab === 'security' && (
             <SecuritySettings
               onPasswordDone={async () => {
+                // 改密成功即登出回登录页，不再弹未保存修改确认。
+                bypassBlockRef.current = true;
                 toast(t('密码已修改，请重新登录'));
                 signOut();
                 navigate('/login', { replace: true });
@@ -341,6 +358,15 @@ export function SettingsPage() {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        title={t('离开页面')}
+        body={t('当前页面有未保存的修改，离开后修改将丢失。确定离开吗？')}
+        confirmText={t('离开')}
+        onConfirm={() => blocker.proceed?.()}
+        onClose={() => blocker.reset?.()}
+      />
     </div>
   );
 }

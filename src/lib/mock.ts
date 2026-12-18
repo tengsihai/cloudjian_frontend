@@ -405,6 +405,7 @@ function seed(): MockDb {
         created_at: T - 120 * DAY,
         last_login_at: T - HOUR,
         last_login_ip: '203.0.113.10',
+        last_login_region: '日本 · 东京',
       },
       {
         user_uuid: 'u-li',
@@ -415,6 +416,7 @@ function seed(): MockDb {
         created_at: T - 90 * DAY,
         last_login_at: T - 3 * HOUR,
         last_login_ip: '198.51.100.24',
+        last_login_region: '中国 · 上海',
       },
       {
         user_uuid: 'u-wang',
@@ -425,6 +427,7 @@ function seed(): MockDb {
         created_at: T - 60 * DAY,
         last_login_at: T - DAY,
         last_login_ip: '192.0.2.33',
+        last_login_region: '中国 · 北京',
       },
       {
         user_uuid: 'u-chen',
@@ -435,6 +438,7 @@ function seed(): MockDb {
         created_at: T - 45 * DAY,
         last_login_at: T - 20 * DAY,
         last_login_ip: '198.51.100.77',
+        last_login_region: '中国 · 上海',
       },
       {
         user_uuid: 'u-zhao',
@@ -445,6 +449,7 @@ function seed(): MockDb {
         created_at: T - 30 * DAY,
         last_login_at: T - 6 * DAY,
         last_login_ip: '203.0.113.88',
+        last_login_region: '日本 · 东京',
         progress: { done: 3, total: 8 },
       },
     ],
@@ -936,6 +941,7 @@ export const mockApi = {
     include?: 'snippet';
     sort?: 'updated' | 'created' | 'title';
     sort_dir?: 'asc' | 'desc';
+    locale?: 'zh-CN' | 'en' | 'ja';
     tag?: string;
     page?: number;
     page_size?: number;
@@ -972,7 +978,7 @@ export const mockApi = {
         entries.push({ item, share: null });
       }
     }
-    const collator = new Intl.Collator(db.profile.ui_lang);
+    const collator = new Intl.Collator(params.locale ?? db.profile.ui_lang);
     entries.sort((a, b) => {
       const value =
         sort === 'title'
@@ -1839,6 +1845,7 @@ export const mockApi = {
       created_at: Date.now(),
       last_login_at: null,
       last_login_ip: null,
+      last_login_region: null,
     };
     db.users.push(user);
     saveDb(db);

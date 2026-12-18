@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Dropdown, IconButton, SelectField, Table, Tooltip } from '../ui';
 import { Input } from 'vitrea-ui/form';
@@ -6,8 +7,8 @@ import type { MenuProps, TableColumnsType } from '../ui';
 import { Ellipsis, Search, Plus } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatDateTime, percent } from '../lib/format';
-import { regionOfIp } from '../lib/ipLocation';
 import type { AdminUser } from '../lib/types';
+import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
 import { useTaskCenter } from '../app/TaskCenter';
@@ -34,13 +35,15 @@ export function AdminUsersPage() {
   const { toast } = useToast();
   const { t } = useI18n();
   const { track } = useTaskCenter();
+  const { session, signOut } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
-  const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
+  const [resetTarget, setResetTarget] = useState<(AdminUser & { new_password?: string | null }) | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -56,7 +59,9 @@ export function AdminUsersPage() {
   const users = useQuery({
     queryKey: ['admin-users', query, status, page],
     queryFn: () => api.getAdminUsers({ q: query || undefined, status: status || undefined, page, page_size: 20 }),
-    refetchInterval: 4000,
+    // 重置密码弹窗打开时暂停轮询：重置自己后旧会话立即失效，避免弹窗里的
+    // 一次性新密码还没复制就被 401 重定向冲掉。
+    refetchInterval: resetTarget ? false : 4000,
   });
 
   const patch = useMutation({
@@ -71,8 +76,22 @@ export function AdminUsersPage() {
 
   const reset = useMutation({
     mutationFn: ({ uuid, password }: { uuid: string; password?: string }) => api.resetPassword(uuid, password),
-    onSuccess: (result) => {
-      setResetTarget((prev) => (prev ? { ...prev, new_password: result.new_password } : prev));
+    onSuccess: (result, variables) => {
+      const isSelf = variables.uuid === session?.user.user_uuid;
+      if (result.new_password) {
+        // 服务端生成的密码只返回一次：留在弹窗里展示并允许复制。
+        setResetTarget((prev) => (prev ? { ...prev, new_password: result.new_password } : prev));
+        return;
+      }
+      // 管理员自带新密码时 new_password 为 null：关闭弹窗并给出明确成功反馈。
+      setResetTarget(null);
+      toast(t(isSelf ? '密码已重置，请重新登录' : '密码已重置'));
+      if (isSelf) {
+        signOut();
+        navigate('/login', { replace: true });
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
     onError: (err) => toast(t('重置失败：{msg}', { msg: errorText(err) }), 'error'),
   });
@@ -180,8 +199,8 @@ export function AdminUsersPage() {
       title: t('登录地点'),
       dataIndex: 'last_login_region',
       width: 150,
-      render: (_value: string | null | undefined, row) => (
-        <span className="caption">{row.last_login_ip ? row.last_login_region ?? regionOfIp(row.last_login_ip) : '—'}</span>
+      render: (value: string | null | undefined) => (
+        <span className="caption">{value?.trim() ? value : '—'}</span>
       ),
     },
     {
@@ -284,8 +303,18 @@ export function AdminUsersPage() {
         user={resetTarget}
         busy={reset.isPending}
         onClose={() => {
+          const closed = resetTarget;
           setResetTarget(null);
           reset.reset();
+          if (!closed?.new_password) return;
+          if (closed.user_uuid === session?.user.user_uuid) {
+            // 重置自己的密码后旧会话已失效，关闭一次性密码弹窗后回登录页。
+            toast(t('密码已重置，请重新登录'));
+            signOut();
+            navigate('/login', { replace: true });
+            return;
+          }
+          void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
         }}
         onSubmit={(password) => resetTarget && reset.mutate({ uuid: resetTarget.user_uuid, password })}
       />

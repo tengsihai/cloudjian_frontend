@@ -30,7 +30,7 @@ interface PreferencesContextValue {
   profile: Profile;
   loaded: boolean;
   uiLang: UiLang;
-  /** 用户选择的外观偏好（可能是 system）。 */
+  /** 用户选择的外观偏好（可能是 system）；包含设置页未保存的即时预览。 */
   theme: Theme;
   /** 实际渲染的浅色 / 暗色，system 已按系统外观解析。 */
   resolvedTheme: 'light' | 'dark';
@@ -68,12 +68,15 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [systemDark, setSystemDark] = useState(systemPrefersDark);
   const [loaded, setLoaded] = useState(false);
   const [previewLang, setPreviewLang] = useState<UiLang | null>(null);
+  // 主题同样先即时预览，不直接改 profile，否则设置页的「已保存」基线会跟着变，
+  // 脏值判断失效（未保存的主题变更无法保存，离开时也不会提示）。
+  const [previewTheme, setPreviewTheme] = useState<Theme | null>(null);
   // 偏好使用 ETag / If-Match 乐观锁；保存在 ref 中，避免连续/并发保存拿到过期闭包值。
   const profileEtagRef = useRef<string | null>(null);
 
   const applyTheme = useCallback((theme: Theme) => {
     localStorage.setItem(THEME_KEY, theme);
-    setProfile((prev) => (prev.theme === theme ? prev : { ...prev, theme }));
+    setPreviewTheme(theme);
   }, []);
 
   const applyLanguage = useCallback((lang: UiLang) => {
@@ -87,6 +90,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     profileEtagRef.current = etag;
     setProfile(next);
     setPreviewLang(null);
+    setPreviewTheme(null);
     document.documentElement.lang = next.ui_lang;
     localStorage.setItem(THEME_KEY, next.theme);
     return next;
@@ -101,13 +105,15 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       await fetchProfile();
     } catch {
       profileEtagRef.current = null;
+      setPreviewTheme(null);
       setProfile((prev) => ({ ...prev, theme: readStoredTheme() }));
     } finally {
       setLoaded(true);
     }
   }, [fetchProfile]);
 
-  const resolvedTheme = resolveTheme(profile.theme, systemDark);
+  const theme = previewTheme ?? profile.theme;
+  const resolvedTheme = resolveTheme(theme, systemDark);
 
   // system 偏好要跟随系统外观实时变化；显式选择 light / dark 时不受影响。
   useEffect(() => {
@@ -129,6 +135,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     } else {
       setLoaded(false);
       setPreviewLang(null);
+      setPreviewTheme(null);
       profileEtagRef.current = null;
       document.documentElement.lang = DEFAULT_PROFILE.ui_lang;
       setProfile((prev) => ({ ...DEFAULT_PROFILE, theme: prev.theme }));
@@ -142,15 +149,18 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       const next = normalizeProfile(raw);
       profileEtagRef.current = etag;
       setProfile(next);
-      if (patch.theme) applyTheme(next.theme);
       // 落库成功后以服务端值为准，撤掉即时预览
+      if (patch.theme) {
+        localStorage.setItem(THEME_KEY, next.theme);
+        setPreviewTheme(null);
+      }
       if (patch.ui_lang) {
         setPreviewLang(null);
         document.documentElement.lang = next.ui_lang;
       }
       return next;
     },
-    [applyTheme],
+    [],
   );
 
   const uiLang = previewLang ?? profile.ui_lang;
@@ -165,14 +175,14 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       profile,
       loaded,
       uiLang,
-      theme: profile.theme,
+      theme,
       resolvedTheme,
       applyTheme,
       applyLanguage,
       saveProfile,
       refreshProfile: fetchProfile,
     }),
-    [profile, loaded, uiLang, resolvedTheme, applyTheme, applyLanguage, saveProfile, fetchProfile],
+    [profile, loaded, uiLang, theme, resolvedTheme, applyTheme, applyLanguage, saveProfile, fetchProfile],
   );
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { Check, Circle } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
 import { useI18n } from '../app/useI18n';
 import { Input } from 'vitrea-ui/form';
 import { Button } from '../ui';
-import { validatePassword } from '../lib/auth';
 
 /**
  * 首登 / 管理员重置密码后的强制改密页。
@@ -25,9 +25,15 @@ export function ChangePasswordPage() {
   if (done) return <Navigate to="/login?changed=1" replace />;
   if (!session) return <Navigate to="/login" replace />;
 
-  const policyError = password ? validatePassword(password, t) : null;
+  const rules = {
+    length: password.length >= 8 && password.length <= 20,
+    upper: /[A-Z]/.test(password),
+    lower: /[a-z]/.test(password),
+    digit: /\d/.test(password),
+  };
+  const policyOk = rules.length && rules.upper && rules.lower && rules.digit;
   const mismatch = confirm.length > 0 && confirm !== password;
-  const canSubmit = !busy && !!previous && !policyError && !mismatch && password.length > 0 && confirm.length > 0;
+  const canSubmit = !busy && !!previous && policyOk && !mismatch && password.length > 0 && confirm.length > 0;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -91,12 +97,12 @@ export function ChangePasswordPage() {
               hidePasswordLabel={t('隐藏')}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <p className="caption" style={{ marginTop: 6 }}>
-              {t('8–20 位，需包含大写字母、小写字母和数字。')}
-            </p>
-            {policyError && password.length > 0 && (
-              <p className="caption" style={{ color: 'var(--danger, #c0392b)', marginTop: 4 }}>{policyError}</p>
-            )}
+            <ul style={{ listStyle: 'none', marginTop: 8, display: 'grid', gap: 4 }}>
+              <Rule ok={rules.length}>{t('8–20 位')}</Rule>
+              <Rule ok={rules.upper}>{t('包含大写字母')}</Rule>
+              <Rule ok={rules.lower}>{t('包含小写字母')}</Rule>
+              <Rule ok={rules.digit}>{t('包含数字')}</Rule>
+            </ul>
           </div>
 
           <div className="form-row" style={{ marginBottom: 22 }}>
@@ -124,5 +130,14 @@ export function ChangePasswordPage() {
           <div className="login-hint">{t('改密前不能进入任何业务页面，也不能跳过。')}</div>
         </form>
     </div>
+  );
+}
+
+function Rule({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  return (
+    <li className="caption rule" style={{ color: ok ? 'var(--success-ink)' : 'var(--ink-3)' }}>
+      {ok ? <Check size={13} aria-hidden /> : <Circle size={13} aria-hidden />}
+      <span>{children}</span>
+    </li>
   );
 }

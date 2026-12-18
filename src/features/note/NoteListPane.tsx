@@ -87,21 +87,27 @@ export function NoteListPane({
   }, [scope, dir, shareId]);
 
   const notes = useQuery({
-    queryKey: ['notes', 'pane', scope, dir, shareId, sort, sortDir],
-    queryFn: () =>
-      scope === 'shared'
+    queryKey: ['notes', 'pane', scope, dir, shareId, sort, sortDir, uiLang],
+    queryFn: () => {
+      const apiSortValue = apiSort(sort);
+      // sort=title 时按 FE01 约定带 locale=ui_lang（服务端定序不依赖 locale，保留兼容）。
+      const locale = apiSortValue === 'title' ? uiLang : undefined;
+      return scope === 'shared'
         ? api.getNotes({
             scope: 'shared',
-            sort: apiSort(sort),
+            sort: apiSortValue,
             sort_dir: sortDir,
+            locale,
             page_size: 100,
           })
         : api.getNotes({
             category_path: dir,
-            sort: apiSort(sort),
+            sort: apiSortValue,
             sort_dir: sortDir,
+            locale,
             page_size: 100,
-          }),
+          });
+    },
   });
 
   const items = (notes.data?.items ?? []).filter((item) => {
