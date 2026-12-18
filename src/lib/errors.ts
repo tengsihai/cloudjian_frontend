@@ -25,3 +25,18 @@ export class ApiError extends Error {
     this.etag = etag;
   }
 }
+
+/**
+ * 403 ACCOUNT_DISABLED（账号禁用 / 删除中）的识别。
+ * 真实接口不随响应下发错误码，只能按错误文案识别；mock 构造的 ApiError 另带 code。
+ */
+export function isAccountDisabledError(
+  status: number,
+  message?: string | null,
+  code?: string | null,
+): boolean {
+  if (status !== 403) return false;
+  if (code === 'ACCOUNT_DISABLED') return true;
+  const text = message ?? '';
+  return text.includes('账号已禁用') || text.includes('账号已删除') || text.includes('账号状态已变更');
+}

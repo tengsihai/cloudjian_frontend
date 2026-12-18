@@ -3,10 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Dropdown, IconButton, Tooltip } from '../../ui';
 import type { MenuProps } from '../../ui';
-import { Ellipsis, FileText, List, Notebook, Plus, LayoutGrid } from 'lucide-react';
+import { Ellipsis, FileText, List, Notebook, Plus, LayoutGrid, UserRound } from 'lucide-react';
 import { api } from '../../lib/api';
 import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
+import { sharedLocation } from '../../lib/paths';
 import type { NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
@@ -23,6 +24,12 @@ const VIEW_KEY = 'cloudjian.home.view';
 /** 桌面端默认进入列表：Apple Notes 的打开方式，而不是仪表盘卡片墙。 */
 function readView(): HomeView {
   return localStorage.getItem(VIEW_KEY) === 'card' ? 'card' : 'list';
+}
+
+/** 入口位置：自己的笔记用 notebook 路径；共享条目只用 relative_path + share_root_name。 */
+function noteLocation(item: NoteSummary, t: (zh: string) => string) {
+  if (item.level === 'owner') return item.category_path || t('未分类');
+  return sharedLocation(item.relative_path, item.share_root_name, t('共享笔记')) || t('未分类');
 }
 
 /** 初始页：最近 / 共享给我的，列表与画廊两种视图。 */
@@ -232,8 +239,14 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
               </span>
               <b>{item.title || t('未命名笔记')}</b>
               <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
+              {item.level !== 'owner' && item.owner_name && (
+                <span className="note-tile-owner">
+                  <UserRound size={12} aria-hidden />
+                  <span>{item.owner_name}</span>
+                </span>
+              )}
               <span className="meta">
-                <span>{item.category_path || t('未分类')}</span>
+                <span>{noteLocation(item, t)}</span>
                 <span>{formatDateTime(item.updated_at, uiLang)}</span>
               </span>
             </button>
@@ -260,7 +273,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
               </div>
               <div className="note-row-side">
                 <span>
-                  {item.category_path || t('未分类')}
+                  {noteLocation(item, t)}
                   {item.level !== 'owner' && item.owner_name ? ` · ${item.owner_name}` : ''}
                 </span>
                 <span className="num">{formatDateTime(item.updated_at, uiLang)}</span>

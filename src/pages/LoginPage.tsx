@@ -19,6 +19,7 @@ export function LoginPage() {
   const params = new URLSearchParams(location.search);
   const from = params.get('redirect') || '/notes';
   const changed = params.get('changed') === '1';
+  const accountChanged = params.get('notice') === 'account-changed';
   if (session) return <Navigate to={session.mustChangePassword ? '/change-password' : from} replace />;
 
   async function submit(event: React.FormEvent) {
@@ -44,9 +45,9 @@ export function LoginPage() {
         </div>
         <h1>{t('登录云笺')}</h1>
 
-        {changed && !error && (
+        {(accountChanged || changed) && !error && (
           <div className="banner" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 14 }}>
-            {t('密码已修改，请用新密码登录。')}
+            {accountChanged ? t('账号状态已变更，请重新登录。') : t('密码已修改，请用新密码登录。')}
           </div>
         )}
 

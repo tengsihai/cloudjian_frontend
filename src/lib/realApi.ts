@@ -155,14 +155,19 @@ export const realApi = {
     );
     return {
       ...res.data,
-      items: res.data.items.map((item) => ({
-        ...item,
-        relative_path: item.relative_path ?? item.category_path,
-        share_root_name: item.share_root_name ?? null,
-        share_id: item.share_id ?? null,
-        level: item.level ?? 'owner',
-        owner_name: item.owner_name ?? null,
-      })),
+      items: res.data.items.map((item) => {
+        const level = item.level ?? 'owner';
+        return {
+          ...item,
+          // 只有自己的笔记才回退到 category_path；note 级共享的 relative_path=null 必须保留。
+          relative_path:
+            level === 'owner' ? (item.relative_path ?? item.category_path) : (item.relative_path ?? null),
+          share_root_name: item.share_root_name ?? null,
+          share_id: item.share_id ?? null,
+          level,
+          owner_name: item.owner_name ?? null,
+        };
+      }),
     };
   },
 

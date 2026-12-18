@@ -1,6 +1,6 @@
 import { API_BASE } from './config';
-import { getAccessTokenAsync, onPasswordChangeRequired, onUnauthorized, recoverSession } from './auth';
-import { ApiError } from './errors';
+import { getAccessTokenAsync, onAccountDisabled, onPasswordChangeRequired, onUnauthorized, recoverSession } from './auth';
+import { ApiError, isAccountDisabledError } from './errors';
 import { localizeVars } from './i18n';
 
 type Query = Record<string, string | number | boolean | undefined | null>;
@@ -60,9 +60,6 @@ export async function request<T>(
     if (next && next !== token) response = await send(next);
   }
 
-  if (response.status === 401) onUnauthorized();
-  if (response.status === 428) onPasswordChangeRequired();
-
   const text = await response.text();
   let payload: unknown = null;
   if (text) {
@@ -73,10 +70,36 @@ export async function request<T>(
     }
   }
 
+  const errorEnvelope = payload as {
+    error_message?: string;
+    message?: string;
+    error_code?: string;
+    code?: string;
+  } | null;
+  const serverMessage = errorEnvelope?.error_message ?? errorEnvelope?.message;
+  const serverCode = errorEnvelope?.error_code ?? errorEnvelope?.code;
+
+  if (response.status === 401) {
+    // 网关 401 通常无 error_message；Lambda 返回的 AUTH_TOKEN_STALE（改密 / 注册表
+    // 变更）带统一文案，统一按「账号状态已变更」提示后回登录。
+    const stale =
+      serverCode === 'AUTH_TOKEN_STALE' ||
+      serverCode === 'AUTH_WRONG_TOKEN_TYPE' ||
+      serverMessage === '会话无效或已过期，请重新登录';
+    onUnauthorized(stale ? 'account-changed' : undefined);
+  }
+  if (response.status === 428) onPasswordChangeRequired();
+  if (
+    response.status === 403 &&
+    !options.anonymous &&
+    isAccountDisabledError(response.status, serverMessage, serverCode)
+  ) {
+    onAccountDisabled();
+  }
+
   if (!response.ok) {
-    const envelope = payload as { error_message?: string; message?: string } | null;
     const message =
-      envelope?.error_message ?? envelope?.message ?? localizeVars('请求失败（{status}）', { status: response.status });
+      serverMessage ?? localizeVars('请求失败（{status}）', { status: response.status });
     // 错误码不随响应下发（见 04-接口文档），code 仅保留自行构造错误的 mock 使用；
     // body / etag 原样保留，调用方仍按 status + error_message 处理。
     throw new ApiError(response.status, message, undefined, payload, response.headers.get('etag'));

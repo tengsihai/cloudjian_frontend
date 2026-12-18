@@ -66,9 +66,15 @@ function encodeDemoToken(user: SessionUser) {
 }
 
 function authErrorMessage(err: unknown): string {
+  const rawMessage = (err as { message?: string } | null)?.message ?? '';
   const code = (err as { code?: string; name?: string } | null)?.code
     ?? (err as { name?: string } | null)?.name
     ?? '';
+  // Cognito 对禁用账号返回 NotAuthorizedException("User is disabled.")，需先于
+  // 通用凭证错误识别，给出「账号已禁用，请联系管理员」。
+  if (/disabled/i.test(rawMessage) || code === 'UserDisabledException') {
+    return '账号已禁用，请联系管理员';
+  }
   switch (code) {
     case 'NotAuthorizedException':
     case 'UserNotFoundException':
@@ -82,7 +88,7 @@ function authErrorMessage(err: unknown): string {
     case 'InvalidPasswordException':
       return '密码不符合要求';
     default:
-      return (err as { message?: string } | null)?.message ?? '登录失败，请稍后重试';
+      return rawMessage || '登录失败，请稍后重试';
   }
 }
 
@@ -284,13 +290,24 @@ export function signOut() {
   localStorage.removeItem(AUTH_KEY);
 }
 
-/** 业务接口 401：清会话并回登录页，保留回跳地址。 */
-export function onUnauthorized() {
+/** 账号被禁用 / 删除中：清会话并回登录页提示账号状态已变更。 */
+export function onAccountDisabled() {
+  onUnauthorized('account-changed');
+}
+
+/** 业务接口 401：清会话并回登录页，保留回跳地址；账号状态变更时带提示参数。 */
+export function onUnauthorized(notice?: 'account-changed') {
   signOut();
   const here = `${window.location.pathname}${window.location.search}`;
-  if (!here.startsWith('/login')) {
-    window.location.assign(`/login?redirect=${encodeURIComponent(here)}`);
-  }
+  const onLogin = here.startsWith('/login');
+  if (onLogin && !notice) return;
+  const params = new URLSearchParams();
+  if (!onLogin) params.set('redirect', here);
+  if (notice) params.set('notice', notice);
+  const query = params.toString();
+  const target = `/login${query ? `?${query}` : ''}`;
+  if (onLogin && `${window.location.pathname}${window.location.search}` === target) return;
+  window.location.assign(target);
 }
 
 /** 后端 428 PASSWORD_CHANGE_REQUIRED：会话保留，跳强制改密页。 */

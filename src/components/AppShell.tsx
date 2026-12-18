@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, IconButton, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
 import { Contrast, Database, FileText, Network, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
+import { api } from '../lib/api';
 import { ApiError } from '../lib/errors';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
@@ -83,6 +85,17 @@ export function AppShell() {
   const treeParams = new URLSearchParams(location.search);
   const currentDir = treeParams.get('dir') ?? '';
   const currentShare = treeParams.get('share') ?? '';
+  const incomingShares = useQuery({
+    queryKey: ['shares', 'incoming', 'tree'],
+    queryFn: () => api.getShares({ scope: 'incoming', page_size: 50 }),
+    enabled: section === 'shared',
+  });
+  const currentShareItem = incomingShares.data?.items.find((item) => item.share_id === currentShare);
+  // 共享只读 / 单篇共享不提供新建入口；只有可编辑的笔记本共享保留。
+  const canCreateInShared =
+    currentShareItem?.target_type === 'dir' && currentShareItem.level === 'edit';
+  const showCreate =
+    section === 'notes' || (section === 'shared' && canCreateInShared);
   // 从笔记工作台进入图谱时带上当前笔记本；图谱页已选笔记本时保留 ?dir=。
   const graphTo =
     section !== 'shared' && currentDir
@@ -252,7 +265,7 @@ export function AppShell() {
               <span className="kbd">Ctrl K</span>
             </button>
           )}
-          {(section === 'notes' || section === 'shared') && (
+          {showCreate && (
             <Tooltip title={t('新建')}>
               <span>
                 <Dropdown menu={createMenu} trigger={['hover']} placement="bottomRight">
