@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useI18n } from '../app/useI18n';
 
 export function NotFoundPage() {
@@ -6,7 +6,12 @@ export function NotFoundPage() {
 }
 
 export function ForbiddenPage() {
-  return <ErrorPage code="403" title="没有访问权限" hint="你的角色或资源权限不足。" />;
+  const location = useLocation();
+  const state = location.state as { reason?: unknown } | null;
+  const params = new URLSearchParams(location.search);
+  const rawReason = typeof state?.reason === 'string' ? state.reason : params.get('reason') ?? '';
+  const reason = rawReason.trim();
+  return <ErrorPage code="403" title="没有访问权限" hint={reason || '你的角色或资源权限不足。'} />;
 }
 
 function ErrorPage({ code, title, hint }: { code: string; title: string; hint: string }) {

@@ -544,6 +544,10 @@ const ja: Dict = {
   '语言切换失败，请稍后重试': '言語の切り替えに失敗しました。後でもう一度お試しください。',
   '主题偏好保存失败，本次仅在本机生效':
     'テーマ設定の保存に失敗しました。この端末にのみ適用されます',
+  '账号状态已变更，请重新登录。': 'アカウントの状態が変更されました。再度ログインしてください。',
+  '账号已禁用，请联系管理员': 'アカウントは無効です。管理者に連絡してください。',
+  '账号已禁用': 'アカウントが無効です',
+  '需要管理员权限': '管理者権限が必要です',
 };
 
 const enExtra: Dict = {
@@ -1103,6 +1107,10 @@ const enExtra: Dict = {
   '将把「{title}」导出为 Markdown 文件，是否继续？': 'Export "{title}" as Markdown?',
   '正在导出 {count} 篇笔记…': 'Exporting {count} notes…',
   '已开始导出 {count} 篇笔记': 'Export of {count} notes started',
+  '账号状态已变更，请重新登录。': 'Account status changed. Please sign in again.',
+  '账号已禁用，请联系管理员': 'Account disabled. Contact your administrator.',
+  '账号已禁用': 'Account disabled',
+  '需要管理员权限': 'Administrator access required',
 };
 
 const jaExtra: Dict = {

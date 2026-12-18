@@ -629,6 +629,7 @@ function toSummary(db: MockDb, item: MockNote, share?: ShareItem | null): NoteSu
         : basename(share.target_dir),
     share_id: share?.share_id ?? null,
     level,
+    owner_name: level === 'owner' ? null : item.owner_name,
     tags: item.tags,
     created_at: item.created_at,
     updated_at: item.updated_at,

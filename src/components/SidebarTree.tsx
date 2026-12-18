@@ -702,6 +702,9 @@ function SharedDirNode({
       >
         <Notebook size={14} />
         <span className="tree-label">{baseName(root)}</span>
+        {share.owner_name && (
+          <span className="tree-owner" title={share.owner_name}>{share.owner_name}</span>
+        )}
         <span className={`badge ${share.level === 'edit' ? 'ok' : 'warn'}`}>
           {share.level === 'edit' ? t('可编辑') : t('只读')}
         </span>

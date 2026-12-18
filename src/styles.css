@@ -591,6 +591,17 @@ body.pane-resizing {
   text-overflow: ellipsis;
 }
 
+.tree-node .tree-owner {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 96px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tree-caret {
   display: inline-flex;
   width: 14px;
@@ -1308,6 +1319,26 @@ body.pane-resizing {
   margin-top: auto;
   color: var(--ink-3);
   font-size: var(--text-caption);
+}
+
+.note-tile .note-tile-owner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--text-caption);
+}
+
+.note-tile .note-tile-owner svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.note-tile .note-tile-owner span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .editor-scroll {

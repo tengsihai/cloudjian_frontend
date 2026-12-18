@@ -110,6 +110,15 @@ export function NoteListPane({
     return item.category_path === dir;
   });
 
+  const shares = useQuery({
+    queryKey: ['shares', 'incoming', 'tree'],
+    queryFn: () => api.getShares({ scope: 'incoming', page_size: 50 }),
+    enabled: scope === 'shared' && !!shareId,
+  });
+  const currentShare = shares.data?.items.find((item) => item.share_id === shareId);
+  const sharedLevel = currentShare?.level ?? items.find((item) => item.level !== 'owner')?.level ?? null;
+  const canCreateNote = scope === 'mine' || sharedLevel === 'edit';
+
   function changeSort(key: NoteSortKey, direction: SortDir) {
     localStorage.setItem(SORT_KEY, key);
     localStorage.setItem(SORT_DIR_KEY, direction);
@@ -433,17 +442,19 @@ export function NoteListPane({
             </IconButton>
           </Tooltip>
         )}
-        <Tooltip title={notebookBusy ? t('笔记本任务进行中，暂不可新建') : t('在当前笔记本新建笔记')}>
-          <IconButton
-            label={t('在当前笔记本新建笔记')}
-            disabled={!!notebookBusy}
-            onClick={() => {
-              if (!notebookBusy) requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined });
-            }}
-          >
-            <NotebookPen size={15} />
-          </IconButton>
-        </Tooltip>
+        {canCreateNote && (
+          <Tooltip title={notebookBusy ? t('笔记本任务进行中，暂不可新建') : t('在当前笔记本新建笔记')}>
+            <IconButton
+              label={t('在当前笔记本新建笔记')}
+              disabled={!!notebookBusy}
+              onClick={() => {
+                if (!notebookBusy) requestNewNote({ dir, shareId: scope === 'shared' ? shareId : undefined });
+              }}
+            >
+              <NotebookPen size={15} />
+            </IconButton>
+          </Tooltip>
+        )}
       </div>
 
       {selecting && (

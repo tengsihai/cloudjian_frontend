@@ -126,7 +126,7 @@ export function RequireAuth() {
 export function RequireAdmin() {
   const { session } = useAuth();
   if (session?.user.role !== 'admin') {
-    return <Navigate to="/403" replace />;
+    return <Navigate to="/403" replace state={{ reason: '需要管理员权限' }} />;
   }
   return <Outlet />;
 }
