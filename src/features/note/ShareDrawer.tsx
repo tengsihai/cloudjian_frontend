@@ -81,7 +81,7 @@ export function ShareDrawer({
   const revoke = useMutation({
     mutationFn: (shareId: string) => api.revokeShare(shareId),
     onSuccess: () => {
-      toast(t('已撤销共享，对方最长 15 分钟后失去访问'));
+      toast(t('已撤销共享，对方已无法访问'));
       setRevoking(null);
       void queryClient.invalidateQueries({ queryKey: ['shares'] });
     },
@@ -163,7 +163,7 @@ export function ShareDrawer({
         open={!!revoking}
         layer={60}
         title={t('撤销共享')}
-        body={t('撤销后对方将失去访问权限，最长 15 分钟后生效。对方正在编辑的内容会保留。')}
+        body={t('撤销后对方将立即失去访问权限。对方正在编辑的内容会保留。')}
         confirmText={t('撤销共享')}
         busy={revoke.isPending}
         onClose={() => setRevoking(null)}
