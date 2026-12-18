@@ -132,6 +132,7 @@ export const realApi = {
     include?: 'snippet';
     sort?: 'updated' | 'created' | 'title';
     sort_dir?: 'asc' | 'desc';
+    locale?: 'zh-CN' | 'en' | 'ja';
     tag?: string;
     page?: number;
     page_size?: number;
@@ -147,6 +148,7 @@ export const realApi = {
           include: params.include,
           sort: params.sort,
           sort_dir: params.sort_dir,
+          locale: params.locale,
           tag: params.tag,
           page: params.page,
           page_size: params.page_size,

@@ -175,7 +175,7 @@ export interface AdminUser {
   created_at: number;
   last_login_at: number | null;
   last_login_ip: string | null;
-  /** 登录 IP 的归属地；服务端未返回时前端按 IP 前缀离线推导。 */
+  /** 登录 IP 的归属地（服务端返回）；未登录或无法反查时为 null，界面显示 `—`。 */
   last_login_region?: string | null;
   progress?: { done: number; total: number } | null;
 }
