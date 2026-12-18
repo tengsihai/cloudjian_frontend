@@ -724,7 +724,7 @@ const enExtra: Dict = {
   '选择或拖拽 PNG、JPG、GIF、WebP、SVG 上传': 'Choose or drop PNG, JPG, GIF, WebP, SVG to upload',
   '已添加共享成员': 'Share added',
   '共享失败：{msg}': 'Share failed: {msg}',
-  '已撤销共享，对方最长 15 分钟后失去访问': 'Share revoked; access ends within 15 minutes',
+  '已撤销共享，对方已无法访问': 'Share revoked; the other party no longer has access',
   '撤销失败：{msg}': 'Revoke failed: {msg}',
   '分享笔记本 · {title}': 'Share notebook · {title}',
   '分享笔记 · {title}': 'Share note · {title}',
@@ -737,8 +737,8 @@ const enExtra: Dict = {
   '还没有共享给任何人': 'Not shared with anyone yet',
   '撤销': 'Revoke',
   '撤销共享': 'Revoke share',
-  '撤销后对方将失去访问权限，最长 15 分钟后生效。对方正在编辑的内容会保留。':
-    'The other party will lose access within 15 minutes. Their current edits are preserved.',
+  '撤销后对方将立即失去访问权限。对方正在编辑的内容会保留。':
+    'The other party will immediately lose access. Their current edits are preserved.',
   '已回滚到所选版本，当前内容已先保存为新版本':
     'Rolled back to the selected version; current content was saved as a new version first',
   '回滚失败：{msg}': 'Rollback failed: {msg}',
@@ -1287,8 +1287,8 @@ const jaExtra: Dict = {
     'PNG、JPG、GIF、WebP、SVG を選択またはドロップしてアップロード',
   '已添加共享成员': '共有メンバーを追加しました',
   '共享失败：{msg}': '共有に失敗しました：{msg}',
-  '已撤销共享，对方最长 15 分钟后失去访问':
-    '共有を取り消しました。相手のアクセスは最大 15 分で終了します',
+  '已撤销共享，对方已无法访问':
+    '共有を取り消しました。相手はアクセスできなくなりました',
   '撤销失败：{msg}': '取り消しに失敗しました：{msg}',
   '分享笔记本 · {title}': 'ノートブックを共有 · {title}',
   '分享笔记 · {title}': 'ノートを共有 · {title}',
@@ -1301,8 +1301,8 @@ const jaExtra: Dict = {
   '还没有共享给任何人': 'まだ誰にも共有していません',
   '撤销': '取り消す',
   '撤销共享': '共有を取り消す',
-  '撤销后对方将失去访问权限，最长 15 分钟后生效。对方正在编辑的内容会保留。':
-    '取り消すと相手はアクセスできなくなります（最大 15 分で反映）。編集中の内容は保持されます。',
+  '撤销后对方将立即失去访问权限。对方正在编辑的内容会保留。':
+    '取り消すと相手は直ちにアクセスできなくなります。編集中の内容は保持されます。',
   '已回滚到所选版本，当前内容已先保存为新版本':
     '選択したバージョンに戻しました。現在の内容は先に新バージョンとして保存されています',
   '回滚失败：{msg}': 'ロールバックに失敗しました：{msg}',
