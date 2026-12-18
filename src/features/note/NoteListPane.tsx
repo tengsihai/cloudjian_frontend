@@ -624,7 +624,7 @@ export function NoteListPane({
       <ConfirmDialog
         open={deleteTarget !== null}
         title={t('删除笔记')}
-        body={t('「{title}」会移入回收站，30 天后自动清理。', {
+        body={t('「{title}」会移入回收站，14 天后自动清理。', {
           title: deleteTarget?.title || t('无标题文档'),
         })}
         confirmText={t('删除')}
