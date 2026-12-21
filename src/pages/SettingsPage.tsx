@@ -441,7 +441,7 @@ function AccessLogPanel() {
       ),
     },
     {
-      title: t('IP地址'),
+      title: t('IP 地址'),
       dataIndex: 'ip',
       width: 180,
       render: (value: string) => (
@@ -453,7 +453,7 @@ function AccessLogPanel() {
         <span className="th-with-help">
           {t('访问地点')}
           <Tooltip
-            title={t('访问地点是基于反向IP地理位置查询进行的，无法保证百分之百精确。')}
+            title={t('基于反向 IP 地理位置查询，无法保证百分之百精确')}
           >
             <CircleHelp size={14} aria-label={t('关于访问地点的说明')} />
           </Tooltip>

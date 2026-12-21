@@ -133,9 +133,11 @@ export function TransferNoteModal({
             ))}
           </SelectField>
           <p className="caption" style={{ marginTop: 5 }}>
-            {mode === 'move'
-              ? t('移动后原位置的这篇笔记会被移走，分享链接保持不变。')
-              : t('复制会生成一篇独立的新笔记，之后两者互不影响。')}
+            {sameDir
+              ? t('已在该笔记本')
+              : mode === 'move'
+                ? t('移动后原位置的这篇笔记会被移走，分享链接保持不变。')
+                : t('复制会生成一篇独立的新笔记，之后两者互不影响。')}
           </p>
         </div>
       </div>

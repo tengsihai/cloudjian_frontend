@@ -118,10 +118,20 @@ export const realApi = {
     return res.data;
   },
 
-  async updateDir(input: { path: string; icon?: string | null }): Promise<{ path: string; icon: string | null }> {
-    const res = await request<{ path: string; icon: string | null }>('PATCH', '/dirs', {
-      body: { path: input.path, icon: input.icon ?? null },
-    });
+  async updateDir(input: {
+    path: string;
+    icon?: string | null;
+    description?: string | null;
+  }): Promise<{ path: string; icon: string | null; description: string | null; created_at: number }> {
+    const body: Record<string, unknown> = { path: input.path };
+    if ('icon' in input) body.icon = input.icon ?? null;
+    if ('description' in input) body.description = input.description ?? null;
+    const res = await request<{
+      path: string;
+      icon: string | null;
+      description: string | null;
+      created_at: number;
+    }>('PATCH', '/dirs', { body });
     return res.data;
   },
 

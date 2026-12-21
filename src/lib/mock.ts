@@ -75,6 +75,8 @@ interface MockDb {
   dirs: string[];
   /** 笔记本图标（path → emoji）。 */
   dirIcons?: Record<string, string>;
+  /** 笔记本描述（path → description）。 */
+  dirDescriptions?: Record<string, string>;
   shares: ShareItem[];
   versions: Record<string, VersionDetail[]>;
   jobs: Job[];
@@ -807,6 +809,27 @@ function sharedItems(db: MockDb, share: ShareItem, path: string, depth: number):
     .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
 }
 
+const VERSION_MERGE_WINDOW_MS = 10 * 60 * 1000;
+const MAX_MOCK_VERSIONS = 50;
+
+/** 与后端 save_version_snapshot 一致：10 分钟窗口内覆盖最新版本，新增时保留最近 50 条。 */
+function pushMockVersion(db: MockDb, item: MockNote, now: number) {
+  const list = db.versions[item.note_id] ?? [];
+  const snapshot = {
+    version: item.version,
+    size: new Blob([item.content]).size,
+    author: item.owner_name,
+    content: item.content,
+  };
+  const latest = list[0];
+  if (latest && now - latest.ts < VERSION_MERGE_WINDOW_MS) {
+    db.versions[item.note_id] = [{ ...snapshot, ts: latest.ts }, ...list.slice(1)];
+    return;
+  }
+  const ts = latest ? Math.max(now, latest.ts + 1) : now;
+  db.versions[item.note_id] = [{ ...snapshot, ts }, ...list].slice(0, MAX_MOCK_VERSIONS);
+}
+
 export const mockApi = {
   async getProfile(): Promise<ProfileDetail> {
     await delay();
@@ -978,7 +1001,14 @@ export const mockApi = {
     const db = loadDb();
     const category = params.category_path ?? '';
     const sort = params.sort ?? db.profile.list_sort;
-    const direction = params.sort_dir === 'asc' ? 1 : -1;
+    const direction =
+      params.sort_dir === 'asc'
+        ? 1
+        : params.sort_dir === 'desc'
+          ? -1
+          : sort === 'title'
+            ? 1
+            : -1;
     const page = params.page ?? 1;
     const pageSize = params.page_size ?? db.profile.page_size;
     const entries: Array<{ item: MockNote; share: ShareItem | null }> = [];
@@ -1134,15 +1164,35 @@ export const mockApi = {
     return { job_id: jobId };
   },
 
-  async updateDir(input: { path: string; icon?: string | null }): Promise<{ path: string; icon: string | null }> {
+  async updateDir(input: {
+    path: string;
+    icon?: string | null;
+    description?: string | null;
+  }): Promise<{ path: string; icon: string | null; description: string | null; created_at: number }> {
     await delay(80);
     const db = loadDb();
     db.dirIcons ??= {};
-    const icon = (input.icon ?? '').trim().slice(0, 8);
-    if (icon) db.dirIcons[input.path] = icon;
-    else delete db.dirIcons[input.path];
+    db.dirDescriptions ??= {};
+    let icon: string | null = db.dirIcons[input.path] ?? null;
+    let description: string | null = db.dirDescriptions[input.path] ?? null;
+    if ('icon' in input) {
+      const nextIcon = (input.icon ?? '').trim().slice(0, 8);
+      if (nextIcon) db.dirIcons[input.path] = nextIcon;
+      else delete db.dirIcons[input.path];
+      icon = nextIcon || null;
+    }
+    if ('description' in input) {
+      const nextDescription = (input.description ?? '').trim().slice(0, 200);
+      if (nextDescription) db.dirDescriptions[input.path] = nextDescription;
+      else delete db.dirDescriptions[input.path];
+      description = nextDescription || null;
+    }
+    const dirNotes = db.notes.filter(
+      (item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, input.path),
+    );
+    const created_at = dirNotes.length ? Math.min(...dirNotes.map((item) => item.created_at)) : T;
     saveDb(db);
-    return { path: input.path, icon: icon || null };
+    return { path: input.path, icon, description, created_at };
   },
 
   async createNote(input: {
@@ -1219,21 +1269,13 @@ export const mockApi = {
     if (input.etag !== item.etag) {
       throw new ApiError(412, '笔记已被其他会话修改，请先合并', 'NOTE_CONFLICT');
     }
-    db.versions[noteId] = [
-      {
-        ts: item.updated_at,
-        version: item.version,
-        size: new Blob([item.content]).size,
-        author: item.owner_name,
-        content: item.content,
-      },
-      ...(db.versions[noteId] ?? []),
-    ].slice(0, 50);
+    const now = Date.now();
+    pushMockVersion(db, item, now);
     item.content = input.content;
     item.title = (input.title ?? item.title).trim() || '未命名笔记';
     item.tags = input.tags ?? item.tags;
     item.version += 1;
-    item.updated_at = Date.now();
+    item.updated_at = now;
     item.etag = etagOf(item.version);
     updateAssetRefs(db);
     saveDb(db);
@@ -1704,19 +1746,11 @@ export const mockApi = {
     if (!version) {
       throw new ApiError(404, '版本不存在', 'VERSION_NOT_FOUND');
     }
-    db.versions[noteId] = [
-      {
-        ts: item.updated_at,
-        version: item.version,
-        size: new Blob([item.content]).size,
-        author: item.owner_name,
-        content: item.content,
-      },
-      ...(db.versions[noteId] ?? []),
-    ].slice(0, 50);
+    const now = Date.now();
+    pushMockVersion(db, item, now);
     item.content = version.content;
     item.version += 1;
-    item.updated_at = Date.now();
+    item.updated_at = now;
     item.etag = etagOf(item.version);
     saveDb(db);
     return { version: item.version, etag: item.etag };
@@ -2255,12 +2289,18 @@ export const mockApi = {
     if (!item || !activeShareLink(item)) {
       throw new ApiError(404, '分享链接不存在或已失效', 'PUBLIC_NOT_FOUND');
     }
+    const images = assetIdsInContent(item.content).flatMap((assetId) => {
+      const asset = db.assets[assetId];
+      if (!asset) return [];
+      return [{ asset_id: asset.asset_id, url: asset.url ?? mockAssetUrl(asset) }];
+    });
     return {
       token,
       title: item.title,
       updated_at: item.updated_at,
       expires_at: item.public_expires_at,
       content: resolveMockMediaFileSrcs(resolveAssetUrls(db, item.content)),
+      images,
     };
   },
 };

@@ -122,7 +122,7 @@ export function FileDrawer({
         }
       >
         <p className="caption" style={{ marginBottom: 12 }}>
-          {t('附件仅本人可见；下载链接访问时需要登录，音频/视频附件可在文档中嵌入播放。单个文件最大 50MB。')}
+          {t('附件列表仅本人可见；任意登录用户凭下载链接可下载，音频/视频附件可在文档中嵌入播放。单个文件最大 50MB。')}
         </p>
         {items.length === 0 ? (
           <div className="empty-state" style={{ padding: '36px 0' }}>

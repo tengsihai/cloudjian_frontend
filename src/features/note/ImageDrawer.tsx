@@ -13,7 +13,7 @@ import type { AssetItem } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { Drawer } from '../../components/Overlays';
-import { Button } from '../../ui';
+import { Button, Tooltip } from '../../ui';
 
 export function ImageDrawer({
   open,
@@ -38,6 +38,7 @@ export function ImageDrawer({
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [dragging, setDragging] = useState(false);
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const uploadFilesRef = useRef<(files: FileList | File[]) => Promise<void>>(async () => undefined);
 
   const assetQuery = useQuery({
     queryKey: ['assets', noteId],
@@ -76,6 +77,17 @@ export function ImageDrawer({
       toast(t('一次最多上传 {count} 张图片', { count: MAX_IMAGE_BATCH }), 'error');
       return;
     }
+    if (canEdit && !isOwner) {
+      const hintKey = 'cloudjian.image.ownerStorageHint';
+      try {
+        if (!sessionStorage.getItem(hintKey)) {
+          sessionStorage.setItem(hintKey, '1');
+          toast(t('图片存储计入笔记所有者'));
+        }
+      } catch {
+        // sessionStorage 不可用时静默跳过
+      }
+    }
     setUploading(true);
     setProgress({ done: 0, total: files.length });
     const blocks: string[] = [];
@@ -112,8 +124,43 @@ export function ImageDrawer({
         toast(t('已上传并插入 {count} 张图片', { count: uploadedCount }));
       }
     }
-    if (failures.length) toast(failures[0], 'error');
+    if (failures.length) {
+      toast(
+        failures.length === 1
+          ? failures[0]
+          : t('上传失败 {count} 项：{msg}', { count: failures.length, msg: failures[0] }),
+        'error',
+      );
+    }
   }
+  uploadFilesRef.current = uploadFiles;
+
+  useEffect(() => {
+    if (!open || !canEdit) return undefined;
+    const onPaste = (event: ClipboardEvent) => {
+      const clipboard = event.clipboardData;
+      if (!clipboard) return;
+      const files: File[] = Array.from(clipboard.files ?? []);
+      if (!files.length && clipboard.items) {
+        for (let i = 0; i < clipboard.items.length; i += 1) {
+          const entry = clipboard.items[i];
+          if (entry.kind === 'file') {
+            const file = entry.getAsFile();
+            if (file) files.push(file);
+          }
+        }
+      }
+      const images = files.filter(
+        (file) => file.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)$/i.test(file.name),
+      );
+      if (!images.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void uploadFilesRef.current(images);
+    };
+    window.addEventListener('paste', onPaste, true);
+    return () => window.removeEventListener('paste', onPaste, true);
+  }, [open, canEdit]);
 
   async function removeAsset(item: AssetItem) {
     if (!isOwner || item.ref_count > 0) return;
@@ -164,8 +211,8 @@ export function ImageDrawer({
           }}
         >
           <Upload size={15} />
-          <strong>{uploading ? t('上传中 {done}/{total}', { done: progress.done, total: progress.total }) : t('选择或拖拽图片到这里')}</strong>
-          <span className="caption">{t('支持多选；SVG 读取源码嵌入正文，不经过上传')}</span>
+          <strong>{uploading ? t('上传中 {done}/{total}', { done: progress.done, total: progress.total }) : t('选择、拖拽或粘贴图片到这里')}</strong>
+          <span className="caption">{t('支持多选与粘贴；SVG 读取源码嵌入正文，不经过上传')}</span>
           <input
             ref={inputRef}
             type="file"
@@ -223,15 +270,19 @@ export function ImageDrawer({
                 {t('插入')}
               </Button>
               {isOwner && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={item.ref_count > 0}
-                  onClick={() => void removeAsset(item)}
-                >
-                  {t('删除')}
-                </Button>
+                <Tooltip title={item.ref_count > 0 ? t('仍被引用的图片不能删除') : undefined}>
+                  <span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={item.ref_count > 0}
+                      onClick={() => void removeAsset(item)}
+                    >
+                      {t('删除')}
+                    </Button>
+                  </span>
+                </Tooltip>
               )}
             </div>
           ))}
@@ -240,7 +291,7 @@ export function ImageDrawer({
         <div className="empty-state" style={{ marginTop: 20 }}>
           <Image size={36} style={{ color: 'var(--accent)' }} />
           <strong>{t('当前笔记还没有图片')}</strong>
-          <span className="caption">{t('选择或拖拽 PNG、JPG、GIF、WebP 上传，SVG 直接嵌入正文')}</span>
+          <span className="caption">{t('选择、拖拽或粘贴 PNG、JPG、GIF、WebP 上传，SVG 直接嵌入正文')}</span>
         </div>
       )}
     </Drawer>

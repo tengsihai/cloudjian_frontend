@@ -249,4 +249,6 @@ export interface PublicNote {
   /** null 表示永不过期。 */
   expires_at: number | null;
   content: string;
+  /** 正文引用的公开图片（CDN 地址）。 */
+  images: Array<{ asset_id: string; url: string }>;
 }
