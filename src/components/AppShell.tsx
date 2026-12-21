@@ -24,6 +24,8 @@ const SIDE_STORAGE_KEY = 'cloudjian.layout.side';
 const SIDE_COLLAPSED_KEY = 'cloudjian.sidebar.collapsed';
 // 收起后的图标栏宽度；旧版是 76px，偏宽。
 const RAIL_WIDTH = 56;
+const IS_MAC_PLATFORM =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(`${navigator.platform} ${navigator.userAgent}`);
 
 // 旧版收起宽度 76px 会留在本地存储里，升级后迁移到新的 56px。
 if (
@@ -158,6 +160,12 @@ export function AppShell() {
   };
 
   const displayName = profile.nickname?.trim() || session?.user.username || '';
+  const username = session?.user.username ?? '';
+  const userTooltip = username
+    ? profile.nickname?.trim()
+      ? `${displayName} (@${username})`
+      : `@${username}`
+    : displayName;
   const themeLabel = theme === 'system' ? t('跟随系统') : theme === 'light' ? t('浅色') : t('暗色');
   const userMenu: MenuProps = {
     items: [
@@ -186,13 +194,13 @@ export function AppShell() {
 
   const isAdmin = session?.user.role === 'admin';
   const userAvatar = (
-    <Tooltip title={displayName}>
+    <Tooltip title={userTooltip}>
       <span>
         <Dropdown menu={userMenu} trigger={['click']} placement={rail ? 'topLeft' : 'bottomRight'}>
           <button
             type="button"
             className="user-avatar"
-            aria-label={displayName}
+            aria-label={userTooltip}
           >
             <span className="avatar">
               {profile.avatar ? (
@@ -262,7 +270,7 @@ export function AppShell() {
             <button type="button" className="side-search" onClick={() => setSearchOpen(true)}>
               <Search size={15} />
               <span>{t('搜索笔记')}</span>
-              <span className="kbd">Ctrl K</span>
+              <span className="kbd">{IS_MAC_PLATFORM ? '⌘ K' : 'Ctrl K'}</span>
             </button>
           )}
           {showCreate && (

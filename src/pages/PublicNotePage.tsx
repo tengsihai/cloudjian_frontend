@@ -59,9 +59,7 @@ export function PublicNotePage() {
       <div className="error-page">
         <div className="public-page" style={{ maxWidth: 520 }}>
           <div className="public-top">
-            <b>云笺</b>
-            <span className="sp" />
-            <span className="caption">CloudJian</span>
+            <b>{uiLang === 'zh-CN' ? '云笺' : 'CloudJian'}</b>
           </div>
           <EmptyState
             title={status === 429 ? t('请求过于频繁，请稍后再试') : t('链接无效或已失效')}
@@ -75,8 +73,7 @@ export function PublicNotePage() {
   return (
     <div className="public-page">
       <div className="public-top">
-        <b>云笺</b>
-        <span className="caption">CloudJian</span>
+        <b>{uiLang === 'zh-CN' ? '云笺' : 'CloudJian'}</b>
       </div>
       <article>
         <h1 className="h1" style={{ marginTop: 36, marginBottom: 8 }}>{query.data.title}</h1>
@@ -100,7 +97,7 @@ export function PublicNotePage() {
           dangerouslySetInnerHTML={{ __html: renderMarkdown(query.data.content) }}
         />
       </article>
-      <footer className="public-foot">{t('内容由云笺用户公开分享')}</footer>
+      <footer className="public-foot">{t('内容由云笺用户分享')}</footer>
     </div>
   );
 }

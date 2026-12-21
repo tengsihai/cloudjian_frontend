@@ -586,6 +586,8 @@ const enExtra: Dict = {
   '单个文件不能超过 50MB': 'Each file must be 50MB or smaller',
   '已上传 {count} 个文件': 'Uploaded {count} files',
   '上传失败：{msg}': 'Upload failed: {msg}',
+  '上传失败 {count} 项：{msg}': 'Upload failed for {count} items: {msg}',
+  '图片存储计入笔记所有者': 'Image storage counts toward the note owner',
   '下载失败：{msg}': 'Download failed: {msg}',
   '文件已删除': 'File deleted',
   '正在打开文件…': 'Opening file…',
@@ -722,9 +724,9 @@ const enExtra: Dict = {
   '已嵌入 SVG 并插入正文': 'Embedded SVG and inserted into the note',
   '图片已删除': 'Image deleted',
   '上传中 {done}/{total}': 'Uploading {done}/{total}',
-  '选择或拖拽图片到这里': 'Choose or drop images here',
-  '支持多选；SVG 读取源码嵌入正文，不经过上传':
-    'Multiple selection supported; SVG source is embedded in the note without uploading',
+  '选择、拖拽或粘贴图片到这里': 'Choose, drop, or paste images here',
+  '支持多选与粘贴；SVG 读取源码嵌入正文，不经过上传':
+    'Multiple selection and paste supported; SVG source is embedded in the note without uploading',
   '只读共享不能上传图片，可以查看当前笔记引用的图片。':
     'Read-only shares cannot upload images; you can view images referenced by this note.',
   '当前笔记图片 {count} 张': '{count} images in this note',
@@ -734,8 +736,8 @@ const enExtra: Dict = {
   '仍被引用的图片不能删除': 'Images still referenced cannot be deleted',
   '删除未引用图片': 'Delete unreferenced image',
   '当前笔记还没有图片': 'This note has no images yet',
-  '选择或拖拽 PNG、JPG、GIF、WebP 上传，SVG 直接嵌入正文':
-    'Choose or drop PNG, JPG, GIF, WebP to upload; SVG is embedded directly',
+  '选择、拖拽或粘贴 PNG、JPG、GIF、WebP 上传，SVG 直接嵌入正文':
+    'Choose, drop, or paste PNG, JPG, GIF, WebP to upload; SVG is embedded directly',
   '已添加共享成员': 'Share added',
   '共享失败：{msg}': 'Share failed: {msg}',
   '已撤销共享，对方已无法访问': 'Share revoked; the other party no longer has access',
@@ -827,6 +829,7 @@ const enExtra: Dict = {
   '已禁用': 'Disabled',
   '待改密': 'Password change required',
   '删除中': 'Deleting',
+  '删除中…': 'Deleting…',
   '第 {page} 页': 'Page {page}',
   '上一页': 'Previous',
   '下一页': 'Next',
@@ -891,7 +894,7 @@ const enExtra: Dict = {
   '请求过于频繁，请稍后再试': 'Too many requests. Please try again later.',
   '链接无效或已失效': 'The link is invalid or expired',
   '请等待片刻后重新打开链接。': 'Please wait a moment and reopen the link.',
-  '内容由云笺用户公开分享': 'Publicly shared by a CloudJian user',
+  '内容由云笺用户分享': 'Shared by a CloudJian user',
   '正在恢复…': 'Restoring…',
   '已开始恢复': 'Restore started',
   '恢复失败：{msg}': 'Restore failed: {msg}',
@@ -947,6 +950,7 @@ const enExtra: Dict = {
   // ── 移动与复制笔记 ──
   '移动到其他笔记本': 'Move to another notebook',
   '复制到其他笔记本': 'Copy to another notebook',
+  '已在该笔记本': 'Already in this notebook',
   '当前位于': 'Currently in',
   '根目录': 'Root',
   '移动': 'Move',
@@ -1033,10 +1037,10 @@ const enExtra: Dict = {
   '笔记访问记录': 'Note access history',
   '应用': 'App',
   '访问日期': 'Accessed',
-  'IP地址': 'IP address',
+  'IP 地址': 'IP address',
   '访问地点': 'Location',
-  '访问地点是基于反向IP地理位置查询进行的，无法保证百分之百精确。':
-    'Location is derived from reverse IP geolocation and may not be 100% accurate.',
+  '基于反向 IP 地理位置查询，无法保证百分之百精确':
+    'Based on reverse IP geolocation; may not be 100% accurate.',
   '关于访问地点的说明': 'About location',
   '正在读取访问记录…': 'Loading access history…',
   '目前，你正在从来自{region}的IP地址{ip}访问云笺笔记。':
@@ -1147,6 +1151,8 @@ const jaExtra: Dict = {
   '单个文件不能超过 50MB': '1 ファイルは 50MB 以下にしてください',
   '已上传 {count} 个文件': '{count} 個のファイルをアップロードしました',
   '上传失败：{msg}': 'アップロードに失敗しました：{msg}',
+  '上传失败 {count} 项：{msg}': '{count} 件のアップロードに失敗しました：{msg}',
+  '图片存储计入笔记所有者': '画像の保存容量はノート所有者に計上されます',
   '下载失败：{msg}': 'ダウンロードに失敗しました：{msg}',
   '文件已删除': 'ファイルを削除しました',
   '正在打开文件…': 'ファイルを開いています…',
@@ -1286,9 +1292,9 @@ const jaExtra: Dict = {
   '已嵌入 SVG 并插入正文': 'SVG を埋め込んで本文に挿入しました',
   '图片已删除': '画像を削除しました',
   '上传中 {done}/{total}': 'アップロード中 {done}/{total}',
-  '选择或拖拽图片到这里': '画像を選択またはここにドロップ',
-  '支持多选；SVG 读取源码嵌入正文，不经过上传':
-    '複数選択可。SVG はソースを読み込み本文へ埋め込みます（アップロードなし）',
+  '选择、拖拽或粘贴图片到这里': '画像を選択、ドロップ、または貼り付け',
+  '支持多选与粘贴；SVG 读取源码嵌入正文，不经过上传':
+    '複数選択・貼り付け可。SVG はソースを読み込み本文へ埋め込みます（アップロードなし）',
   '只读共享不能上传图片，可以查看当前笔记引用的图片。':
     '読み取り専用の共有では画像をアップロードできません。このノートが参照する画像は表示できます。',
   '当前笔记图片 {count} 张': 'このノートの画像 {count} 枚',
@@ -1298,8 +1304,8 @@ const jaExtra: Dict = {
   '仍被引用的图片不能删除': '参照中の画像は削除できません',
   '删除未引用图片': '未参照の画像を削除',
   '当前笔记还没有图片': 'このノートにはまだ画像がありません',
-  '选择或拖拽 PNG、JPG、GIF、WebP 上传，SVG 直接嵌入正文':
-    'PNG、JPG、GIF、WebP を選択またはドロップしてアップロード、SVG は直接本文へ埋め込み',
+  '选择、拖拽或粘贴 PNG、JPG、GIF、WebP 上传，SVG 直接嵌入正文':
+    'PNG、JPG、GIF、WebP を選択、ドロップ、または貼り付けてアップロード、SVG は直接本文へ埋め込み',
   '已添加共享成员': '共有メンバーを追加しました',
   '共享失败：{msg}': '共有に失敗しました：{msg}',
   '已撤销共享，对方已无法访问':
@@ -1393,6 +1399,7 @@ const jaExtra: Dict = {
   '已禁用': '無効',
   '待改密': 'パスワード変更待ち',
   '删除中': '削除中',
+  '删除中…': '削除中…',
   '第 {page} 页': '{page} ページ',
   '上一页': '前へ',
   '下一页': '次へ',
@@ -1458,7 +1465,7 @@ const jaExtra: Dict = {
   '请求过于频繁，请稍后再试': 'リクエストが多すぎます。後でもう一度お試しください。',
   '链接无效或已失效': 'リンクが無効または期限切れです',
   '请等待片刻后重新打开链接。': 'しばらく待ってからリンクを開き直してください。',
-  '内容由云笺用户公开分享': '雲箋ユーザーが公開共有しています',
+  '内容由云笺用户分享': '雲箋ユーザーが共有しています',
   '正在恢复…': '復元中…',
   '已开始恢复': '復元を開始しました',
   '恢复失败：{msg}': '復元に失敗しました：{msg}',
@@ -1511,6 +1518,7 @@ const jaExtra: Dict = {
   '笔记名': 'ノート名',
   '移动到其他笔记本': '別のノートブックへ移動',
   '复制到其他笔记本': '別のノートブックへコピー',
+  '已在该笔记本': 'このノートブックにあります',
   '当前位于': '現在の場所',
   '根目录': 'ルート',
   '移动': '移動',
@@ -1593,10 +1601,10 @@ const jaExtra: Dict = {
   '笔记访问记录': 'ノートのアクセス履歴',
   '应用': 'アプリ',
   '访问日期': 'アクセス日時',
-  'IP地址': 'IP アドレス',
+  'IP 地址': 'IP アドレス',
   '访问地点': 'アクセス地域',
-  '访问地点是基于反向IP地理位置查询进行的，无法保证百分之百精确。':
-    'アクセス地域は IP の逆引き位置情報に基づくため、100% 正確とは限りません。',
+  '基于反向 IP 地理位置查询，无法保证百分之百精确':
+    'IP の逆引き位置情報に基づくため、100% 正確とは限りません。',
   '关于访问地点的说明': 'アクセス地域について',
   '正在读取访问记录…': 'アクセス履歴を読み込み中…',
   '目前，你正在从来自{region}的IP地址{ip}访问云笺笔记。':
@@ -1690,6 +1698,7 @@ Object.assign(en, {
   '请求失败，请稍后重试': 'Request failed. Please try again.',
   '请选择图片文件': 'Please choose an image file',
   '当前浏览器不支持图片处理': 'This browser does not support image processing',
+  '头像图片处理后超过 32KB，请换一张图片': 'The processed avatar exceeds 32KB; please choose another image',
   '用户不存在': 'User not found',
   '上传地址已失效，请重试': 'Upload URL expired. Please retry.',
   'SVG 内容无效': 'Invalid SVG content',
@@ -1731,6 +1740,7 @@ Object.assign(ja, {
   '请求失败，请稍后重试': 'リクエストに失敗しました。後でもう一度お試しください。',
   '请选择图片文件': '画像ファイルを選択してください',
   '当前浏览器不支持图片处理': 'このブラウザは画像処理に対応していません',
+  '头像图片处理后超过 32KB，请换一张图片': '処理後のアバター画像が 32KB を超えています。別の画像を選択してください',
   '用户不存在': 'ユーザーが存在しません',
   '上传地址已失效，请重试': 'アップロード URL が期限切れです。再試行してください。',
   'SVG 内容无效': 'SVG の内容が無効です',
@@ -1803,8 +1813,8 @@ Object.assign(en, {
   '附件': 'Attachments',
   '上传附件': 'Upload attachment',
   '已上传 {count} 个附件': 'Uploaded {count} attachments',
-  '附件仅本人可见；下载链接访问时需要登录，音频/视频附件可在文档中嵌入播放。单个文件最大 50MB。':
-    'Attachments are private. Download links require sign-in; audio/video attachments can be embedded and played in notes. Max 50MB per file.',
+  '附件列表仅本人可见；任意登录用户凭下载链接可下载，音频/视频附件可在文档中嵌入播放。单个文件最大 50MB。':
+    'The attachment list is visible only to you; any signed-in user with the download link can download a file. Audio/video attachments can be embedded and played in notes. Max 50MB per file.',
   '还没有附件': 'No attachments yet',
   '上传后可以插入下载链接，音视频附件还可以嵌入文档播放。':
     'Upload a file to insert a download link; audio and video attachments can also be embedded and played in a note.',
@@ -1875,8 +1885,8 @@ Object.assign(ja, {
   '附件': '添付ファイル',
   '上传附件': '添付ファイルをアップロード',
   '已上传 {count} 个附件': '{count} 件の添付ファイルをアップロードしました',
-  '附件仅本人可见；下载链接访问时需要登录，音频/视频附件可在文档中嵌入播放。单个文件最大 50MB。':
-    '添付ファイルは本人のみ閲覧できます。ダウンロードリンクはログインが必要です。音声・動画の添付ファイルはノートに埋め込んで再生できます。1 ファイル最大 50MB。',
+  '附件列表仅本人可见；任意登录用户凭下载链接可下载，音频/视频附件可在文档中嵌入播放。单个文件最大 50MB。':
+    '添付ファイル一覧は本人のみ表示されます。ログイン済みのユーザーはダウンロードリンクから取得できます。音声・動画の添付ファイルはノートに埋め込んで再生できます。1 ファイル最大 50MB。',
   '还没有附件': '添付ファイルはまだありません',
   '上传后可以插入下载链接，音视频附件还可以嵌入文档播放。':
     'アップロード後、ダウンロードリンクを挿入できます。音声・動画の添付ファイルはノートに埋め込んで再生できます。',

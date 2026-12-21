@@ -1,3 +1,5 @@
+const MAX_AVATAR_BYTES = 32 * 1024;
+
 /** 把用户选择的图片裁成 128×128 的 data URL（webp，失败回退 jpeg）。 */
 export async function fileToAvatar(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) {
@@ -20,5 +22,9 @@ export async function fileToAvatar(file: File): Promise<string> {
   ctx.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height);
   bitmap.close?.();
   const webp = canvas.toDataURL('image/webp', 0.85);
-  return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.85);
+  const dataUrl = webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.85);
+  if (new TextEncoder().encode(dataUrl).length > MAX_AVATAR_BYTES) {
+    throw new Error('头像图片处理后超过 32KB，请换一张图片');
+  }
+  return dataUrl;
 }
