@@ -1566,6 +1566,9 @@ export function NoteEditor({
                   setTitle(draft.title);
                   setContent(draft.content);
                   setTags(draft.tags);
+                  // 恢复草稿时回到草稿对应的服务端版本：若期间服务端已更新，
+                  // 保存会带旧 ETag 触发 412 进入冲突面板，避免静默覆盖新版本。
+                  setEtag(draft.etag);
                   setDirty(true);
                   setDraft(null);
                 }}
