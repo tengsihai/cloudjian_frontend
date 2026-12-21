@@ -10,6 +10,7 @@ import {
 import DOMPurify from 'dompurify';
 import { parseImageSrc } from './imageSize';
 import { fileIdFromEmbedSrc, isHttpUrl } from './embeds';
+import { useRealApi } from './config';
 import { CALLOUT_META, calloutIconSvg, type CalloutType } from './callouts';
 import { replaceEmojiShortcodes } from './emoji';
 import hljs from 'highlight.js/lib/common';
@@ -435,6 +436,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'checked',
     'disabled',
     'data-asset-id',
+    'data-asset-src',
     'data-mindmap',
     ...EMBED_ATTRS,
     'style',
@@ -629,12 +631,14 @@ svgRenderer.code = ({ text, lang }) => {
 
 svgRenderer.image = ({ href, title, text }) => {
   const { src, width } = parseImageSrc(href ?? '');
-  const assetId = src.match(/^asset:\/\/([^/?#]+)/i)?.[1];
   const alt = escapeHtml(text ?? title ?? '');
   const label = `${width ? ` width="${width}"` : ''}${title ? ` title="${escapeHtml(title)}"` : ''}`;
 
-  if (assetId) {
-    return `<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="${alt}" data-asset-id="${escapeHtml(assetId)}"${label} />`;
+  if (!useRealApi) {
+    const assetId = src.match(/\/assets\/(?:public|private)\/[^/]+\/([0-9A-HJKMNP-TV-Z]{26})\//i)?.[1];
+    if (assetId) {
+      return `<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="${alt}" data-asset-id="${escapeHtml(assetId)}" data-asset-src="${escapeHtml(src)}"${label} />`;
+    }
   }
 
   return `<img src="${escapeHtml(src)}" alt="${alt}"${label} />`;

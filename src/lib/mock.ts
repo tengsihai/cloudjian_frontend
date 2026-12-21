@@ -522,6 +522,35 @@ function uid(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+const ULID_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+function mockUlid() {
+  let out = '';
+  for (let i = 0; i < 26; i += 1) {
+    out += ULID_ALPHABET[Math.floor(Math.random() * ULID_ALPHABET.length)];
+  }
+  return out;
+}
+
+const MOCK_CDN_BASE = 'https://cdn.cloudjian.mock';
+
+function mockAssetUrl(asset: Pick<MockAsset, 'owner_uuid' | 'note_id' | 'asset_id' | 'filename'>) {
+  const filename = encodeURIComponent(asset.filename || 'image');
+  return `${MOCK_CDN_BASE}/users/${asset.owner_uuid}/assets/public/${asset.note_id}/${asset.asset_id}/${filename}`;
+}
+
+const ASSET_CDN_ID_PATTERN = /\/assets\/(?:public|private)\/[^/\s"')]+\/([0-9A-HJKMNP-TV-Z]{26})\//gi;
+const ASSET_CDN_URL_PATTERN =
+  /https?:\/\/[^\s"'()#<>]+\/assets\/(?:public|private)\/[^\s"'()#<>/]+\/([0-9A-HJKMNP-TV-Z]{26})\/[^\s"'()#<>]*/gi;
+
+function assetIdsInContent(content: string) {
+  const ids = new Set<string>();
+  for (const match of content.matchAll(ASSET_CDN_ID_PATTERN)) {
+    ids.add(match[1].toUpperCase());
+  }
+  return Array.from(ids);
+}
+
 const objectUrls = new Map<string, string>();
 
 function assetUrl(asset: MockAsset) {
@@ -541,8 +570,7 @@ function updateAssetRefs(db: MockDb) {
   const usage = new Map<string, { note_ids: Set<string>; public_note_ids: Set<string> }>();
 
   for (const item of db.notes) {
-    for (const match of item.content.matchAll(/asset:\/\/([^)\s"']+)/gi)) {
-      const assetId = match[1];
+    for (const assetId of assetIdsInContent(item.content)) {
       const entry = usage.get(assetId) ?? { note_ids: new Set<string>(), public_note_ids: new Set<string>() };
       entry.note_ids.add(item.note_id);
       // 图片一律存公开区，所有引用都算公开引用。
@@ -558,10 +586,10 @@ function updateAssetRefs(db: MockDb) {
   }
 }
 
-function resolveAssetPlaceholders(db: MockDb, content: string) {
-  return content.replace(/asset:\/\/([^)\s"']+)/g, (placeholder, assetId: string) => {
-    const asset = db.assets[assetId];
-    return asset ? assetUrl(asset) ?? placeholder : placeholder;
+function resolveAssetUrls(db: MockDb, content: string) {
+  return content.replace(ASSET_CDN_URL_PATTERN, (match, assetId: string) => {
+    const asset = db.assets[assetId.toUpperCase()];
+    return asset ? assetUrl(asset) ?? match : match;
   });
 }
 
@@ -1315,7 +1343,7 @@ export const mockApi = {
         throw new ApiError(403, '不能导出共享内容', 'EXPORT_FORBIDDEN');
       }
       const markdown = selected
-        .map((entry) => `# ${entry.title}\n\n${resolveAssetPlaceholders(db, entry.content)}`)
+        .map((entry) => `# ${entry.title}\n\n${resolveAssetUrls(db, entry.content)}`)
         .join('\n\n---\n\n');
       const job: Job = {
         job_id: uid('job'),
@@ -1366,7 +1394,7 @@ export const mockApi = {
         }, 1400);
         return { job_id: job.job_id };
       }
-      const markdown = resolveAssetPlaceholders(db, item.content);
+      const markdown = resolveAssetUrls(db, item.content);
       return {
         download_url: `data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`,
       };
@@ -1379,7 +1407,7 @@ export const mockApi = {
     );
     if (!db.me || !dirPath) throw new ApiError(400, '导出范围不合法', 'EXPORT_SCOPE_INVALID');
     const markdown = noteItems
-      .map((item) => `# ${item.title}\n\n${resolveAssetPlaceholders(db, item.content)}`)
+      .map((item) => `# ${item.title}\n\n${resolveAssetUrls(db, item.content)}`)
       .join('\n\n---\n\n');
     const job: Job = {
       job_id: uid('job'),
@@ -1945,7 +1973,7 @@ export const mockApi = {
     await delay(100);
     const db = loadDb();
     requireEdit(db, input.note_id);
-    const assetId = uid('asset');
+    const assetId = mockUlid();
     const safeName = input.filename.replace(/[\\/:*?"<>|]/g, '-').slice(0, 120) || 'image';
     return {
       upload_url: `mock://upload/${assetId}`,
@@ -1985,29 +2013,35 @@ export const mockApi = {
       const preview = assetUrl(existing) ?? input.preview_url;
       return {
         asset_id: existing.asset_id,
-        url: existing.url ?? `asset://${existing.asset_id}`,
+        url: existing.url ?? mockAssetUrl(existing),
         preview_url: preview,
       };
     }
+    const filename = input.key.split('/').pop() ?? 'image';
     const asset: MockAsset = {
       asset_id: input.asset_id,
       owner_uuid: db.me.user_uuid,
       note_id: input.note_id,
-      filename: input.key.split('/').pop() ?? 'image',
+      filename,
       content_type: input.content_type,
       size: input.size,
       preview_url: input.preview_url,
       created_at: Date.now(),
       ref_count: 0,
       public_ref_count: 0,
-      url: `asset://${input.asset_id}`,
+      url: mockAssetUrl({
+        owner_uuid: db.me.user_uuid,
+        note_id: input.note_id,
+        asset_id: input.asset_id,
+        filename,
+      }),
     };
     db.assets[input.asset_id] = asset;
     updateAssetRefs(db);
     saveDb(db);
     return {
       asset_id: asset.asset_id,
-      url: asset.url ?? `asset://${asset.asset_id}`,
+      url: asset.url ?? mockAssetUrl(asset),
       preview_url: assetUrl(asset) ?? input.preview_url,
     };
   },
@@ -2018,7 +2052,7 @@ export const mockApi = {
     const { item } = accessFor(db, noteId);
     const asset = db.assets[assetId];
     if (!asset) throw new ApiError(404, '图片不存在', 'ASSET_NOT_FOUND');
-    const referenced = item.content.includes(`asset://${assetId}`);
+    const referenced = assetIdsInContent(item.content).includes(assetId.toUpperCase());
     if (asset.note_id !== noteId && !referenced) {
       throw new ApiError(403, '图片未被该笔记引用', 'ASSET_FORBIDDEN');
     }
@@ -2054,7 +2088,7 @@ export const mockApi = {
       created_at: asset.created_at,
       ref_count: asset.ref_count,
       public_ref_count: asset.public_ref_count,
-      url: assetUrl(asset),
+      url: asset.url ?? mockAssetUrl(asset),
     }));
     return {
       items,
@@ -2226,7 +2260,7 @@ export const mockApi = {
       title: item.title,
       updated_at: item.updated_at,
       expires_at: item.public_expires_at,
-      content: resolveMockMediaFileSrcs(resolveAssetPlaceholders(db, item.content)),
+      content: resolveMockMediaFileSrcs(resolveAssetUrls(db, item.content)),
     };
   },
 };

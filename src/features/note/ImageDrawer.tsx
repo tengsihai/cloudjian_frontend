@@ -200,12 +200,10 @@ export function ImageDrawer({
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={!canEdit}
-                onClick={() =>
-                  onInsert(
-                    `![${item.filename}](${item.url && /^https?:/i.test(item.url) ? item.url : `asset://${item.asset_id}`})`,
-                  )
-                }
+                disabled={!canEdit || !item.url}
+                onClick={() => {
+                  if (item.url) onInsert(`![${item.filename}](${item.url})`);
+                }}
               >
                 {t('插入')}
               </Button>
