@@ -26,8 +26,6 @@ export function assetIdForUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   const direct = urlOwners.get(url);
   if (direct) return direct;
-  const asset = url.match(/asset:\/\/([^/?#]+)/i);
-  if (asset) return asset[1];
   // CDN 地址：/users/{uuid}/assets/public/{note_id}/{asset_id}/{filename}
   const cdn = url.match(/\/assets\/(?:public|private)\/[^/]+\/([0-9A-HJKMNP-TV-Z]{26})\//i);
   return cdn?.[1] ?? null;
@@ -129,12 +127,11 @@ export async function uploadImage(
   cacheAssetPreview(registered.asset_id, registered.preview_url);
   rememberAssetUrl(registered.asset_id, registered.url);
   // 图片一律公开：正文直接写 CDN 的 http 地址，导出与公开页拿到的也是同一个地址。
-  const href = /^https?:/i.test(registered.url) ? registered.url : `asset://${registered.asset_id}`;
   return {
     filename: prepared.file.name,
     asset_id: registered.asset_id,
     preview_url: registered.preview_url,
-    markdown: `![${prepared.file.name}](${href})`,
+    markdown: `![${prepared.file.name}](${registered.url})`,
   };
 }
 
@@ -165,18 +162,13 @@ function escapeRegExp(value: string) {
 }
 
 /** 从正文中移除一张图片的引用；返回新正文。 */
-export function removeImageReference(content: string, src: string, assetId?: string | null) {
-  const candidates = new Set<string>();
-  if (assetId) candidates.add(`asset://${assetId}`);
-  if (src) candidates.add(src);
-  let next = content;
-  for (const candidate of candidates) {
-    const pattern = new RegExp(
-      `!\\[[^\\]]*\\]\\(${escapeRegExp(candidate)}(?:#width=\\d+)?(?:\\s+"[^"]*")?\\)[ \\t]*\\n?`,
-      'g',
-    );
-    next = next.replace(pattern, '');
-  }
+export function removeImageReference(content: string, src: string) {
+  if (!src) return content;
+  const pattern = new RegExp(
+    `!\\[[^\\]]*\\]\\(${escapeRegExp(src)}(?:#width=\\d+)?(?:\\s+"[^"]*")?\\)[ \\t]*\\n?`,
+    'g',
+  );
+  let next = content.replace(pattern, '');
   next = next.replace(/\n{3,}/g, '\n\n');
   return content.endsWith('\n') && !next.endsWith('\n') ? `${next}\n` : next;
 }

@@ -214,6 +214,7 @@ export function NoteEditor({
   const [findOpen, setFindOpen] = useState(false);
   const [activeImage, setActiveImage] = useState<{
     src: string;
+    displaySrc: string;
     alt: string;
     assetId: string | null;
     left: number;
@@ -575,10 +576,12 @@ export function NoteEditor({
         return;
       }
       const rect = image.getBoundingClientRect();
-      const src = image.getAttribute('src') ?? '';
+      const displaySrc = image.getAttribute('src') ?? '';
+      const src = image.dataset.assetSrc ?? displaySrc;
       activeImageElRef.current = image;
       setActiveImage({
         src,
+        displaySrc,
         alt: image.alt,
         assetId: image.dataset.assetId ?? assetIdForUrl(src),
         left: rect.left,
@@ -722,12 +725,9 @@ export function NoteEditor({
     setLightboxDragging(false);
   }
 
-  function resizePreviewImage(src: string, alt: string, assetId: string | null, width: number) {
+  function resizePreviewImage(src: string, alt: string, width: number) {
     if (!canEdit) return;
-    let result = replaceImageWidthInMarkdown(content, src, alt, width);
-    if (!result && assetId) {
-      result = replaceImageWidthInMarkdown(content, `asset://${assetId}`, alt, width);
-    }
+    const result = replaceImageWidthInMarkdown(content, src, alt, width);
     if (!result) return;
     setContent(result.next);
     setDirty(true);
@@ -760,7 +760,7 @@ export function NoteEditor({
       activeImageElRef.current = null;
       setActiveImage(null);
       if (moved && nextWidth !== startWidth) {
-        resizePreviewImage(active.src, active.alt, active.assetId, nextWidth);
+        resizePreviewImage(active.src, active.alt, nextWidth);
       }
     };
     const cleanup = () => {
@@ -776,7 +776,7 @@ export function NoteEditor({
 
   async function deleteImageReference(src: string, assetId: string | null) {
     if (!canEdit || imageBusy) return;
-    const next = removeImageReference(content, src, assetId);
+    const next = removeImageReference(content, src);
     if (next === content) {
       toast(t('没有找到图片引用'), 'error');
       return;
@@ -1840,7 +1840,7 @@ export function NoteEditor({
               type="button"
               aria-label={t('全屏预览')}
               onClick={() => {
-                openLightbox(activeImage.src, activeImage.alt);
+                openLightbox(activeImage.displaySrc, activeImage.alt);
                 setActiveImage(null);
               }}
             >

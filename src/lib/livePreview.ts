@@ -12,7 +12,8 @@ import 'katex/contrib/mhchem';
 import { hydrateMermaid } from './mermaid';
 import { parseWikiLink } from './wikiLinks';
 import { localize } from './i18n';
-import { resolveAssetPreview } from './assets';
+import { assetIdForUrl, resolveAssetPreview } from './assets';
+import { useRealApi } from './config';
 import { clampImageWidth, parseImageSrc } from './imageSize';
 import { hydrateFileMedia } from './fileMedia';
 import { sanitizeEmbedHtml, sanitizeInlineHtml } from './markdown';
@@ -493,8 +494,8 @@ class ImageWidget extends WidgetType {
       // 显式宽度下取消 max-height，避免高度被单独截断后图片比例失真。
       image.style.maxHeight = 'none';
     }
-    if (/^asset:\/\//i.test(this.src)) {
-      if (this.assetId) void resolveAssetPreview(this.assetId, this.noteId).then((url) => {
+    if (this.assetId && !useRealApi) {
+      void resolveAssetPreview(this.assetId, this.noteId).then((url) => {
         if (url) image.src = url;
       });
     } else {
@@ -523,7 +524,7 @@ class ImageWidget extends WidgetType {
     remove.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      this.onDelete(image.src || this.src, this.alt, this.assetId);
+      this.onDelete(this.src, this.alt, this.assetId);
     });
     actions.append(full, remove);
     wrap.append(image, actions);
@@ -1260,7 +1261,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       claim(from, to);
       if (cursorIn(from, to)) continue;
       const parsed = parseImageSrc(match[2]);
-      const assetId = parsed.src.match(/^asset:\/\/([^/?#]+)/i)?.[1] ?? null;
+      const assetId = assetIdForUrl(parsed.src);
       entries.push({
         from,
         to,
@@ -1297,7 +1298,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
           widget: new ImageWidget(
             parsedRef.src,
             match[1],
-            null,
+            assetIdForUrl(parsedRef.src),
             handlers.noteId,
             handlers.onFullscreen,
             handlers.onDelete,
