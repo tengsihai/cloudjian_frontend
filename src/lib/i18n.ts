@@ -719,10 +719,12 @@ const enExtra: Dict = {
   '选择表格大小': 'Choose table size',
   '格式工具栏': 'Formatting toolbar',
   '已上传并插入 {count} 张图片': 'Uploaded and inserted {count} images',
+  '已嵌入 SVG 并插入正文': 'Embedded SVG and inserted into the note',
   '图片已删除': 'Image deleted',
   '上传中 {done}/{total}': 'Uploading {done}/{total}',
   '选择或拖拽图片到这里': 'Choose or drop images here',
-  '支持多选，上传后自动插入正文': 'Multiple selection supported; inserted into the note after upload',
+  '支持多选；SVG 读取源码嵌入正文，不经过上传':
+    'Multiple selection supported; SVG source is embedded in the note without uploading',
   '只读共享不能上传图片，可以查看当前笔记引用的图片。':
     'Read-only shares cannot upload images; you can view images referenced by this note.',
   '当前笔记图片 {count} 张': '{count} images in this note',
@@ -732,7 +734,8 @@ const enExtra: Dict = {
   '仍被引用的图片不能删除': 'Images still referenced cannot be deleted',
   '删除未引用图片': 'Delete unreferenced image',
   '当前笔记还没有图片': 'This note has no images yet',
-  '选择或拖拽 PNG、JPG、GIF、WebP、SVG 上传': 'Choose or drop PNG, JPG, GIF, WebP, SVG to upload',
+  '选择或拖拽 PNG、JPG、GIF、WebP 上传，SVG 直接嵌入正文':
+    'Choose or drop PNG, JPG, GIF, WebP to upload; SVG is embedded directly',
   '已添加共享成员': 'Share added',
   '共享失败：{msg}': 'Share failed: {msg}',
   '已撤销共享，对方已无法访问': 'Share revoked; the other party no longer has access',
@@ -1067,8 +1070,8 @@ const enExtra: Dict = {
   '全屏预览': 'Fullscreen',
   '删除图片': 'Delete image',
   '图片操作': 'Image actions',
-  '图片一律公开，正文引用 CDN 地址 · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG':
-    'Images are public and referenced by CDN URL · up to 10MB each · PNG / JPG / GIF / WebP / SVG',
+  '图片一律公开，正文引用 CDN 地址 · 单张最大 10MB · PNG / JPG / GIF / WebP 上传；SVG 读取源码嵌入正文':
+    'Images are public and referenced by CDN URL · up to 10MB each · PNG / JPG / GIF / WebP upload; SVG source is embedded in the note',
   '没有找到图片引用': 'Image reference not found',
   '图片仍被其他笔记引用，已只移除本文引用':
     'Image is still referenced by other notes; only this note’s reference was removed',
@@ -1280,10 +1283,12 @@ const jaExtra: Dict = {
   '选择表格大小': '表のサイズを選択',
   '格式工具栏': '書式ツールバー',
   '已上传并插入 {count} 张图片': '{count} 枚の画像をアップロードして挿入しました',
+  '已嵌入 SVG 并插入正文': 'SVG を埋め込んで本文に挿入しました',
   '图片已删除': '画像を削除しました',
   '上传中 {done}/{total}': 'アップロード中 {done}/{total}',
   '选择或拖拽图片到这里': '画像を選択またはここにドロップ',
-  '支持多选，上传后自动插入正文': '複数選択可。アップロード後に本文へ自動挿入',
+  '支持多选；SVG 读取源码嵌入正文，不经过上传':
+    '複数選択可。SVG はソースを読み込み本文へ埋め込みます（アップロードなし）',
   '只读共享不能上传图片，可以查看当前笔记引用的图片。':
     '読み取り専用の共有では画像をアップロードできません。このノートが参照する画像は表示できます。',
   '当前笔记图片 {count} 张': 'このノートの画像 {count} 枚',
@@ -1293,8 +1298,8 @@ const jaExtra: Dict = {
   '仍被引用的图片不能删除': '参照中の画像は削除できません',
   '删除未引用图片': '未参照の画像を削除',
   '当前笔记还没有图片': 'このノートにはまだ画像がありません',
-  '选择或拖拽 PNG、JPG、GIF、WebP、SVG 上传':
-    'PNG、JPG、GIF、WebP、SVG を選択またはドロップしてアップロード',
+  '选择或拖拽 PNG、JPG、GIF、WebP 上传，SVG 直接嵌入正文':
+    'PNG、JPG、GIF、WebP を選択またはドロップしてアップロード、SVG は直接本文へ埋め込み',
   '已添加共享成员': '共有メンバーを追加しました',
   '共享失败：{msg}': '共有に失敗しました：{msg}',
   '已撤销共享，对方已无法访问':
@@ -1625,8 +1630,8 @@ const jaExtra: Dict = {
   '全屏预览': '全画面表示',
   '删除图片': '画像を削除',
   '图片操作': '画像操作',
-  '图片一律公开，正文引用 CDN 地址 · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG':
-    '画像はすべて公開で、本文は CDN アドレスを参照します · 1 枚最大 10MB · PNG / JPG / GIF / WebP / SVG',
+  '图片一律公开，正文引用 CDN 地址 · 单张最大 10MB · PNG / JPG / GIF / WebP 上传；SVG 读取源码嵌入正文':
+    '画像はすべて公開で、本文は CDN アドレスを参照します · 1 枚最大 10MB · PNG / JPG / GIF / WebP をアップロード、SVG はソースを読み込み本文へ埋め込み',
   '没有找到图片引用': '画像の参照が見つかりません',
   '图片仍被其他笔记引用，已只移除本文引用':
     '画像は他のノートから参照されています。このノートの参照だけを削除しました',

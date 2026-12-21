@@ -78,13 +78,20 @@ export function ImageDrawer({
     }
     setUploading(true);
     setProgress({ done: 0, total: files.length });
-    const uploaded: string[] = [];
+    const blocks: string[] = [];
+    let uploadedCount = 0;
+    let svgCount = 0;
     const failures: string[] = [];
     for (const file of files) {
       try {
         const result = await uploadImage(file, { note_id: noteId });
-        uploaded.push(result.markdown);
-        setUrls((current) => ({ ...current, [result.asset_id]: result.preview_url }));
+        blocks.push(result.markdown);
+        if (result.uploaded && result.asset_id && result.preview_url) {
+          uploadedCount += 1;
+          setUrls((current) => ({ ...current, [result.asset_id!]: result.preview_url! }));
+        } else {
+          svgCount += 1;
+        }
       } catch (err) {
         failures.push(errorText(err));
       } finally {
@@ -92,10 +99,18 @@ export function ImageDrawer({
       }
     }
     setUploading(false);
-    if (uploaded.length) {
-      onInsert(uploaded.join('\n\n'));
-      await queryClient.invalidateQueries({ queryKey: ['assets', noteId] });
-      toast(t('已上传并插入 {count} 张图片', { count: uploaded.length }));
+    if (blocks.length) {
+      onInsert(blocks.join('\n\n'));
+      if (uploadedCount) {
+        await queryClient.invalidateQueries({ queryKey: ['assets', noteId] });
+      }
+      if (uploadedCount && svgCount) {
+        toast(t('已插入 {count} 张图片', { count: blocks.length }));
+      } else if (svgCount) {
+        toast(t('已嵌入 SVG 并插入正文'));
+      } else {
+        toast(t('已上传并插入 {count} 张图片', { count: uploadedCount }));
+      }
     }
     if (failures.length) toast(failures[0], 'error');
   }
@@ -125,7 +140,7 @@ export function ImageDrawer({
       onClose={onClose}
     >
       <p className="caption" style={{ marginBottom: 10 }}>
-        {t('图片一律公开，正文引用 CDN 地址 · 单张最大 10MB · 支持 PNG / JPG / GIF / WebP / SVG')}
+        {t('图片一律公开，正文引用 CDN 地址 · 单张最大 10MB · PNG / JPG / GIF / WebP 上传；SVG 读取源码嵌入正文')}
       </p>
 
       {canEdit ? (
@@ -150,7 +165,7 @@ export function ImageDrawer({
         >
           <Upload size={15} />
           <strong>{uploading ? t('上传中 {done}/{total}', { done: progress.done, total: progress.total }) : t('选择或拖拽图片到这里')}</strong>
-          <span className="caption">{t('支持多选，上传后自动插入正文')}</span>
+          <span className="caption">{t('支持多选；SVG 读取源码嵌入正文，不经过上传')}</span>
           <input
             ref={inputRef}
             type="file"
@@ -225,7 +240,7 @@ export function ImageDrawer({
         <div className="empty-state" style={{ marginTop: 20 }}>
           <Image size={36} style={{ color: 'var(--accent)' }} />
           <strong>{t('当前笔记还没有图片')}</strong>
-          <span className="caption">{t('选择或拖拽 PNG、JPG、GIF、WebP、SVG 上传')}</span>
+          <span className="caption">{t('选择或拖拽 PNG、JPG、GIF、WebP 上传，SVG 直接嵌入正文')}</span>
         </div>
       )}
     </Drawer>

@@ -21,6 +21,7 @@ import {
   hydrateAssetImages,
   imageAccept,
   insertImageBlocks,
+  isSvgFile,
   removeImageReference,
   uploadImage,
 } from '../../lib/assets';
@@ -1289,16 +1290,12 @@ export function NoteEditor({
   }
 
   function pickImages() {
-    if (isLocalNew) {
-      toast(t('请先输入标题保存笔记，再插入图片'), 'error');
-      return;
-    }
     imagePickRef.current?.click();
   }
 
   async function uploadDroppedImages(files: File[]) {
     if (!canEdit || !files.length) return;
-    if (isLocalNew) {
+    if (isLocalNew && files.some((file) => !isSvgFile(file))) {
       toast(t('请先输入标题保存笔记，再插入图片'), 'error');
       return;
     }
@@ -1307,19 +1304,29 @@ export function NoteEditor({
       return;
     }
     const blocks: string[] = [];
+    let uploadedCount = 0;
+    let svgCount = 0;
     const failures: string[] = [];
     for (const file of files) {
       try {
-        // 图片一律存公开区，正文写 CDN 地址。
+        // 图片一律存公开区，正文写 CDN 地址；SVG 读取源码嵌入正文，不上传。
         const result = await uploadImage(file, { note_id: noteId });
         blocks.push(result.markdown);
+        if (result.uploaded) uploadedCount += 1;
+        else svgCount += 1;
       } catch (err) {
         failures.push(errorText(err));
       }
     }
     if (blocks.length) {
       insertImages(blocks.join('\n\n'));
-      toast(t('已插入 {count} 张图片', { count: blocks.length }));
+      if (uploadedCount && svgCount) {
+        toast(t('已插入 {count} 张图片', { count: blocks.length }));
+      } else if (svgCount) {
+        toast(t('已嵌入 SVG 并插入正文'));
+      } else {
+        toast(t('已插入 {count} 张图片', { count: uploadedCount }));
+      }
     }
     if (failures.length) toast(failures[0], 'error');
   }
@@ -1749,7 +1756,7 @@ export function NoteEditor({
             className={`editor-body${showEdit && showPreview ? ' split' : ''}`}
             onPasteCapture={(event) => {
               if (!canEdit) return;
-              const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith('image/'));
+              const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith('image/') || isSvgFile(file));
               if (!files.length) return;
               event.preventDefault();
               void uploadDroppedImages(files);
