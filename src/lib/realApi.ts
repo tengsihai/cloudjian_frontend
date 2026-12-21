@@ -407,19 +407,13 @@ export const realApi = {
   },
 
   async purgeTrash(input: {
-    scope: 'note' | 'notes' | 'dir' | 'all';
+    scope: 'note' | 'dir';
     note_id?: string;
     path?: string;
-    note_ids?: string[];
   }): Promise<{ job_id: string }> {
     const body: Record<string, unknown> = { scope: input.scope };
     if (input.scope === 'note') body.note_ids = input.note_id ? [input.note_id] : [];
-    if (input.scope === 'notes') {
-      body.note_ids = input.note_ids ?? [];
-      body.ack = true;
-    }
     if (input.scope === 'dir') body.category_path = input.path ?? '';
-    if (input.scope === 'all') body.confirm = 'EMPTY_ALL';
     const res = await request<{ job_id: string }>('POST', '/trash/purge', { body });
     return res.data;
   },

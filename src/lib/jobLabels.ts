@@ -6,7 +6,6 @@ export const JOB_TYPE_LABELS: Record<string, string> = {
   purge_note: '正在彻底删除笔记…',
   purge_notes: '正在批量彻底删除…',
   purge_dir: '正在彻底删除笔记本…',
-  purge_all: '正在清空回收站…',
   delete_user: '正在删除用户并清理数据…',
   export_dir: '正在导出笔记本…',
   export_pdf: '正在生成 PDF…',

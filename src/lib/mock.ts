@@ -1769,10 +1769,9 @@ export const mockApi = {
   },
 
   async purgeTrash(input: {
-    scope: 'note' | 'notes' | 'dir' | 'all';
+    scope: 'note' | 'dir';
     note_id?: string;
     path?: string;
-    note_ids?: string[];
   }): Promise<{ job_id: string }> {
     await delay(180);
     const db = loadDb();
@@ -1780,22 +1779,11 @@ export const mockApi = {
       db.trashedNotes = db.trashedNotes.filter((item) => item.note_id !== input.note_id);
     } else if (input.scope === 'dir' && input.path) {
       db.trashedDirs = db.trashedDirs.filter((item) => item.path !== input.path);
-    } else if (input.scope === 'notes' && input.note_ids) {
-      db.trashedNotes = db.trashedNotes.filter((item) => !input.note_ids!.includes(item.note_id));
-    } else if (input.scope === 'all') {
-      db.trashedNotes = [];
-      db.trashedDirs = [];
     }
     const jobId = uid('job');
-    const jobType: Record<string, string> = {
-      note: 'purge_note',
-      notes: 'purge_notes',
-      dir: 'purge_dir',
-      all: 'purge_all',
-    };
     db.jobs.push({
       job_id: jobId,
-      type: jobType[input.scope] ?? 'purge_note',
+      type: input.scope === 'dir' ? 'purge_dir' : 'purge_note',
       status: 'done',
       progress: 1,
       total: 1,
