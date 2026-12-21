@@ -39,6 +39,11 @@ export function imageAccept() {
   return 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml,.png,.jpg,.jpeg,.gif,.webp,.svg';
 }
 
+/** SVG 不上传图床：读取源码经安全过滤后以 ```svg 代码块嵌入正文。 */
+export function isSvgFile(file: File) {
+  return extensionOf(file.name) === 'svg' || file.type === 'image/svg+xml';
+}
+
 export function validateImageFile(file: File): { ok: true; content_type: string } | { ok: false; message: string } {
   const content_type = CONTENT_TYPES[extensionOf(file.name)] ?? file.type;
   if (!content_type || !Object.values(CONTENT_TYPES).includes(content_type)) {
@@ -61,18 +66,21 @@ export function validateImageFile(file: File): { ok: true; content_type: string 
 export async function prepareImageFile(file: File): Promise<{ file: File; content_type: string }> {
   const validation = validateImageFile(file);
   if (!validation.ok) throw new Error(validation.message);
-  if (validation.content_type !== 'image/svg+xml') {
-    return { file, content_type: validation.content_type };
+  if (validation.content_type === 'image/svg+xml') {
+    throw new Error(localize('SVG 内容无效'));
   }
+  return { file, content_type: validation.content_type };
+}
+
+export async function svgFileToMarkdown(file: File): Promise<string> {
+  const validation = validateImageFile(file);
+  if (!validation.ok) throw new Error(validation.message);
   const source = await file.text();
   const clean = sanitizeSvg(source);
   if (!clean.trim() || !/<svg[\s>]/i.test(clean)) {
-    throw new Error('SVG 内容无效');
+    throw new Error(localize('SVG 内容无效'));
   }
-  return {
-    file: new File([clean], file.name, { type: 'image/svg+xml' }),
-    content_type: 'image/svg+xml',
-  };
+  return `\`\`\`svg\n${clean.trim()}\n\`\`\``;
 }
 
 export function cacheAssetPreview(
@@ -106,7 +114,23 @@ export async function resolveAssetPreview(
 export async function uploadImage(
   file: File,
   input: { note_id: string },
-): Promise<{ filename: string; markdown: string; asset_id: string; preview_url: string }> {
+): Promise<{
+  filename: string;
+  markdown: string;
+  asset_id: string | null;
+  preview_url: string | null;
+  uploaded: boolean;
+}> {
+  if (isSvgFile(file)) {
+    const markdown = await svgFileToMarkdown(file);
+    return {
+      filename: file.name,
+      asset_id: null,
+      preview_url: null,
+      uploaded: false,
+      markdown,
+    };
+  }
   const prepared = await prepareImageFile(file);
   const presign = await api.presignAsset({
     note_id: input.note_id,
@@ -131,6 +155,7 @@ export async function uploadImage(
     filename: prepared.file.name,
     asset_id: registered.asset_id,
     preview_url: registered.preview_url,
+    uploaded: true,
     markdown: `![${prepared.file.name}](${registered.url})`,
   };
 }
