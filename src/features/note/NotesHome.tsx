@@ -270,6 +270,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
             >
               <div className="note-row-text">
                 <b>{item.title || t('未命名笔记')}</b>
+                <span className="snippet">{item.snippet || t('（暂无内容）')}</span>
               </div>
               <div className="note-row-side">
                 <span>
