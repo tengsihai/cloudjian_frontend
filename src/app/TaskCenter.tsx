@@ -95,7 +95,7 @@ export function useTaskBusy(filter: TaskBusyFilter): TrackedJob | null {
 }
 
 export const NOTEBOOK_SCOPE_JOB_TYPES = ['move_dir', 'delete_dir'];
-export const TRASH_JOB_TYPES = ['restore_dir', 'purge_note', 'purge_notes', 'purge_dir', 'purge_all'];
+export const TRASH_JOB_TYPES = ['restore_dir', 'purge_note', 'purge_notes', 'purge_dir'];
 export const EXPORT_JOB_TYPES = ['export_dir', 'export_pdf'];
 
 export function TaskCenterProvider({ children }: { children: ReactNode }) {
