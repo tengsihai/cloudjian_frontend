@@ -430,11 +430,23 @@ body.pane-resizing {
   letter-spacing: 0.02em;
 }
 
-.sidebar > .tree {
+.sidebar > .tree,
+.side-trees {
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding: 4px 8px 12px;
+}
+
+.side-trees > .tree {
+  overflow: visible;
+  padding: 0;
+}
+
+.side-trees > .tree + .tree {
+  margin-top: 8px;
+  border-top: 1px solid var(--subtle);
+  padding-top: 8px;
 }
 
 
