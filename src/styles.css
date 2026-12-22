@@ -2227,6 +2227,31 @@ body.pane-resizing {
   font-size: 12px;
 }
 
+.palette-initial {
+  padding: 2px 0 8px;
+}
+
+.palette-hint {
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.palette-recent-row {
+  color: var(--ink-2);
+  font-size: var(--text-body);
+}
+
+.palette-recent-row svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.palette-recent-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .palette-row {
   display: flex;
   align-items: center;
@@ -2318,6 +2343,155 @@ body.pane-resizing {
   line-height: 1.7;
   overflow: auto;
   white-space: pre-wrap;
+}
+
+.conflict-line {
+  display: block;
+  min-height: 1.7em;
+}
+
+.conflict-line.changed-server {
+  background: var(--warning-soft);
+}
+
+.conflict-line.changed-mine {
+  background: var(--info-soft);
+}
+
+.conflict-hunks {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 150px;
+  overflow: auto;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--subtle);
+}
+
+.conflict-hunks-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.conflict-bulk-btn {
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--accent-ink);
+  font-size: 12px;
+}
+
+.conflict-bulk-btn:hover {
+  background: var(--hover);
+}
+
+.conflict-hunk {
+  padding: 6px 8px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.conflict-hunk.pending {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--subtle));
+}
+
+.conflict-hunk.accept {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--subtle));
+}
+
+.conflict-hunk pre {
+  flex: none;
+  max-height: 72px;
+  margin: 0 0 6px;
+  padding: 0;
+  overflow: auto;
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.conflict-hunk-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.conflict-hunk-btn {
+  padding: 2px 7px;
+  border: 1px solid var(--subtle);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.conflict-hunk-btn:hover {
+  background: var(--hover);
+}
+
+.conflict-hunk-btn.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.conflict-merge {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.conflict-merge textarea,
+.conflict-merge-highlight {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  outline: 0;
+  font-family: var(--mono);
+  font-size: var(--text-callout);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+  scrollbar-gutter: stable;
+}
+
+.conflict-merge-highlight {
+  overflow: hidden;
+  pointer-events: none;
+  background: transparent;
+  color: var(--ink-1);
+}
+
+.conflict-merge-highlight .conflict-line.pending {
+  background: var(--warning-soft);
+}
+
+.conflict-merge-highlight .conflict-line.accepted {
+  background: var(--success-soft);
+}
+
+.conflict-merge textarea {
+  resize: none;
+  overflow: auto;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--ink-1);
+}
+
+.conflict-merge textarea::selection {
+  background: var(--accent-tint);
+  color: transparent;
 }
 
 .conflict-foot {
@@ -3122,15 +3296,30 @@ input[type="checkbox"] {
   box-shadow: var(--shadow-pop);
 }
 
-.task-fab .dot {
+.task-fab .task-fab-count,
+.task-fab .task-fab-done {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 9px;
-  height: 9px;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
   border: 2px solid var(--elevated);
   border-radius: var(--r-full);
+  color: var(--on-accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.task-fab .task-fab-count {
   background: var(--accent);
+}
+
+.task-fab .task-fab-done {
+  background: var(--success);
 }
 
 .task-panel {

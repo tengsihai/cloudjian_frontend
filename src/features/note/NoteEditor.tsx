@@ -776,7 +776,7 @@ export function NoteEditor({
   }
 
   async function deleteImageReference(src: string, assetId: string | null) {
-    if (!canEdit || imageBusy) return;
+    if (!isOwner || !canEdit || imageBusy) return;
     const next = removeImageReference(content, src);
     if (next === content) {
       toast(t('没有找到图片引用'), 'error');
@@ -838,11 +838,12 @@ export function NoteEditor({
         noteId,
         onFullscreen: (src, alt) => openLightbox(src, alt),
         onDelete: (src, _alt, assetId) => deleteImageRef.current(src, assetId),
+        canDelete: isOwner && canEdit,
         onResize: (from, to, src, alt, width) => resizeImageRef.current(from, to, src, alt, width),
         onEditMindmap: (source) => openMindmapRef.current(source),
         onWikiLink: (target) => openWikiLinkRef.current(target),
       }),
-    [noteId, openLightbox],
+    [noteId, openLightbox, isOwner, canEdit],
   );
 
   const editorExtensions = useMemo(
@@ -1838,7 +1839,7 @@ export function NoteEditor({
         onJump={jumpToOutlineHeading}
       />
 
-      {activeImage && canEdit && (
+      {activeImage && (
         <div
           className="md-image-actions"
           style={{ left: activeImage.left, top: activeImage.top }}
@@ -1857,16 +1858,18 @@ export function NoteEditor({
               <Maximize2 size={15} />
             </button>
           </Tooltip>
-          <Tooltip title={t('删除图片')}>
-            <button
-              type="button"
-              aria-label={t('删除图片')}
-              disabled={imageBusy}
-              onClick={() => void deleteImageReference(activeImage.src, activeImage.assetId)}
-            >
-              <X size={15} />
-            </button>
-          </Tooltip>
+          {isOwner && canEdit && (
+            <Tooltip title={t('删除图片')}>
+              <button
+                type="button"
+                aria-label={t('删除图片')}
+                disabled={imageBusy}
+                onClick={() => void deleteImageReference(activeImage.src, activeImage.assetId)}
+              >
+                <X size={15} />
+              </button>
+            </Tooltip>
+          )}
         </div>
       )}
 

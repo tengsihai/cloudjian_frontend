@@ -30,6 +30,8 @@ export interface LivePreviewHandlers {
   noteId: string;
   onFullscreen: (src: string, alt: string) => void;
   onDelete: (src: string, alt: string, assetId: string | null) => void;
+  /** 仅 owner 可删除图片；共享 edit / read 只保留全屏预览按钮。 */
+  canDelete?: boolean;
   onResize?: (from: number, to: number, src: string, alt: string, width: number) => void;
   onEditMindmap?: (source: string) => void;
   onWikiLink?: (target: string) => void;
@@ -468,6 +470,7 @@ class ImageWidget extends WidgetType {
     private readonly width: number | null,
     private readonly from: number,
     private readonly to: number,
+    private readonly canDelete: boolean,
     private readonly onResize?: (from: number, to: number, src: string, alt: string, width: number) => void,
   ) {
     super();
@@ -479,7 +482,8 @@ class ImageWidget extends WidgetType {
       other.alt === this.alt &&
       other.width === this.width &&
       other.from === this.from &&
-      other.to === this.to
+      other.to === this.to &&
+      other.canDelete === this.canDelete
     );
   }
 
@@ -526,7 +530,11 @@ class ImageWidget extends WidgetType {
       event.stopPropagation();
       this.onDelete(this.src, this.alt, this.assetId);
     });
-    actions.append(full, remove);
+    if (this.canDelete) {
+      actions.append(full, remove);
+    } else {
+      actions.append(full);
+    }
     wrap.append(image, actions);
 
     if (this.onResize) {
@@ -1276,6 +1284,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
             parsed.width,
             from,
             to,
+            Boolean(handlers.canDelete),
             handlers.onResize,
           ),
         }),
@@ -1305,6 +1314,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
             parsedRef.width,
             from,
             to,
+            Boolean(handlers.canDelete),
           ),
         }),
       });

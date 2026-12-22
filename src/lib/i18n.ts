@@ -648,7 +648,7 @@ const enExtra: Dict = {
   '处理中…': 'Processing…',
   '输入「{text}」确认': 'Type “{text}” to confirm',
   '搜索标题和正文…': 'Search titles and content…',
-  '输入关键词搜索我的、共享的和公开的笔记': 'Type a keyword to search your, shared and public notes',
+  '输入关键词搜索我的、共享的和分享的笔记': 'Type a keyword to search your, shared and shared-link notes',
   '搜索中…': 'Searching…',
   '搜索失败，请稍后重试': 'Search failed. Please try again.',
   '没有找到「{q}」相关的内容': 'No results for “{q}”',
@@ -1121,6 +1121,20 @@ const enExtra: Dict = {
   '账号已禁用，请联系管理员': 'Account disabled. Contact your administrator.',
   '账号已禁用': 'Account disabled',
   '需要管理员权限': 'Administrator access required',
+  '最近搜索': 'Recent searches',
+  '按 {key} 可随时打开全局搜索': 'Press {key} to open global search anytime',
+  '服务端差异 {count} 处': '{count} server differences',
+  '未处理 {count}': '{count} unresolved',
+  '全部采用服务端': 'Use all server changes',
+  '全部保留我的': 'Keep all mine',
+  '（服务端删除此段）': '(server deletes this block)',
+  '已采用服务端': 'Server applied',
+  '已保留我的': 'Mine kept',
+  '待处理': 'Pending',
+  '采用服务端': 'Use server',
+  '保留我的': 'Keep mine',
+  '还有 {count} 处差异未处理，处理后才可应用合并结果':
+    '{count} differences remain unresolved. Resolve them before applying.',
 };
 
 const jaExtra: Dict = {
@@ -1213,8 +1227,8 @@ const jaExtra: Dict = {
   '处理中…': '処理中…',
   '输入「{text}」确认': '「{text}」と入力して確認',
   '搜索标题和正文…': 'タイトルと本文を検索…',
-  '输入关键词搜索我的、共享的和公开的笔记':
-    'キーワードを入力して自分のノート・共有ノート・公開ノートを検索',
+  '输入关键词搜索我的、共享的和分享的笔记':
+    'キーワードを入力して自分のノート・共有ノート・共有リンクのノートを検索',
   '搜索中…': '検索中…',
   '搜索失败，请稍后重试': '検索に失敗しました。後でもう一度お試しください。',
   '没有找到「{q}」相关的内容': '「{q}」に一致する内容はありません',
@@ -1681,6 +1695,20 @@ const jaExtra: Dict = {
   '将把「{title}」导出为 Markdown 文件，是否继续？': '「{title}」を Markdown としてエクスポートしますか？',
   '正在导出 {count} 篇笔记…': '{count} 件のノートをエクスポート中…',
   '已开始导出 {count} 篇笔记': '{count} 件のノートのエクスポートを開始しました',
+  '最近搜索': '最近の検索',
+  '按 {key} 可随时打开全局搜索': '{key} でいつでもグローバル検索を開けます',
+  '服务端差异 {count} 处': 'サーバー側の差分 {count} 件',
+  '未处理 {count}': '未処理 {count}',
+  '全部采用服务端': 'すべてサーバーを採用',
+  '全部保留我的': 'すべて自分を保持',
+  '（服务端删除此段）': '（サーバーがこの部分を削除）',
+  '已采用服务端': 'サーバー採用済み',
+  '已保留我的': '自分を保持済み',
+  '待处理': '未処理',
+  '采用服务端': 'サーバーを採用',
+  '保留我的': '自分を保持',
+  '还有 {count} 处差异未处理，处理后才可应用合并结果':
+    '未処理の差分が {count} 件あります。解決してから適用してください。',
 };
 
 Object.assign(en, enExtra);
