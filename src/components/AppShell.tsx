@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, IconButton, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
-import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
+import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { api } from '../lib/api';
 import { ApiError } from '../lib/errors';
@@ -161,6 +161,7 @@ export function AppShell() {
       : `@${username}`
     : displayName;
   const themeLabel = theme === 'system' ? t('跟随系统') : theme === 'light' ? t('浅色') : t('暗色');
+  const isAdmin = session?.user.role === 'admin';
   const userMenu: MenuProps = {
     items: [
       {
@@ -174,10 +175,12 @@ export function AppShell() {
         disabled: true,
       },
       { type: 'divider' },
+      ...(isAdmin ? [{ key: 'admin', icon: <ShieldCheck size={15} />, label: t('管理后台') }] : []),
       { key: 'settings', icon: <SettingsGlyph size={15} />, label: t('个人设置') },
       { key: 'logout', icon: <LogOut size={15} />, label: t('退出登录') },
     ],
     onClick: ({ key }) => {
+      if (key === 'admin') navigate('/admin/users');
       if (key === 'settings') navigate('/settings');
       if (key === 'logout') {
         signOut();
@@ -186,7 +189,6 @@ export function AppShell() {
     },
   };
 
-  const isAdmin = session?.user.role === 'admin';
   const userAvatar = (
     <Tooltip title={userTooltip}>
       <span>
@@ -301,44 +303,33 @@ export function AppShell() {
                 if (!canNavigate()) event.preventDefault();
               }}
             >
-              <Share2 size={15} />
+              <Users size={15} />
               <span className="nav-label">{t('共享给我')}</span>
             </Link>
           </Tooltip>
-          {isAdmin && (
-            <Tooltip title={rail ? t('管理后台') : undefined}>
-              <Link
-                to="/admin/users"
-                className={section === 'admin' ? 'on' : ''}
-                onClick={(event) => {
-                  if (!canNavigate()) event.preventDefault();
-                }}
-              >
-                <ShieldCheck size={15} />
-                <span className="nav-label">{t('管理后台')}</span>
-              </Link>
-            </Tooltip>
-          )}
         </nav>
 
-        {section === 'admin' && <div className="nav-grp">{t('管理')}</div>}
-
-        {section === 'notes' && <MineTree />}
-        {section === 'shared' && <SharedTree />}
-        {section === 'admin' && (
-          <div className="tree">
-            <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">
-              <span className="tree-caret" />
-              <Users size={15} />
-              <span className="tree-label">{t('用户管理')}</span>
-            </Link>
-            <Link className={`tree-node${location.pathname === '/admin/index' ? ' on' : ''}`} to="/admin/index">
-              <span className="tree-caret" />
-              <Database size={15} />
-              <span className="tree-label">{t('索引重建')}</span>
-            </Link>
-          </div>
-        )}
+        <div className="side-trees">
+          <MineTree />
+          {section === 'shared' && <SharedTree />}
+          {section === 'admin' && (
+            <>
+              <div className="nav-grp">{t('管理')}</div>
+              <div className="tree">
+                <Link className={`tree-node${location.pathname === '/admin/users' ? ' on' : ''}`} to="/admin/users">
+                  <span className="tree-caret" />
+                  <Users size={15} />
+                  <span className="tree-label">{t('用户管理')}</span>
+                </Link>
+                <Link className={`tree-node${location.pathname === '/admin/index' ? ' on' : ''}`} to="/admin/index">
+                  <span className="tree-caret" />
+                  <Database size={15} />
+                  <span className="tree-label">{t('索引重建')}</span>
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
 
         {rail && <div className="side-user-rail">{userAvatar}</div>}
       </aside>
