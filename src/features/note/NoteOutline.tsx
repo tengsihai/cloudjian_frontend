@@ -7,6 +7,7 @@ import {
   useState,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, PanelRight } from 'lucide-react';
 import { useI18n } from '../../app/useI18n';
 import { Tooltip } from '../../ui';
@@ -23,6 +24,17 @@ interface VisibleOutlineNode {
   node: OutlineNode;
   hasChildren: boolean;
   collapsed: boolean;
+}
+
+interface OutlineLayout {
+  /** 大纲在编辑器主区域内距顶部的偏移（px），始终位于工具栏下方。 */
+  top: number;
+  /** 悬浮面板相对视口的顶部位置，位于工具栏下方。 */
+  panelTop: number;
+  /** 悬浮面板相对视口的右侧位置。 */
+  panelRight: number;
+  /** 悬浮面板最大高度，底边不超过编辑区底部。 */
+  panelMaxHeight: number;
 }
 
 function buildOutlineTree(headings: OutlineHeading[]): OutlineNode[] {
@@ -45,8 +57,8 @@ function buildOutlineTree(headings: OutlineHeading[]): OutlineNode[] {
 }
 
 /**
- * 笔记大纲：编辑器右侧滚动条旁的横杠轨道 + 工具栏下方单栏面板。
- * 悬浮 / 聚焦横杠展开面板；「显示大纲」固定为四栏；「全部折叠 / 全部展开」切换层级。
+ * 笔记大纲：编辑器右侧滚动条旁的横杠轨道 + 工具栏下方悬浮面板。
+ * 悬浮 / 聚焦横杠以 fixed 浮层展开面板；「显示大纲」固定为四栏；「全部折叠 / 全部展开」切换层级。
  * 大纲第一条为笔记名，点击回到笔记顶部。
  */
 export function NoteOutline({
@@ -58,6 +70,7 @@ export function NoteOutline({
   onJump,
   onJumpTop,
   toolbarRef,
+  mainRef,
 }: {
   headings: OutlineHeading[];
   title: string;
@@ -67,12 +80,19 @@ export function NoteOutline({
   onJump: (heading: OutlineHeading, index: number) => void;
   onJumpTop: () => void;
   toolbarRef: RefObject<HTMLDivElement | null>;
+  mainRef: RefObject<HTMLDivElement | null>;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const [panelTop, setPanelTop] = useState(8);
+  const [layout, setLayout] = useState<OutlineLayout>({
+    top: 8,
+    panelTop: 8,
+    panelRight: 32,
+    panelMaxHeight: 0,
+  });
   const layerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const hideTimer = useRef<number | null>(null);
 
   const tree = useMemo(() => buildOutlineTree(headings), [headings]);
@@ -160,9 +180,9 @@ export function NoteOutline({
       setOpen(false);
     };
     const onPointerDown = (event: MouseEvent) => {
-      if (layerRef.current && !layerRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
+      const target = event.target as Node;
+      if (layerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onPointerDown);
@@ -172,32 +192,52 @@ export function NoteOutline({
     };
   }, [open, pinned]);
 
+  const updateLayout = useCallback(() => {
+    const main = mainRef.current;
+    const toolbar = toolbarRef.current;
+    if (!main || !toolbar) return;
+    const mainRect = main.getBoundingClientRect();
+    const toolbarRect = toolbar.getBoundingClientRect();
+    if (mainRect.width === 0 || mainRect.height === 0) return;
+    const top = Math.max(8, Math.round(toolbarRect.bottom - mainRect.top + 8));
+    const panelTop = Math.max(8, Math.round(toolbarRect.bottom + 8));
+    const panelRight = Math.max(8, Math.round(window.innerWidth - mainRect.right + 32));
+    const panelMaxHeight = Math.max(0, Math.floor(mainRect.bottom - panelTop - 16));
+    setLayout((prev) =>
+      prev.top === top &&
+      prev.panelTop === panelTop &&
+      prev.panelRight === panelRight &&
+      prev.panelMaxHeight === panelMaxHeight
+        ? prev
+        : { top, panelTop, panelRight, panelMaxHeight },
+    );
+  }, [mainRef, toolbarRef]);
+
+  const hasHeadings = headings.length > 0;
   useLayoutEffect(() => {
-    if (!open || pinned) return undefined;
-    const main = layerRef.current?.parentElement;
-    if (!main) return undefined;
-    const update = () => {
-      const toolbar = toolbarRef.current;
-      if (!toolbar) return;
-      const mainRect = main.getBoundingClientRect();
-      const toolbarRect = toolbar.getBoundingClientRect();
-      const next = Math.max(8, Math.round(toolbarRect.bottom - mainRect.top + 8));
-      setPanelTop((prev) => (prev === next ? prev : next));
-    };
-    update();
-    const scroller = main.querySelector<HTMLElement>('.editor-scroll');
-    scroller?.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    if (!hasHeadings) return undefined;
+    updateLayout();
+    const main = mainRef.current;
+    const scroller = main?.querySelector<HTMLElement>('.editor-scroll');
+    scroller?.addEventListener('scroll', updateLayout, { passive: true });
+    window.addEventListener('resize', updateLayout);
     const toolbar = toolbarRef.current;
     const observer =
-      toolbar && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
-    if (observer && toolbar) observer.observe(toolbar);
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateLayout) : null;
+    if (observer) {
+      if (main) observer.observe(main);
+      if (toolbar) observer.observe(toolbar);
+    }
     return () => {
-      scroller?.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      scroller?.removeEventListener('scroll', updateLayout);
+      window.removeEventListener('resize', updateLayout);
       observer?.disconnect();
     };
-  }, [open, pinned, toolbarRef]);
+  }, [hasHeadings, mainRef, toolbarRef, updateLayout]);
+
+  useLayoutEffect(() => {
+    if (open && !pinned) updateLayout();
+  }, [open, pinned, updateLayout]);
 
   const toggleCollapseAll = () => {
     if (allCollapsed) {
@@ -300,7 +340,11 @@ export function NoteOutline({
 
   if (pinned) {
     return (
-      <aside className="note-outline-column" aria-label={t('笔记大纲')}>
+      <aside
+        className="note-outline-column"
+        aria-label={t('笔记大纲')}
+        style={{ top: layout.top }}
+      >
         {header}
         {list}
       </aside>
@@ -308,38 +352,52 @@ export function NoteOutline({
   }
 
   return (
-    <div className="note-outline-layer" ref={layerRef}>
-      <div className="note-outline-rail" role="group" aria-label={t('笔记大纲')}>
-        {headings.map((heading, index) => {
-          const ratio = Math.min(1, Math.max(0, (heading.line - 1) / Math.max(1, lineCount - 1)));
-          const top = 2 + ratio * 96;
-          return (
-            <button
-              key={`${index}:${heading.level}:${heading.text}`}
-              type="button"
-              className="note-outline-mark"
-              style={{ top: `${top}%` }}
-              aria-label={heading.text || t('空标题')}
-              onMouseEnter={show}
-              onMouseLeave={scheduleHide}
-              onFocus={show}
-              onClick={() => onJump(heading, index)}
-            />
-          );
-        })}
-      </div>
-      {open && (
-        <aside
-          className="note-outline-panel"
+    <>
+      <div className="note-outline-layer" ref={layerRef}>
+        <div
+          className="note-outline-rail"
+          role="group"
           aria-label={t('笔记大纲')}
-          style={{ top: panelTop, maxHeight: `calc(100% - ${panelTop}px - 16px)` }}
-          onMouseEnter={show}
-          onMouseLeave={scheduleHide}
+          style={{ top: layout.top }}
         >
-          {header}
-          {list}
-        </aside>
-      )}
-    </div>
+          {headings.map((heading, index) => {
+            const ratio = Math.min(1, Math.max(0, (heading.line - 1) / Math.max(1, lineCount - 1)));
+            const top = 2 + ratio * 96;
+            return (
+              <button
+                key={`${index}:${heading.level}:${heading.text}`}
+                type="button"
+                className="note-outline-mark"
+                style={{ top: `${top}%` }}
+                aria-label={heading.text || t('空标题')}
+                onMouseEnter={show}
+                onMouseLeave={scheduleHide}
+                onFocus={show}
+                onClick={() => onJump(heading, index)}
+              />
+            );
+          })}
+        </div>
+      </div>
+      {open &&
+        createPortal(
+          <aside
+            ref={panelRef}
+            className="note-outline-panel"
+            aria-label={t('笔记大纲')}
+            style={{
+              top: layout.panelTop,
+              right: layout.panelRight,
+              maxHeight: layout.panelMaxHeight,
+            }}
+            onMouseEnter={show}
+            onMouseLeave={scheduleHide}
+          >
+            {header}
+            {list}
+          </aside>,
+          document.body,
+        )}
+    </>
   );
 }
