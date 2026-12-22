@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import { api } from '../lib/api';
 import { ApiError } from '../lib/errors';
 import { jobErrorMessage, jobFailedCount, jobFailedKeys, jobSuccessCount } from '../lib/jobs';
@@ -101,6 +102,7 @@ export const EXPORT_JOB_TYPES = ['export_dir', 'export_pdf'];
 export function TaskCenterProvider({ children }: { children: ReactNode }) {
   const [jobs, setJobs] = useState<TrackedJob[]>([]);
   const [open, setOpen] = useState(false);
+  const [doneFlash, setDoneFlash] = useState(false);
   const { toast } = useToast();
   const { t } = useI18n();
   const tRef = useRef(t);
@@ -111,6 +113,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
   const metaRef = useRef<Map<string, TrackJobOptions>>(new Map());
   const genRef = useRef<Map<string, number>>(new Map());
   const mountedRef = useRef(true);
+  const doneTimer = useRef<number | null>(null);
 
   const clearTimer = (jobId: string) => {
     const existing = timers.current.get(jobId);
@@ -120,12 +123,26 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const flashDone = useCallback(() => {
+    if (!mountedRef.current) return;
+    setDoneFlash(true);
+    if (doneTimer.current !== null) window.clearTimeout(doneTimer.current);
+    doneTimer.current = window.setTimeout(() => {
+      doneTimer.current = null;
+      if (mountedRef.current) setDoneFlash(false);
+    }, 3500);
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       timers.current.forEach((id) => window.clearTimeout(id));
       timers.current.clear();
+      if (doneTimer.current !== null) {
+        window.clearTimeout(doneTimer.current);
+        doneTimer.current = null;
+      }
     };
   }, []);
 
@@ -168,6 +185,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       const type = job.type || meta.type || '';
       const label = labelFor(type, tRef.current);
       if (job.status === 'done') {
+        flashDone();
         toastRef.current(`${label}${tRef.current('已完成')}`);
       } else if (job.status === 'partial') {
         toastRef.current(
@@ -192,6 +210,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       // delete_user 成功完成后任务记录会被删除，GET 再查返回 404；按完成处理。
       if (err instanceof ApiError && err.status === 404 && type === 'delete_user') {
         clearTimer(jobId);
+        flashDone();
         setJobs((prev) =>
           prev.map((item) =>
             item.jobId === jobId
@@ -230,7 +249,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, pollError: msg } : item)));
       toastRef.current(tRef.current('进度查询失败：{msg}', { msg }), 'error');
     }
-  }, []);
+  }, [flashDone]);
 
   tickRef.current = tick;
 
@@ -309,6 +328,11 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
     timers.current.clear();
     metaRef.current.clear();
     genRef.current.clear();
+    if (doneTimer.current !== null) {
+      window.clearTimeout(doneTimer.current);
+      doneTimer.current = null;
+    }
+    setDoneFlash(false);
     setJobs([]);
   }, []);
 
@@ -316,7 +340,8 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
     setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, expanded: !item.expanded } : item)));
   }, []);
 
-  const busy = jobs.some((job) => job.status === 'running');
+  const runningCount = jobs.filter((job) => job.status === 'running').length;
+  const busy = runningCount > 0;
   const value = useMemo<TaskCenterValue>(
     () => ({ jobs, track, busy, resumeJob, retryJob, clearAll }),
     [jobs, track, busy, resumeJob, retryJob, clearAll],
@@ -333,7 +358,15 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
           onClick={() => setOpen((prev) => !prev)}
         >
           <span aria-hidden>⧗</span>
-          {busy && <span className="dot" />}
+          {runningCount > 0 ? (
+            <span className="task-fab-count" aria-hidden>
+              {runningCount > 99 ? '99+' : runningCount}
+            </span>
+          ) : doneFlash ? (
+            <span className="task-fab-done" aria-hidden>
+              <Check size={12} strokeWidth={3} />
+            </span>
+          ) : null}
         </button>
       </Tooltip>
       {open && (

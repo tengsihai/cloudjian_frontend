@@ -1,12 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Clock, Search } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate } from '../lib/events';
 import type { SearchHit } from '../lib/types';
 import { sharedLocation } from '../lib/paths';
 import { useI18n } from '../app/useI18n';
+
+const RECENT_SEARCH_KEY = 'cloudjian.search.recent';
+const MAX_RECENT_SEARCHES = 8;
+const IS_MAC_PLATFORM =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(`${navigator.platform} ${navigator.userAgent}`);
+
+function loadRecentSearches(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_SEARCH_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .slice(0, MAX_RECENT_SEARCHES);
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentSearch(term: string): string[] {
+  const next = [term, ...loadRecentSearches().filter((item) => item !== term)].slice(0, MAX_RECENT_SEARCHES);
+  try {
+    localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(next));
+  } catch {
+    // localStorage 不可用时仅在本次打开期间保留
+  }
+  return next;
+}
 
 export function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
@@ -14,12 +42,13 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
   const groupLabel: Record<SearchHit['origin'], string> = {
     own: t('笔记'),
     shared: t('共享给我'),
-    public: t('公开'),
+    public: t('分享'),
   };
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
+  const [recent, setRecent] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open) {
@@ -28,6 +57,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
       setActive(0);
       return undefined;
     }
+    setRecent(loadRecentSearches());
     const id = window.setTimeout(() => inputRef.current?.focus(), 30);
     return () => window.clearTimeout(id);
   }, [open]);
@@ -78,6 +108,8 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
 
   function openHit(hit: SearchHit) {
     if (!canNavigate()) return;
+    const term = q.trim();
+    if (term) setRecent(saveRecentSearch(term));
     onClose();
     if (hit.origin === 'own') {
       navigate(`/notes/${hit.note_id}?dir=${encodeURIComponent(hit.category_path)}`);
@@ -86,6 +118,13 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
     } else if (hit.public_token) {
       navigate(`/p/${hit.public_token}`);
     }
+  }
+
+  function pickRecent(term: string) {
+    setValue(term);
+    setQ(term);
+    setRecent(saveRecentSearch(term));
+    inputRef.current?.focus();
   }
 
   if (!open) return null;
@@ -106,7 +145,31 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
           <span className="kbd">Esc</span>
         </div>
         <div className="palette-body">
-          {!q && <p className="caption" style={{ padding: '18px 12px' }}>{t('输入关键词搜索我的、共享的和公开的笔记')}</p>}
+          {!q && (
+            <div className="palette-initial">
+              {recent.length > 0 ? (
+                <>
+                  <div className="palette-grp">{t('最近搜索')}</div>
+                  {recent.map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      className="palette-row palette-recent-row"
+                      onClick={() => pickRecent(term)}
+                    >
+                      <Clock size={14} aria-hidden />
+                      <span>{term}</span>
+                    </button>
+                  ))}
+                </>
+              ) : (
+                <p className="caption palette-hint">{t('输入关键词搜索我的、共享的和分享的笔记')}</p>
+              )}
+              <p className="caption palette-hint">
+                {t('按 {key} 可随时打开全局搜索', { key: IS_MAC_PLATFORM ? '⌘ K' : 'Ctrl K' })}
+              </p>
+            </div>
+          )}
           {q && search.isLoading && <p className="caption" style={{ padding: '18px 12px' }}>{t('搜索中…')}</p>}
           {q && search.isError && (
             <p className="caption" style={{ padding: '18px 12px', color: 'var(--danger)' }}>{t('搜索失败，请稍后重试')}</p>
@@ -133,7 +196,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
                         ? hit.relative_path || t('未分类')
                         : hit.origin === 'shared'
                           ? `${hit.owner_name ?? ''} · ${sharedLocation(hit.relative_path, hit.share_root_name, t('共享笔记'))}`
-                          : `${t('公开')} · ${hit.owner_name ?? ''}`}
+                          : `${t('分享')} · ${hit.owner_name ?? ''}`}
                     </span>
                   </div>
                   {hit.origin === 'shared' && (
@@ -141,7 +204,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
                       {hit.level === 'edit' ? t('可编辑') : t('只读')}
                     </span>
                   )}
-                  {hit.origin === 'public' && <span className="badge info">{t('公开')}</span>}
+                  {hit.origin === 'public' && <span className="badge info">{t('分享')}</span>}
                 </button>
               </div>
             );
