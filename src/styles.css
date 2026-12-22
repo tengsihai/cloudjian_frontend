@@ -4957,15 +4957,31 @@ input[type="checkbox"] {
   font-size: var(--text-caption);
 }
 
-.graph-page {
+.graph-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.graph-panel {
   position: relative;
   display: flex;
-  height: calc(100vh - var(--topbar));
+  width: min(1080px, calc(100vw - 64px));
+  height: min(760px, calc(100vh - 64px));
   min-height: 0;
-  flex: 1;
   flex-direction: column;
   gap: 16px;
-  padding: 22px 28px 24px;
+  overflow: hidden;
+  padding: 20px 24px 24px;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
 }
 
 .graph-head {
@@ -4979,6 +4995,28 @@ input[type="checkbox"] {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.graph-mode-switch {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--subtle);
+  border-radius: 8px;
+  background: var(--hover);
+}
+
+.graph-mode-switch button {
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-callout);
+  white-space: nowrap;
+}
+
+.graph-mode-switch button.on {
+  background: var(--surface);
+  color: var(--ink-1);
+  box-shadow: var(--shadow-pop);
 }
 
 .graph-head h1 {

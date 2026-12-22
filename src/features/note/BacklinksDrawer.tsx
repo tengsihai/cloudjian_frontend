@@ -42,10 +42,10 @@ export function BacklinksDrawer({
             disabled={!note}
             onClick={onOpenLocalGraph}
           >
-            <Focus size={14} /> {t('局部关系图')}
+            <Focus size={14} /> {t('局部图谱')}
           </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={onOpenGraph}>
-            <Network size={14} /> {t('打开双链图谱')}
+          <Button type="button" variant="secondary" size="sm" disabled={!note} onClick={onOpenGraph}>
+            <Network size={14} /> {t('本笔记本图谱')}
           </Button>
         </div>
       }

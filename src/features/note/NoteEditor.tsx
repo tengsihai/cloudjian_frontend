@@ -12,7 +12,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
 import type { MenuProps } from '../../ui';
-import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, FileDown, Maximize2, Image, Info, Pencil, Share2, Trash2, Network, Users, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, FileDown, Maximize2, Image, Info, Pencil, Share2, Trash2, Network, Users, Waypoints, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
 import {
@@ -58,6 +58,7 @@ import { NoteBacklinksFooter } from './NoteBacklinksFooter';
 import { NoteOutline } from './NoteOutline';
 import { EmbedDialog } from './EmbedDialog';
 import { BacklinksDrawer } from './BacklinksDrawer';
+import { GraphOverlay, type GraphMode } from '../graph/GraphOverlay';
 import { FindPopover } from './FindPopover';
 import { insertBlock, insertFileLink } from './editorCommands';
 import { PublicShareDialog } from './PublicShareDialog';
@@ -250,6 +251,8 @@ export function NoteEditor({
   const [fileOpen, setFileOpen] = useState(false);
   const [embedKind, setEmbedKind] = useState<EmbedKind | null>(null);
   const [backlinksOpen, setBacklinksOpen] = useState(false);
+  const [graphOpen, setGraphOpen] = useState(false);
+  const [graphInitialMode, setGraphInitialMode] = useState<GraphMode>('local');
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [mindMapOpen, setMindMapOpen] = useState(false);
   const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
@@ -1696,6 +1699,20 @@ export function NoteEditor({
                   </IconButton>
                 </Tooltip>
               )}
+              {!isLocalNew && graphNote && (
+                <Tooltip title={t('双链图谱')} side="bottom">
+                  <IconButton
+                    label={t('双链图谱')}
+                    onClick={() => {
+                      setBacklinksOpen(false);
+                      setGraphInitialMode('local');
+                      setGraphOpen(true);
+                    }}
+                  >
+                    <Waypoints size={16} />
+                  </IconButton>
+                </Tooltip>
+              )}
               {isOwner && !isLocalNew && (
                 <>
                   <Tooltip title={t('分享链接')} side="bottom">
@@ -2007,18 +2024,27 @@ export function NoteEditor({
         }}
         onOpenGraph={() => {
           setBacklinksOpen(false);
-          navigate(graphNote ? `/graph?dir=${encodeURIComponent(graphNote.category_path)}` : '/graph');
+          if (!graphNote) return;
+          setGraphInitialMode('notebook');
+          setGraphOpen(true);
         }}
         onOpenLocalGraph={() => {
           setBacklinksOpen(false);
           if (!graphNote) return;
-          const query = new URLSearchParams();
-          if (graphNote.category_path) query.set('dir', graphNote.category_path);
-          query.set('local', graphNote.note_id);
-          navigate(`/graph?${query.toString()}`);
+          setGraphInitialMode('local');
+          setGraphOpen(true);
         }}
         onClose={() => setBacklinksOpen(false)}
       />
+
+      {graphOpen && graphNote && (
+        <GraphOverlay
+          noteId={noteId}
+          categoryPath={currentCategory}
+          initialMode={graphInitialMode}
+          onClose={() => setGraphOpen(false)}
+        />
+      )}
 
       <FileDrawer
         open={fileOpen}

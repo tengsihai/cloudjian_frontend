@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, IconButton, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
-import { Contrast, Database, FileText, Network, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
+import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, Share2, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
 import { api } from '../lib/api';
 import { ApiError } from '../lib/errors';
@@ -78,7 +78,6 @@ export function AppShell() {
 
   const section = useMemo(() => {
     if (location.pathname.startsWith('/shared')) return 'shared';
-    if (location.pathname.startsWith('/graph')) return 'graph';
     if (location.pathname.startsWith('/settings')) return 'settings';
     if (location.pathname.startsWith('/admin')) return 'admin';
     return 'notes';
@@ -98,11 +97,6 @@ export function AppShell() {
     currentShareItem?.target_type === 'dir' && currentShareItem.level === 'edit';
   const showCreate =
     section === 'notes' || (section === 'shared' && canCreateInShared);
-  // 从笔记工作台进入图谱时带上当前笔记本；图谱页已选笔记本时保留 ?dir=。
-  const graphTo =
-    section !== 'shared' && currentDir
-      ? `/graph?dir=${encodeURIComponent(currentDir)}`
-      : '/graph';
 
   const hasSplitter =
     (section === 'notes' || section === 'shared') &&
@@ -309,18 +303,6 @@ export function AppShell() {
             >
               <Share2 size={15} />
               <span className="nav-label">{t('共享给我')}</span>
-            </Link>
-          </Tooltip>
-          <Tooltip title={rail ? t('双链图谱') : undefined}>
-            <Link
-              to={graphTo}
-              className={section === 'graph' ? 'on' : ''}
-              onClick={(event) => {
-                if (!canNavigate()) event.preventDefault();
-              }}
-            >
-              <Network size={15} />
-              <span className="nav-label">{t('双链图谱')}</span>
             </Link>
           </Tooltip>
           {isAdmin && (

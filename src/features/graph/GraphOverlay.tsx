@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { RefreshCw, Settings as SettingsGlyph } from 'lucide-react';
-import { api } from '../lib/api';
-import type { FileItem, GraphNote } from '../lib/types';
+import { useNavigate } from 'react-router-dom';
+import { RefreshCw, Settings as SettingsGlyph, X } from 'lucide-react';
+import { api } from '../../lib/api';
+import type { FileItem, GraphNote } from '../../lib/types';
 import {
   colorForNote,
   loadGraphSettings,
@@ -15,12 +15,12 @@ import {
   type GraphEdge,
   type GraphSettings,
   type RenderGraphNode,
-} from '../lib/graph';
-import { useI18n } from '../app/useI18n';
-import { errorText, useToast } from '../app/ToastContext';
-import { EmptyState } from '../components/EmptyState';
-import { GraphSettingsPanel } from '../features/graph/GraphSettingsPanel';
-import { Button, IconButton, SelectField, Tooltip } from '../ui';
+} from '../../lib/graph';
+import { useI18n } from '../../app/useI18n';
+import { errorText, useToast } from '../../app/ToastContext';
+import { EmptyState } from '../../components/EmptyState';
+import { GraphSettingsPanel } from './GraphSettingsPanel';
+import { Button, IconButton, Tooltip } from '../../ui';
 
 interface LayoutNode extends RenderGraphNode {
   x: number;
@@ -615,11 +615,25 @@ function GraphCanvas({
   );
 }
 
-export function GraphPage() {
+export type GraphMode = 'local' | 'notebook';
+
+/** 笔记内的双链图谱悬浮面板：只展示当前笔记所在笔记本，可在局部图谱与本笔记本图谱间切换。 */
+export function GraphOverlay({
+  noteId,
+  categoryPath,
+  initialMode = 'local',
+  onClose,
+}: {
+  noteId: string;
+  categoryPath: string;
+  initialMode?: GraphMode;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [mode, setMode] = useState<GraphMode>(initialMode);
+  const [localRootId, setLocalRootId] = useState(noteId);
   const [settings, setSettings] = useState<GraphSettings>(() => loadGraphSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [playKey, setPlayKey] = useState(0);
@@ -652,6 +666,14 @@ export function GraphPage() {
     };
   }, [contextMenu]);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !contextMenu) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [contextMenu, onClose]);
+
   const graphQuery = useQuery({
     queryKey: ['graph'],
     queryFn: () => api.getGraph(),
@@ -670,39 +692,22 @@ export function GraphPage() {
     [filesQuery.data],
   );
 
-  // 图谱按笔记本拆分：只展示所选笔记本的节点与边，双链也只在该笔记本内解析。
-  const categories = useMemo(() => {
-    const paths = new Set(notes.map((note) => note.category_path ?? ''));
-    return [...paths].sort((a, b) => {
-      if (!a) return 1;
-      if (!b) return -1;
-      return a.localeCompare(b, 'zh-CN');
-    });
-  }, [notes]);
-
-  const localNoteId = searchParams.get('local') ?? '';
-  const localRoot = useMemo(
-    () => (localNoteId ? notes.find((note) => note.note_id === localNoteId) : undefined),
-    [notes, localNoteId],
-  );
-  const requestedDir = searchParams.get('dir');
-  const selectedDir = localRoot
-    ? localRoot.category_path ?? ''
-    : requestedDir !== null && categories.includes(requestedDir)
-      ? requestedDir
-      : categories[0] ?? '';
-
-  useEffect(() => {
-    if (graphQuery.isLoading || !localNoteId || localRoot) return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('local');
-    setSearchParams(next, { replace: true });
-  }, [graphQuery.isLoading, localNoteId, localRoot, searchParams, setSearchParams]);
-
+  // 图谱严格限定在当前笔记所在笔记本：不提供跨笔记本的节点、边或选择器。
   const notebookNotes = useMemo(
-    () => notes.filter((note) => (note.category_path ?? '') === selectedDir),
-    [notes, selectedDir],
+    () => notes.filter((note) => (note.category_path ?? '') === categoryPath),
+    [notes, categoryPath],
   );
+  const activeRootId =
+    mode === 'local'
+      ? notebookNotes.some((note) => note.note_id === localRootId)
+        ? localRootId
+        : noteId
+      : null;
+  const rootNote = useMemo(
+    () => (activeRootId ? notebookNotes.find((note) => note.note_id === activeRootId) : undefined),
+    [notebookNotes, activeRootId],
+  );
+
   const noteLinkEdges = useMemo(() => noteEdges(notebookNotes), [notebookNotes]);
   const neighborCount = useMemo(() => {
     const neighbors = new Map<string, Set<string>>();
@@ -716,12 +721,12 @@ export function GraphPage() {
   }, [noteLinkEdges]);
 
   const visibleNotes = useMemo(() => {
-    const localIds = localRoot
-      ? localGraphNoteIds(localRoot.note_id, noteLinkEdges, settings.localDepth)
+    const localIds = activeRootId
+      ? localGraphNoteIds(activeRootId, noteLinkEdges, settings.localDepth)
       : null;
     return notebookNotes.filter((note) => {
       if (localIds && !localIds.has(note.note_id)) return false;
-      const isRoot = localRoot?.note_id === note.note_id;
+      const isRoot = activeRootId === note.note_id;
       if (!settings.showOrphans && !isRoot && (neighborCount.get(note.note_id) ?? 0) === 0) {
         return false;
       }
@@ -729,7 +734,7 @@ export function GraphPage() {
     });
   }, [
     notebookNotes,
-    localRoot,
+    activeRootId,
     noteLinkEdges,
     settings.localDepth,
     settings.showOrphans,
@@ -841,29 +846,13 @@ export function GraphPage() {
     setSettings(resetGraphSettings());
   }, []);
 
-  const selectNotebook = useCallback(
-    (dir: string) => {
-      const next = new URLSearchParams(searchParams);
-      next.set('dir', dir);
-      next.delete('local');
-      setSearchParams(next, { replace: true });
-    },
-    [searchParams, setSearchParams],
-  );
-
-  const exitLocalGraph = useCallback(() => {
-    const next = new URLSearchParams(searchParams);
-    next.delete('local');
-    if (localRoot) next.set('dir', localRoot.category_path);
-    setSearchParams(next, { replace: true });
-  }, [localRoot, searchParams, setSearchParams]);
-
   const openNote = useCallback(
     (note: GraphNote) => {
       const dir = note.category_path ? `?dir=${encodeURIComponent(note.category_path)}` : '';
-      navigate(`/notes/${note.note_id}${dir}`);
+      onClose();
+      if (note.note_id !== noteId) navigate(`/notes/${note.note_id}${dir}`);
     },
-    [navigate],
+    [navigate, noteId, onClose],
   );
 
   const openNode = useCallback(
@@ -871,21 +860,18 @@ export function GraphPage() {
       if (node.kind === 'note' && node.note) {
         openNote(node.note);
       } else if (node.kind === 'attachment' && node.fileId) {
+        onClose();
         navigate(`/files/${encodeURIComponent(node.fileId)}`);
       }
     },
-    [navigate, openNote],
+    [navigate, onClose, openNote],
   );
 
-  const openLocalGraph = useCallback(
-    (note: GraphNote) => {
-      const next = new URLSearchParams();
-      if (note.category_path) next.set('dir', note.category_path);
-      next.set('local', note.note_id);
-      navigate(`/graph?${next.toString()}`);
-    },
-    [navigate],
-  );
+  const openLocalGraph = useCallback((note: GraphNote) => {
+    setContextMenu(null);
+    setLocalRootId(note.note_id);
+    setMode('local');
+  }, []);
 
   const copyWikiLink = useCallback(
     async (note: GraphNote) => {
@@ -913,160 +899,171 @@ export function GraphPage() {
   const menuTop = contextMenu ? Math.max(8, Math.min(contextMenu.y, window.innerHeight - 150)) : 0;
 
   return (
-    <div className="graph-page">
-      <div className="graph-head">
-        <div>
-          <h1>{localRoot ? t('局部关系图') : t('双链图谱')}</h1>
-          <p className="caption">
-            {localRoot && (
-              <>
-                {localRoot.title || t('无标题文档')}
-                {' · '}
-                {t('深度')} {settings.localDepth}
-                {' · '}
-              </>
-            )}
-            {!localRoot && categories.length > 0 && (
-              <>
-                {selectedDir || t('未分类')}
-                {' · '}
-              </>
-            )}
-            {t('{notes} 篇笔记 · {links} 条双链', { notes: noteCount, links: linkCount })}
-          </p>
-        </div>
-        <div className="graph-head-actions">
-          {localRoot && (
-            <Button type="button" variant="secondary" size="sm" onClick={exitLocalGraph}>
-              {t('返回完整图谱')}
-            </Button>
-          )}
-          {categories.length > 0 && (
-            <SelectField
-              aria-label={t('选择笔记本')}
-              value={selectedDir}
-              onChange={(event) => selectNotebook(event.target.value)}
-              style={{ minWidth: 160 }}
-            >
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category || t('未分类')}
-                </option>
-              ))}
-            </SelectField>
-          )}
-          <Tooltip title={t('图谱设置')} side="bottom">
-            <IconButton
-              label={t('图谱设置')}
-              onClick={() => setSettingsOpen((open) => !open)}
-            >
-              <SettingsGlyph size={15} />
-            </IconButton>
-          </Tooltip>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void graphQuery.refetch()}
-            disabled={graphQuery.isFetching}
-          >
-            <RefreshCw size={14} /> {t('刷新')}
-          </Button>
-        </div>
-      </div>
-
-      <GraphSettingsPanel
-        open={settingsOpen}
-        settings={settings}
-        localMode={!!localRoot}
-        onChange={updateSettings}
-        onReset={resetSettings}
-        onPlayAnimation={() => setPlayKey((key) => key + 1)}
-        onClose={() => setSettingsOpen(false)}
-      />
-
-      {graphQuery.isLoading ? (
-        <div className="graph-empty">
-          <p className="caption">{t('加载中…')}</p>
-        </div>
-      ) : categories.length === 0 ? (
-        <div className="graph-empty">
-          <EmptyState title={t('还没有笔记')} hint={t('在当前笔记本内用 [[标题]] 建立双链。')} />
-        </div>
-      ) : nodes.length === 0 ? (
-        <div className="graph-empty">
-          <EmptyState title={t('没有匹配的笔记')} hint={t('调整筛选条件或搜索词。')} />
-        </div>
-      ) : (
-        <GraphCanvas
-          nodes={nodes}
-          edges={edges}
-          settings={settings}
-          rootId={localRoot?.note_id ?? null}
-          playKey={playKey}
-          onOpenNode={openNode}
-          onContextMenuNode={handleContextMenuNode}
-        />
-      )}
-
-      {contextMenu && (
-        <div
-          className="graph-context-menu"
-          style={{ left: menuLeft, top: menuTop }}
-          role="menu"
-          onContextMenu={(event) => event.preventDefault()}
-        >
-          {contextMenu.node.kind === 'note' && contextMenu.node.note ? (
-            <>
+    <div
+      className="graph-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="graph-panel" role="dialog" aria-modal="true" aria-label={t('双链图谱')}>
+        <div className="graph-head">
+          <div>
+            <h1>{t('双链图谱')}</h1>
+            <p className="caption">
+              {mode === 'local' && rootNote && (
+                <>
+                  {rootNote.title || t('无标题文档')}
+                  {' · '}
+                  {t('深度')} {settings.localDepth}
+                  {' · '}
+                </>
+              )}
+              {mode === 'notebook' && (
+                <>
+                  {categoryPath || t('未分类')}
+                  {' · '}
+                </>
+              )}
+              {t('{notes} 篇笔记 · {links} 条双链', { notes: noteCount, links: linkCount })}
+            </p>
+          </div>
+          <div className="graph-head-actions">
+            <div className="graph-mode-switch" role="tablist" aria-label={t('图谱范围')}>
               <button
                 type="button"
-                role="menuitem"
-                onClick={() => {
-                  const note = contextMenu.node.note!;
-                  setContextMenu(null);
-                  openNote(note);
-                }}
+                role="tab"
+                aria-selected={mode === 'local'}
+                className={mode === 'local' ? 'on' : ''}
+                onClick={() => setMode('local')}
               >
-                {t('打开笔记')}
+                {t('局部图谱')}
               </button>
               <button
                 type="button"
-                role="menuitem"
-                onClick={() => {
-                  const note = contextMenu.node.note!;
-                  setContextMenu(null);
-                  openLocalGraph(note);
-                }}
+                role="tab"
+                aria-selected={mode === 'notebook'}
+                className={mode === 'notebook' ? 'on' : ''}
+                onClick={() => setMode('notebook')}
               >
-                {t('查看局部关系图')}
+                {t('本笔记本图谱')}
               </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const note = contextMenu.node.note!;
-                  setContextMenu(null);
-                  void copyWikiLink(note);
-                }}
-              >
-                {t('复制双链')}
-              </button>
-            </>
-          ) : contextMenu.node.kind === 'attachment' && contextMenu.node.fileId ? (
-            <button
+            </div>
+            <Tooltip title={t('图谱设置')} side="bottom">
+              <IconButton label={t('图谱设置')} onClick={() => setSettingsOpen((open) => !open)}>
+                <SettingsGlyph size={15} />
+              </IconButton>
+            </Tooltip>
+            <Button
               type="button"
-              role="menuitem"
-              onClick={() => {
-                const fileId = contextMenu.node.fileId!;
-                setContextMenu(null);
-                navigate(`/files/${encodeURIComponent(fileId)}`);
-              }}
+              variant="secondary"
+              size="sm"
+              onClick={() => void graphQuery.refetch()}
+              disabled={graphQuery.isFetching}
             >
-              {t('打开附件')}
-            </button>
-          ) : null}
+              <RefreshCw size={14} /> {t('刷新')}
+            </Button>
+            <Tooltip title={t('关闭')} side="bottom">
+              <IconButton label={t('关闭')} onClick={onClose}>
+                <X size={16} />
+              </IconButton>
+            </Tooltip>
+          </div>
         </div>
-      )}
+
+        <GraphSettingsPanel
+          open={settingsOpen}
+          settings={settings}
+          localMode={mode === 'local'}
+          onChange={updateSettings}
+          onReset={resetSettings}
+          onPlayAnimation={() => setPlayKey((key) => key + 1)}
+          onClose={() => setSettingsOpen(false)}
+        />
+
+        {graphQuery.isLoading ? (
+          <div className="graph-empty">
+            <p className="caption">{t('加载中…')}</p>
+          </div>
+        ) : notebookNotes.length === 0 ? (
+          <div className="graph-empty">
+            <EmptyState title={t('还没有笔记')} hint={t('在当前笔记本内用 [[标题]] 建立双链。')} />
+          </div>
+        ) : nodes.length === 0 ? (
+          <div className="graph-empty">
+            <EmptyState title={t('没有匹配的笔记')} hint={t('调整筛选条件或搜索词。')} />
+          </div>
+        ) : (
+          <GraphCanvas
+            nodes={nodes}
+            edges={edges}
+            settings={settings}
+            rootId={activeRootId}
+            playKey={playKey}
+            onOpenNode={openNode}
+            onContextMenuNode={handleContextMenuNode}
+          />
+        )}
+
+        {contextMenu && (
+          <div
+            className="graph-context-menu"
+            style={{ left: menuLeft, top: menuTop }}
+            role="menu"
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            {contextMenu.node.kind === 'note' && contextMenu.node.note ? (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const note = contextMenu.node.note!;
+                    setContextMenu(null);
+                    openNote(note);
+                  }}
+                >
+                  {t('打开笔记')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const note = contextMenu.node.note!;
+                    setContextMenu(null);
+                    openLocalGraph(note);
+                  }}
+                >
+                  {t('查看局部图谱')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const note = contextMenu.node.note!;
+                    setContextMenu(null);
+                    void copyWikiLink(note);
+                  }}
+                >
+                  {t('复制双链')}
+                </button>
+              </>
+            ) : contextMenu.node.kind === 'attachment' && contextMenu.node.fileId ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const fileId = contextMenu.node.fileId!;
+                  setContextMenu(null);
+                  onClose();
+                  navigate(`/files/${encodeURIComponent(fileId)}`);
+                }}
+              >
+                {t('打开附件')}
+              </button>
+            ) : null}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
