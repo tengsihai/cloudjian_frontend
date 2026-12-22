@@ -3499,74 +3499,130 @@ input[type="checkbox"] {
 }
 
 /* ── 笔记大纲 ─────────────────────────────────────────────── */
-.note-outline-fab {
-  position: fixed;
-  right: 24px;
-  top: 50%;
+.editor-main {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-main.has-outline {
+  padding-right: 280px;
+}
+
+.editor-main > .editor-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.note-outline-layer {
+  position: absolute;
+  inset: 0;
   z-index: 30;
+  pointer-events: none;
+}
+
+.note-outline-rail {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  bottom: 8px;
+  width: 12px;
+  pointer-events: none;
+}
+
+.note-outline-mark {
+  position: absolute;
+  right: 0;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 12px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
   transform: translateY(-50%);
-  border: 1px solid var(--subtle);
-  border-radius: var(--r-full);
-  background: var(--elevated);
-  color: var(--ink-2);
-  box-shadow: var(--shadow-pop);
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+  cursor: pointer;
+  pointer-events: auto;
 }
 
-.note-outline-fab:hover {
-  border-color: var(--ink-3);
-  color: var(--ink-1);
+.note-outline-mark::before {
+  display: block;
+  width: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink-3);
+  content: '';
+  transition: width 0.15s var(--ease), background 0.15s var(--ease);
 }
 
-.note-outline-fab[aria-expanded='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+.note-outline-mark:hover::before,
+.note-outline-mark:focus-visible::before {
+  width: 12px;
+  background: var(--accent);
 }
 
 .note-outline-panel {
-  position: fixed;
-  right: 80px;
-  top: 50%;
+  position: absolute;
+  right: 32px;
   z-index: 41;
   display: flex;
   flex-direction: column;
   width: 280px;
-  max-height: min(60vh, 560px);
-  transform: translateY(-50%);
+  overflow: hidden;
   border: 1px solid var(--subtle);
   border-radius: var(--r-md);
   background: var(--elevated);
   color: var(--ink-1);
   box-shadow: var(--shadow-modal);
+  pointer-events: auto;
+}
+
+.note-outline-column {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  overflow: hidden;
+  border-left: 1px solid var(--subtle);
+  background: var(--surface);
+  color: var(--ink-1);
 }
 
 .note-outline-head {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   padding: 10px 10px 10px 14px;
   border-bottom: 1px solid var(--subtle);
 }
 
 .note-outline-title {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.note-outline-close {
+.note-outline-icon {
   display: grid;
   flex: none;
+  place-items: center;
   width: 26px;
   height: 26px;
-  place-items: center;
+  padding: 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -3574,13 +3630,24 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
-.note-outline-close:hover {
+.note-outline-icon:hover:not(:disabled) {
   background: var(--hover);
   color: var(--ink-1);
 }
 
+.note-outline-icon.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.note-outline-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .note-outline-list {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 1px;
   min-height: 0;
@@ -3588,11 +3655,42 @@ input[type="checkbox"] {
   overflow-y: auto;
 }
 
+.note-outline-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.note-outline-caret,
+.note-outline-caret-spacer {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.note-outline-caret {
+  cursor: pointer;
+}
+
+.note-outline-caret:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+
 .note-outline-item {
   display: block;
-  flex: none;
-  width: 100%;
-  padding: 5px 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px 5px 2px;
   overflow: hidden;
   border: 0;
   border-radius: 6px;
@@ -3606,13 +3704,22 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
+.note-outline-root {
+  flex: none;
+  width: 100%;
+  padding: 5px 8px;
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
 .note-outline-item:hover {
   background: var(--hover);
   color: var(--ink-1);
 }
 
-.note-outline-fab:focus-visible,
-.note-outline-close:focus-visible,
+.note-outline-mark:focus-visible,
+.note-outline-icon:focus-visible,
+.note-outline-caret:focus-visible,
 .note-outline-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

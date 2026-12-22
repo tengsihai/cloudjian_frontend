@@ -1,90 +1,345 @@
-import { useEffect } from 'react';
-import { ListTree, X } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, PanelRight } from 'lucide-react';
 import { useI18n } from '../../app/useI18n';
 import { Tooltip } from '../../ui';
 import type { OutlineHeading } from '../../lib/markdown';
 
+interface OutlineNode {
+  heading: OutlineHeading;
+  index: number;
+  key: string;
+  children: OutlineNode[];
+}
+
+interface VisibleOutlineNode {
+  node: OutlineNode;
+  hasChildren: boolean;
+  collapsed: boolean;
+}
+
+function buildOutlineTree(headings: OutlineHeading[]): OutlineNode[] {
+  const roots: OutlineNode[] = [];
+  const stack: OutlineNode[] = [];
+  headings.forEach((heading, index) => {
+    const node: OutlineNode = {
+      heading,
+      index,
+      key: `${index}:${heading.level}:${heading.text}`,
+      children: [],
+    };
+    while (stack.length && stack[stack.length - 1].heading.level >= heading.level) stack.pop();
+    const parent = stack[stack.length - 1];
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+    stack.push(node);
+  });
+  return roots;
+}
+
 /**
- * 笔记大纲：固定在页面最右侧的悬浮入口 + 展开面板。
- * 面板保持展开支持连续跳转；点击入口、关闭按钮或按 Esc 收起。
+ * 笔记大纲：编辑器右侧滚动条旁的横杠轨道 + 工具栏下方单栏面板。
+ * 悬浮 / 聚焦横杠展开面板；「显示大纲」固定为四栏；「全部折叠 / 全部展开」切换层级。
+ * 大纲第一条为笔记名，点击回到笔记顶部。
  */
 export function NoteOutline({
-  open,
   headings,
-  onToggle,
-  onClose,
+  title,
+  lineCount,
+  pinned,
+  onPinnedChange,
   onJump,
+  onJumpTop,
+  toolbarRef,
 }: {
-  open: boolean;
   headings: OutlineHeading[];
-  onToggle: () => void;
-  onClose: () => void;
+  title: string;
+  lineCount: number;
+  pinned: boolean;
+  onPinnedChange: (pinned: boolean) => void;
   onJump: (heading: OutlineHeading, index: number) => void;
+  onJumpTop: () => void;
+  toolbarRef: RefObject<HTMLDivElement | null>;
 }) {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [panelTop, setPanelTop] = useState(8);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const hideTimer = useRef<number | null>(null);
+
+  const tree = useMemo(() => buildOutlineTree(headings), [headings]);
+  const minLevel = useMemo(
+    () => headings.reduce((min, heading) => Math.min(min, heading.level), 6),
+    [headings],
+  );
+  const collapsibleKeys = useMemo(() => {
+    const keys = new Set<string>();
+    const walk = (nodes: OutlineNode[]) => {
+      nodes.forEach((node) => {
+        if (node.children.length > 0) keys.add(node.key);
+        walk(node.children);
+      });
+    };
+    walk(tree);
+    return keys;
+  }, [tree]);
+  const allCollapsed =
+    collapsibleKeys.size > 0 && Array.from(collapsibleKeys).every((key) => collapsed.has(key));
+  const visibleNodes = useMemo(() => {
+    const result: VisibleOutlineNode[] = [];
+    const walk = (nodes: OutlineNode[]) => {
+      nodes.forEach((node) => {
+        const hasChildren = node.children.length > 0;
+        const isCollapsed = collapsed.has(node.key);
+        result.push({ node, hasChildren, collapsed: isCollapsed });
+        if (hasChildren && !isCollapsed) walk(node.children);
+      });
+    };
+    walk(tree);
+    return result;
+  }, [tree, collapsed]);
+
+  const cancelHide = useCallback(() => {
+    if (hideTimer.current !== null) {
+      window.clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+  }, []);
+  const show = useCallback(() => {
+    cancelHide();
+    setOpen(true);
+  }, [cancelHide]);
+  const scheduleHide = useCallback(() => {
+    cancelHide();
+    hideTimer.current = window.setTimeout(() => {
+      hideTimer.current = null;
+      setOpen(false);
+    }, 160);
+  }, [cancelHide]);
+  useEffect(() => cancelHide, [cancelHide]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (headings.length === 0) setOpen(false);
+  }, [headings.length]);
+
+  useEffect(() => {
+    if (pinned) {
+      cancelHide();
+      setOpen(false);
+    }
+  }, [pinned, cancelHide]);
+
+  useEffect(() => {
+    setCollapsed((prev) => {
+      if (prev.size === 0) return prev;
+      const valid = new Set<string>();
+      const walk = (nodes: OutlineNode[]) => {
+        nodes.forEach((node) => {
+          valid.add(node.key);
+          walk(node.children);
+        });
+      };
+      walk(tree);
+      const next = new Set(Array.from(prev).filter((key) => valid.has(key)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [tree]);
+
+  useEffect(() => {
+    if (!open || pinned) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      onClose();
+      setOpen(false);
+    };
+    const onPointerDown = (event: MouseEvent) => {
+      if (layerRef.current && !layerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [open, pinned]);
 
-  const minLevel = headings.reduce((min, heading) => Math.min(min, heading.level), 6);
+  useLayoutEffect(() => {
+    if (!open || pinned) return undefined;
+    const main = layerRef.current?.parentElement;
+    if (!main) return undefined;
+    const update = () => {
+      const toolbar = toolbarRef.current;
+      if (!toolbar) return;
+      const mainRect = main.getBoundingClientRect();
+      const toolbarRect = toolbar.getBoundingClientRect();
+      const next = Math.max(8, Math.round(toolbarRect.bottom - mainRect.top + 8));
+      setPanelTop((prev) => (prev === next ? prev : next));
+    };
+    update();
+    const scroller = main.querySelector<HTMLElement>('.editor-scroll');
+    scroller?.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    const toolbar = toolbarRef.current;
+    const observer =
+      toolbar && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    if (observer && toolbar) observer.observe(toolbar);
+    return () => {
+      scroller?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+    };
+  }, [open, pinned, toolbarRef]);
 
-  // 笔记产生不了大纲时隐藏入口与面板。
+  const toggleCollapseAll = () => {
+    if (allCollapsed) {
+      setCollapsed(new Set());
+      return;
+    }
+    setCollapsed(new Set(collapsibleKeys));
+  };
+
+  const toggleNode = (key: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  // 笔记没有可用标题时隐藏轨道与面板。
   if (headings.length === 0) return null;
 
-  return (
-    <>
-      <Tooltip title={t('笔记大纲')} side="left">
+  const header = (
+    <div className="note-outline-head">
+      <span className="note-outline-title">{t('笔记大纲')}</span>
+      <Tooltip title={pinned ? t('取消固定大纲') : t('显示大纲')}>
         <button
           type="button"
-          className="note-outline-fab"
-          aria-label={open ? t('收起笔记大纲') : t('展开笔记大纲')}
-          aria-expanded={open}
-          aria-controls="note-outline-panel"
-          onClick={onToggle}
+          className={`note-outline-icon${pinned ? ' on' : ''}`}
+          aria-label={pinned ? t('取消固定大纲') : t('显示大纲')}
+          aria-pressed={pinned}
+          onClick={() => onPinnedChange(!pinned)}
         >
-          <ListTree size={18} />
+          <PanelRight size={15} aria-hidden />
         </button>
       </Tooltip>
-      {open && (
-        <aside id="note-outline-panel" className="note-outline-panel" aria-label={t('笔记大纲')}>
-          <div className="note-outline-head">
-            <span className="note-outline-title">{t('笔记大纲')}</span>
+      <Tooltip title={allCollapsed ? t('全部展开') : t('全部折叠')}>
+        <button
+          type="button"
+          className={`note-outline-icon${allCollapsed ? ' on' : ''}`}
+          aria-label={allCollapsed ? t('全部展开') : t('全部折叠')}
+          disabled={collapsibleKeys.size === 0}
+          onClick={toggleCollapseAll}
+        >
+          {allCollapsed ? (
+            <ChevronsUpDown size={15} aria-hidden />
+          ) : (
+            <ChevronsDownUp size={15} aria-hidden />
+          )}
+        </button>
+      </Tooltip>
+    </div>
+  );
+
+  const list = (
+    <nav className="note-outline-list" aria-label={t('笔记大纲')}>
+      <button
+        type="button"
+        className="note-outline-item note-outline-root"
+        title={title}
+        onClick={onJumpTop}
+      >
+        {title}
+      </button>
+      {visibleNodes.map(({ node, hasChildren, collapsed: isCollapsed }) => {
+        const text = node.heading.text || t('空标题');
+        const paddingLeft = 8 + Math.max(0, node.heading.level - minLevel) * 12;
+        return (
+          <div className="note-outline-row" key={node.key} style={{ paddingLeft }}>
+            {hasChildren ? (
+              <button
+                type="button"
+                className="note-outline-caret"
+                aria-label={isCollapsed ? t('展开子标题') : t('折叠子标题')}
+                title={isCollapsed ? t('展开子标题') : t('折叠子标题')}
+                aria-expanded={!isCollapsed}
+                onClick={() => toggleNode(node.key)}
+              >
+                {isCollapsed ? (
+                  <ChevronRight size={13} aria-hidden />
+                ) : (
+                  <ChevronDown size={13} aria-hidden />
+                )}
+              </button>
+            ) : (
+              <span className="note-outline-caret-spacer" aria-hidden />
+            )}
             <button
               type="button"
-              className="note-outline-close"
-              aria-label={t('关闭')}
-              title={t('关闭')}
-              onClick={onClose}
+              className="note-outline-item"
+              title={text}
+              onClick={() => onJump(node.heading, node.index)}
             >
-              <X size={14} />
+              {text}
             </button>
           </div>
-          <nav className="note-outline-list" aria-label={t('笔记大纲')}>
-            {headings.map((heading, index) => {
-              const text = heading.text || t('空标题');
-              return (
-                <button
-                  key={`${heading.line}-${index}`}
-                  type="button"
-                  className="note-outline-item"
-                  style={{ paddingLeft: 8 + (heading.level - minLevel) * 12 }}
-                  title={text}
-                  onClick={() => onJump(heading, index)}
-                >
-                  {text}
-                </button>
-              );
-            })}
-          </nav>
+        );
+      })}
+    </nav>
+  );
+
+  if (pinned) {
+    return (
+      <aside className="note-outline-column" aria-label={t('笔记大纲')}>
+        {header}
+        {list}
+      </aside>
+    );
+  }
+
+  return (
+    <div className="note-outline-layer" ref={layerRef}>
+      <div className="note-outline-rail" role="group" aria-label={t('笔记大纲')}>
+        {headings.map((heading, index) => {
+          const ratio = Math.min(1, Math.max(0, (heading.line - 1) / Math.max(1, lineCount - 1)));
+          const top = 2 + ratio * 96;
+          return (
+            <button
+              key={`${index}:${heading.level}:${heading.text}`}
+              type="button"
+              className="note-outline-mark"
+              style={{ top: `${top}%` }}
+              aria-label={heading.text || t('空标题')}
+              onMouseEnter={show}
+              onMouseLeave={scheduleHide}
+              onFocus={show}
+              onClick={() => onJump(heading, index)}
+            />
+          );
+        })}
+      </div>
+      {open && (
+        <aside
+          className="note-outline-panel"
+          aria-label={t('笔记大纲')}
+          style={{ top: panelTop, maxHeight: `calc(100% - ${panelTop}px - 16px)` }}
+          onMouseEnter={show}
+          onMouseLeave={scheduleHide}
+        >
+          {header}
+          {list}
         </aside>
       )}
-    </>
+    </div>
   );
 }
