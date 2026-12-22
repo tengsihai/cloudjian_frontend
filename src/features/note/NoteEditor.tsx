@@ -275,6 +275,9 @@ export function NoteEditor({
   // 避免编辑器扩展依赖 noteId 变化而重建，造成所见即所得内容闪屏。
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
+  // 已成功写入后端、等待路由切入真实 id 的本地草稿：阻止残留定时器把它重新写回 localStorage，
+  // 也避免 transition 提交前再次触发保存造成重复创建。
+  const localConvertedRef = useRef<string | null>(null);
   // 自动保存只在输入停顿后才触发，避免在连续键入中途发起保存。
   const lastEditRef = useRef(0);
 
@@ -285,26 +288,32 @@ export function NoteEditor({
     enabled: !isLocalNew,
   });
 
+  // 本地新笔记只在进入 / 切换本地草稿时读一次 localStorage。
+  // 不能和保存状态（dirty / etag 等）放进同一个 effect：首次保存切到真实 id 时，
+  // React Router 的导航是 transition，setDirty / setEtag 会先在旧 local id 下触发渲染；
+  // 此时再读已被移除的本地草稿会把 localMeta 清空，闪一屏「本地草稿不存在」。
   useEffect(() => {
-    if (isLocalNew) {
-      const stored = readLocalNote(noteId);
-      if (!stored) {
-        setLocalMeta(null);
-        setLoaded(true);
-        setMode('wysiwyg');
-        return;
-      }
-      setLocalMeta(stored);
-      setTitle(stored.title);
-      setContent(stored.content);
-      setTags(stored.tags);
-      setEtag('');
-      setUpdatedAt(stored.updated_at);
-      setVersion(1);
-      setMode('wysiwyg');
+    if (!isLocalNew) return;
+    const stored = readLocalNote(noteId);
+    if (!stored) {
+      setLocalMeta(null);
       setLoaded(true);
+      setMode('wysiwyg');
       return;
     }
+    setLocalMeta(stored);
+    setTitle(stored.title);
+    setContent(stored.content);
+    setTags(stored.tags);
+    setEtag('');
+    setUpdatedAt(stored.updated_at);
+    setVersion(1);
+    setMode('wysiwyg');
+    setLoaded(true);
+  }, [isLocalNew, noteId]);
+
+  useEffect(() => {
+    if (isLocalNew) return;
     const data = noteQuery.data;
     if (!data) return;
     if (loaded) {
@@ -342,7 +351,7 @@ export function NoteEditor({
     } catch {
       localStorage.removeItem(draftKey);
     }
-  }, [isLocalNew, noteId, noteQuery.data, loaded, dirty, etag, draftKey, profile.editor_mode]);
+  }, [isLocalNew, noteId, noteQuery.data, loaded, dirty, etag, draftKey]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -994,7 +1003,7 @@ export function NoteEditor({
   }
 
   function persistLocalDraft() {
-    if (!isLocalNew || !localMeta) return;
+    if (!isLocalNew || !localMeta || localConvertedRef.current === noteId) return;
     writeLocalNote({
       ...localMeta,
       title: (titleDraft ?? title).trim(),
@@ -1022,7 +1031,7 @@ export function NoteEditor({
   }
 
   async function saveLocal(manual = false): Promise<boolean> {
-    if (!localMeta || saving) return false;
+    if (!localMeta || saving || localConvertedRef.current === noteId) return false;
     const nextTitle = (titleDraft ?? title).trim();
     persistLocalDraft();
     // 没有标题：只留在本地，不创建后端笔记。
@@ -1086,6 +1095,7 @@ export function NoteEditor({
       if (!matchesDetail(latestRef.current)) await syncLatest(latestRef.current);
       const latest = latestRef.current;
       const synced = matchesDetail(latest);
+      localConvertedRef.current = noteId;
       removeLocalNote(noteId);
       setEtag(detail.etag);
       setUpdatedAt(detail.updated_at);
@@ -1425,7 +1435,7 @@ export function NoteEditor({
     },
   };
 
-  if (!isLocalNew && noteQuery.isLoading) {
+  if (!isLocalNew && !loaded && noteQuery.isLoading) {
     return (
       <div className="editor-scroll">
         <div className="editor-inner">
