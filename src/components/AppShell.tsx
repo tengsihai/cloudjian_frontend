@@ -14,7 +14,7 @@ import type { Theme, UiLang } from '../lib/types';
 import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
-import { TaskCenterProvider } from '../app/TaskCenter';
+import { TaskCenterProvider, TaskCenterTrigger } from '../app/TaskCenter';
 import { useToast } from '../app/ToastContext';
 import { MineTree, SharedTree } from './SidebarTree';
 import { SearchPalette } from './SearchPalette';
@@ -346,6 +346,7 @@ export function AppShell() {
         <header className="topbar">
           <span className="sp" />
           <div className="top-actions">
+            <TaskCenterTrigger />
             <Tooltip
               title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
               open={langMenuOpen ? false : undefined}

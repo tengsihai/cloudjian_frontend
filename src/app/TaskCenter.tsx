@@ -1,5 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
+import { Bell, Check } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import { ApiError } from '../lib/errors';
 import { jobErrorMessage, jobFailedCount, jobFailedKeys, jobSuccessCount } from '../lib/jobs';
@@ -54,6 +67,10 @@ interface TaskCenterValue {
   resumeJob: (jobId: string) => void;
   retryJob: (jobId: string) => Promise<void>;
   clearAll: () => void;
+  open: boolean;
+  setOpen: Dispatch<SetStateAction<boolean>>;
+  doneFlash: boolean;
+  toggleExpanded: (jobId: string) => void;
 }
 
 const TaskCenterContext = createContext<TaskCenterValue | null>(null);
@@ -343,151 +360,209 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
   const runningCount = jobs.filter((job) => job.status === 'running').length;
   const busy = runningCount > 0;
   const value = useMemo<TaskCenterValue>(
-    () => ({ jobs, track, busy, resumeJob, retryJob, clearAll }),
-    [jobs, track, busy, resumeJob, retryJob, clearAll],
+    () => ({ jobs, track, busy, resumeJob, retryJob, clearAll, open, setOpen, doneFlash, toggleExpanded }),
+    [jobs, track, busy, resumeJob, retryJob, clearAll, open, doneFlash, toggleExpanded],
   );
 
+  return <TaskCenterContext.Provider value={value}>{children}</TaskCenterContext.Provider>;
+}
+
+/** 顶栏任务中心入口：铃铛按钮 + 锚定在下方的任务面板。 */
+export function TaskCenterTrigger() {
+  const { jobs, open, setOpen, doneFlash, clearAll, resumeJob, retryJob, toggleExpanded } = useTaskCenter();
+  const { t } = useI18n();
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{ top: number; right: number } | null>(null);
+  const runningCount = jobs.filter((job) => job.status === 'running').length;
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPosition(null);
+      return;
+    }
+    const update = () => {
+      const rect = anchorRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setPosition({
+        top: rect.bottom + 20,
+        right: Math.max(8, window.innerWidth - rect.right),
+      });
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (anchorRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, setOpen]);
+
   return (
-    <TaskCenterContext.Provider value={value}>
-      {children}
-      <Tooltip title={t('任务中心')}>
+    <div className="task-anchor" ref={anchorRef}>
+      <Tooltip title={t('任务中心')} open={open ? false : undefined}>
         <button
           type="button"
-          className="task-fab"
+          className="top-pref task-bell"
           aria-label={t('任务中心')}
+          aria-haspopup="dialog"
+          aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
         >
-          <span aria-hidden>⧗</span>
+          <Bell size={17} strokeWidth={2} aria-hidden />
           {runningCount > 0 ? (
-            <span className="task-fab-count" aria-hidden>
+            <span className="task-bell-count" aria-hidden>
               {runningCount > 99 ? '99+' : runningCount}
             </span>
           ) : doneFlash ? (
-            <span className="task-fab-done" aria-hidden>
+            <span className="task-bell-done" aria-hidden>
               <Check size={12} strokeWidth={3} />
             </span>
           ) : null}
         </button>
       </Tooltip>
-      {open && (
-        <div className="task-panel">
-          <div className="row" style={{ marginBottom: 6 }}>
-            <b style={{ fontSize: 14 }}>{t('任务中心')}</b>
-            <span className="sp" />
-            <Button type="button" variant="ghost" size="sm" onClick={clearAll}>
-              {t('清空记录')}
-            </Button>
-          </div>
-          {jobs.length === 0 && <p className="muted caption">{t('暂无进行中的任务')}</p>}
-          {jobs.map((job) => {
-            const typeLabel = labelFor(job.type, t);
-            const failedKeys = jobFailedKeys(job.error);
-            const errorMessage = jobErrorMessage(job.error);
-            const running = job.status === 'running';
-            const pollFailed = Boolean(job.pollError);
-            const failed = job.status === 'failed';
-            const partial = job.status === 'partial';
-            const pct = job.total > 0 ? Math.min(100, Math.round((job.progress / job.total) * 100)) : null;
-            const badgeClass = pollFailed || failed ? 'bad' : partial ? 'warn' : running ? 'info' : 'ok';
-            const badgeText = pollFailed
-              ? t('查询失败')
-              : running
-                ? t('进行中')
-                : failed
-                  ? t('失败')
-                  : partial
-                    ? t('部分完成')
-                    : t('已完成');
-            return (
-              <div className="task-card" key={job.jobId}>
-                <div className="row">
-                  <span>{typeLabel || job.type || t('任务')}</span>
-                  <span className="sp" />
-                  <span className={`badge ${badgeClass}`}>{badgeText}</span>
-                </div>
-                {job.target && <div className="caption task-target">{job.target}</div>}
-                {running && (
-                  <div style={{ marginTop: 8 }}>
-                    <div className="progress">
-                      <span style={{ width: pct !== null ? `${pct}%` : '30%' }} />
-                    </div>
-                    <div className="row caption" style={{ marginTop: 4 }}>
-                      <span>{job.total > 0 ? `${job.progress} / ${job.total}` : t('准备中…')}</span>
-                      <span className="sp" />
-                      {pct !== null && <span>{pct}%</span>}
-                    </div>
+      {open &&
+        position &&
+        createPortal(
+          <div
+            ref={panelRef}
+            className="task-panel"
+            role="dialog"
+            aria-label={t('任务中心')}
+            style={{ top: position.top, right: position.right }}
+          >
+            <div className="row" style={{ marginBottom: 6 }}>
+              <b style={{ fontSize: 14 }}>{t('任务中心')}</b>
+              <span className="sp" />
+              <Button type="button" variant="ghost" size="sm" onClick={clearAll}>
+                {t('清空记录')}
+              </Button>
+            </div>
+            {jobs.length === 0 && <p className="muted caption">{t('暂无进行中的任务')}</p>}
+            {jobs.map((job) => {
+              const typeLabel = labelFor(job.type, t);
+              const failedKeys = jobFailedKeys(job.error);
+              const errorMessage = jobErrorMessage(job.error);
+              const running = job.status === 'running';
+              const pollFailed = Boolean(job.pollError);
+              const failed = job.status === 'failed';
+              const partial = job.status === 'partial';
+              const pct = job.total > 0 ? Math.min(100, Math.round((job.progress / job.total) * 100)) : null;
+              const badgeClass = pollFailed || failed ? 'bad' : partial ? 'warn' : running ? 'info' : 'ok';
+              const badgeText = pollFailed
+                ? t('查询失败')
+                : running
+                  ? t('进行中')
+                  : failed
+                    ? t('失败')
+                    : partial
+                      ? t('部分完成')
+                      : t('已完成');
+              return (
+                <div className="task-card" key={job.jobId}>
+                  <div className="row">
+                    <span>{typeLabel || job.type || t('任务')}</span>
+                    <span className="sp" />
+                    <span className={`badge ${badgeClass}`}>{badgeText}</span>
                   </div>
-                )}
-                {pollFailed && (
-                  <p className="caption task-error">
-                    {t('进度查询失败：{msg}', { msg: job.pollError ?? '' })}
-                  </p>
-                )}
-                {partial && (
-                  <>
-                    <p className="caption" style={{ marginTop: 4 }}>
-                      {t('成功 {ok} 项，失败 {failed} 项', {
-                        ok: jobSuccessCount(job),
-                        failed: jobFailedCount(job),
-                      })}
-                    </p>
-                    {errorMessage && <p className="caption task-warn">{errorMessage}</p>}
-                    {failedKeys.length > 0 && (
-                      <div className="task-failed-keys">
-                        <span className="caption">{t('失败项')}</span>
-                        <ul>
-                          {failedKeys.map((key) => (
-                            <li key={key}>{key}</li>
-                          ))}
-                        </ul>
+                  {job.target && <div className="caption task-target">{job.target}</div>}
+                  {running && (
+                    <div style={{ marginTop: 8 }}>
+                      <div className="progress">
+                        <span style={{ width: pct !== null ? `${pct}%` : '30%' }} />
                       </div>
+                      <div className="row caption" style={{ marginTop: 4 }}>
+                        <span>{job.total > 0 ? `${job.progress} / ${job.total}` : t('准备中…')}</span>
+                        <span className="sp" />
+                        {pct !== null && <span>{pct}%</span>}
+                      </div>
+                    </div>
+                  )}
+                  {pollFailed && (
+                    <p className="caption task-error">
+                      {t('进度查询失败：{msg}', { msg: job.pollError ?? '' })}
+                    </p>
+                  )}
+                  {partial && (
+                    <>
+                      <p className="caption" style={{ marginTop: 4 }}>
+                        {t('成功 {ok} 项，失败 {failed} 项', {
+                          ok: jobSuccessCount(job),
+                          failed: jobFailedCount(job),
+                        })}
+                      </p>
+                      {errorMessage && <p className="caption task-warn">{errorMessage}</p>}
+                      {failedKeys.length > 0 && (
+                        <div className="task-failed-keys">
+                          <span className="caption">{t('失败项')}</span>
+                          <ul>
+                            {failedKeys.map((key) => (
+                              <li key={key}>{key}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {failed && (
+                    <p className="caption task-error">{errorMessage || t('任务执行失败')}</p>
+                  )}
+                  {job.retryError && <p className="caption task-error">{t('重试失败：{msg}', { msg: job.retryError })}</p>}
+                  {job.expanded && (
+                    <div className="task-detail caption">
+                      <div>
+                        {t('任务 ID')}: <code>{job.jobId}</code>
+                      </div>
+                      <div>
+                        {t('任务类型')}: <code>{job.type || '—'}</code>
+                      </div>
+                      {job.result && (
+                        <pre>{JSON.stringify(job.result, null, 2)}</pre>
+                      )}
+                    </div>
+                  )}
+                  <div className="row task-actions">
+                    <Button type="button" variant="ghost" size="xs" onClick={() => toggleExpanded(job.jobId)}>
+                      {job.expanded ? t('收起') : t('查看')}
+                    </Button>
+                    {pollFailed && (
+                      <Button type="button" variant="secondary" size="xs" onClick={() => resumeJob(job.jobId)}>
+                        {t('重试')}
+                      </Button>
                     )}
-                  </>
-                )}
-                {failed && (
-                  <p className="caption task-error">{errorMessage || t('任务执行失败')}</p>
-                )}
-                {job.retryError && <p className="caption task-error">{t('重试失败：{msg}', { msg: job.retryError })}</p>}
-                {job.expanded && (
-                  <div className="task-detail caption">
-                    <div>
-                      {t('任务 ID')}: <code>{job.jobId}</code>
-                    </div>
-                    <div>
-                      {t('任务类型')}: <code>{job.type || '—'}</code>
-                    </div>
-                    {job.result && (
-                      <pre>{JSON.stringify(job.result, null, 2)}</pre>
+                    {(failed || partial) && job.canRetry && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        disabled={job.retrying}
+                        onClick={() => void retryJob(job.jobId)}
+                      >
+                        {job.retrying ? t('重试中…') : t('重试')}
+                      </Button>
                     )}
                   </div>
-                )}
-                <div className="row task-actions">
-                  <Button type="button" variant="ghost" size="xs" onClick={() => toggleExpanded(job.jobId)}>
-                    {job.expanded ? t('收起') : t('查看')}
-                  </Button>
-                  {pollFailed && (
-                    <Button type="button" variant="secondary" size="xs" onClick={() => resumeJob(job.jobId)}>
-                      {t('重试')}
-                    </Button>
-                  )}
-                  {(failed || partial) && job.canRetry && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="xs"
-                      disabled={job.retrying}
-                      onClick={() => void retryJob(job.jobId)}
-                    >
-                      {job.retrying ? t('重试中…') : t('重试')}
-                    </Button>
-                  )}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </TaskCenterContext.Provider>
+              );
+            })}
+          </div>,
+          document.body,
+        )}
+    </div>
   );
 }
 
