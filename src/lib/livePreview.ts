@@ -27,7 +27,8 @@ import { __iconNode as maximizeIconNode } from 'lucide-react/dist/esm/icons/maxi
 import { __iconNode as xIconNode } from 'lucide-react/dist/esm/icons/x.js';
 
 export interface LivePreviewHandlers {
-  noteId: string;
+  /** 通过回调读取当前笔记 ID：本地新笔记首次保存后 id 会变化，避免重建编辑器扩展。 */
+  getNoteId: () => string;
   onFullscreen: (src: string, alt: string) => void;
   onDelete: (src: string, alt: string, assetId: string | null) => void;
   /** 仅 owner 可删除图片；共享 edit / read 只保留全屏预览按钮。 */
@@ -464,7 +465,7 @@ class ImageWidget extends WidgetType {
     private readonly src: string,
     private readonly alt: string,
     private readonly assetId: string | null,
-    private readonly noteId: string,
+    private readonly getNoteId: () => string,
     private readonly onFullscreen: FullscreenHandler,
     private readonly onDelete: DeleteHandler,
     private readonly width: number | null,
@@ -499,7 +500,7 @@ class ImageWidget extends WidgetType {
       image.style.maxHeight = 'none';
     }
     if (this.assetId && !useRealApi) {
-      void resolveAssetPreview(this.assetId, this.noteId).then((url) => {
+      void resolveAssetPreview(this.assetId, this.getNoteId()).then((url) => {
         if (url) image.src = url;
       });
     } else {
@@ -1278,7 +1279,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
             parsed.src,
             match[1],
             assetId,
-            handlers.noteId,
+            handlers.getNoteId,
             handlers.onFullscreen,
             handlers.onDelete,
             parsed.width,
@@ -1308,7 +1309,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
             parsedRef.src,
             match[1],
             assetIdForUrl(parsedRef.src),
-            handlers.noteId,
+            handlers.getNoteId,
             handlers.onFullscreen,
             handlers.onDelete,
             parsedRef.width,

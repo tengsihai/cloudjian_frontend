@@ -269,6 +269,10 @@ export function NoteEditor({
   // 保存是异步的：响应回来时若用户已继续输入，不能用旧快照覆盖编辑器。
   const latestRef = useRef({ title: '', content: '', tags: [] as string[] });
   latestRef.current = { title: (titleDraft ?? title).trim(), content, tags };
+  // 本地新笔记首次保存后 noteId 会从 local-* 切到真实 id；用 ref 读取最新 id，
+  // 避免编辑器扩展依赖 noteId 变化而重建，造成所见即所得内容闪屏。
+  const noteIdRef = useRef(noteId);
+  noteIdRef.current = noteId;
   // 自动保存只在输入停顿后才触发，避免在连续键入中途发起保存。
   const lastEditRef = useRef(0);
 
@@ -525,14 +529,14 @@ export function NoteEditor({
     const container = previewRef.current;
     if (!container) return;
     patchPreviewHtml(container, previewHtml);
-  }, [previewHtml, showPreviewHtml, mode, noteId, loaded]);
+  }, [previewHtml, showPreviewHtml, mode, loaded]);
 
   useEffect(() => {
     if (!showPreviewHtml) return undefined;
     const id = window.setTimeout(() => {
       const container = previewRef.current;
       if (!container) return;
-      void hydrateAssetImages(container, noteId);
+      void hydrateAssetImages(container, noteIdRef.current);
       void hydrateFileMedia(container);
       hydrateCodeCopyButtons(container);
       mountMindMaps(container);
@@ -558,15 +562,15 @@ export function NoteEditor({
       });
     }, 0);
     return () => window.clearTimeout(id);
-  }, [previewText, previewHtml, showPreviewHtml, mode, noteId, canEdit, t, resolvedTheme, loaded]);
+  }, [previewText, previewHtml, showPreviewHtml, mode, canEdit, t, resolvedTheme, loaded]);
 
-  // 思维导图实例只随预览容器销毁 / 切换笔记清理，不随每次输入重建。
+  // 思维导图实例只随预览容器销毁 / 切换笔记清理，不随每次输入或本地新笔记首次保存重建。
   useEffect(() => {
     if (!showPreviewHtml) return undefined;
     const container = previewRef.current;
     if (!container) return undefined;
     return () => destroyMindMaps(container);
-  }, [showPreviewHtml, noteId, loaded]);
+  }, [showPreviewHtml, loaded]);
 
   // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
   useEffect(() => {
@@ -834,11 +838,11 @@ export function NoteEditor({
     view.dispatch({ changes: { from, to, insert: next } });
   };
 
-  // livePreview 的 handlers 走 ref 转发，保证扩展实例只随 noteId 重建，而不是每次渲染重建。
+  // livePreview 的 handlers 走 ref 转发，保证扩展实例稳定、不随每次渲染或本地新笔记 id 切换重建。
   const livePreviewExtension = useMemo(
     () =>
       livePreview({
-        noteId,
+        getNoteId: () => noteIdRef.current,
         onFullscreen: (src, alt) => openLightbox(src, alt),
         onDelete: (src, _alt, assetId) => deleteImageRef.current(src, assetId),
         canDelete: isOwner && canEdit,
@@ -846,7 +850,7 @@ export function NoteEditor({
         onEditMindmap: (source) => openMindmapRef.current(source),
         onWikiLink: (target) => openWikiLinkRef.current(target),
       }),
-    [noteId, openLightbox, isOwner, canEdit],
+    [openLightbox, isOwner, canEdit],
   );
 
   const editorExtensions = useMemo(
