@@ -487,7 +487,7 @@ function sanitizeEmbedNode(node: Element, tag: string): boolean {
       dropNode(node);
       return true;
     }
-    let sameOrigin = false;
+    let sameOrigin: boolean;
     try {
       sameOrigin =
         typeof window !== 'undefined' &&

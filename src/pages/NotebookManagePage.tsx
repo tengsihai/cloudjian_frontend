@@ -12,6 +12,7 @@ import { useI18n } from '../app/useI18n';
 import { NOTEBOOK_SCOPE_JOB_TYPES, TRASH_JOB_TYPES, useTaskBusy, useTaskCenter } from '../app/TaskCenter';
 import { errorText, useToast } from '../app/ToastContext';
 import { isJobConflictError } from '../lib/jobs';
+import { fetchAllShares } from '../lib/queries';
 import { EmptyState } from '../components/EmptyState';
 import { TaskBusyOverlay, TaskInlineProgress } from '../components/TaskBusyOverlay';
 import { ConfirmDialog } from '../components/Overlays';
@@ -91,12 +92,10 @@ export function NotebookManagePage() {
 
   const shares = useQuery({
     queryKey: ['shares', 'manage', path],
-    queryFn: () => api.getShares({ scope: 'outgoing', target_type: 'dir', page: 1, page_size: 50 }),
+    queryFn: () => fetchAllShares({ scope: 'outgoing', target_type: 'dir', target_dir: path }),
     enabled: tab === 'share',
   });
-  const dirShares: ShareItem[] = (shares.data?.items ?? []).filter(
-    (share) => share.target_type === 'dir' && share.target_dir === path,
-  );
+  const dirShares: ShareItem[] = shares.data ?? [];
 
   const trash = useQuery({
     queryKey: ['trash', 'manage', path],

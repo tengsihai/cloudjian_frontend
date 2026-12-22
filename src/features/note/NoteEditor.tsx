@@ -44,6 +44,7 @@ import { buildMediaEmbedForFile, type EmbedKind } from '../../lib/embeds';
 import { hydrateFileMedia } from '../../lib/fileMedia';
 import { hydrateCodeCopyButtons } from '../../lib/codeCopy';
 import { draftStorageKey, isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
+import { storageGet, storageRemove, storageSet } from '../../lib/storage';
 import type { EditorMode, NoteDetail } from '../../lib/types';
 import { useAuth } from '../../app/AuthContext';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -347,15 +348,15 @@ export function NoteEditor({
     setVersion(data.version);
     setMode(openInEditorRef.current ? 'wysiwyg' : 'preview');
     setLoaded(true);
-    try {
-      const raw = localStorage.getItem(draftKey);
-      if (raw) {
+    const raw = storageGet(draftKey);
+    if (raw) {
+      try {
         const parsed = JSON.parse(raw) as DraftPayload;
         if (parsed.content && parsed.content !== data.content) setDraft(parsed);
-        else localStorage.removeItem(draftKey);
+        else storageRemove(draftKey);
+      } catch {
+        storageRemove(draftKey);
       }
-    } catch {
-      localStorage.removeItem(draftKey);
     }
   }, [isLocalNew, noteId, userUuid, noteQuery.data, loaded, dirty, etag, draftKey]);
 
@@ -380,8 +381,8 @@ export function NoteEditor({
     const id = window.setTimeout(() => {
       const payload: DraftPayload = { etag, title, content, tags, at: Date.now() };
       const raw = JSON.stringify(payload);
-      if (new Blob([raw]).size <= 256 * 1024) localStorage.setItem(draftKey, raw);
-      else localStorage.removeItem(draftKey);
+      if (new Blob([raw]).size <= 256 * 1024) storageSet(draftKey, raw);
+      else storageRemove(draftKey);
     }, 300);
     return () => window.clearTimeout(id);
   }, [dirty, loaded, isLocalNew, etag, title, content, tags, draftKey]);
@@ -943,7 +944,7 @@ export function NoteEditor({
         setTags(input.tags);
         setDirty(false);
         setDraft(null);
-        localStorage.removeItem(draftKey);
+        storageRemove(draftKey);
       }
       // 保存成功后必须同步笔记详情缓存，否则离开再回来会命中旧的 ETag，下次保存误报 412
       queryClient.setQueryData<LoadedNote>(['note', noteId], (prev) =>
@@ -1033,12 +1034,8 @@ export function NoteEditor({
     }
     if (!dirty) return;
     const payload: DraftPayload = { etag, title: (titleDraft ?? title).trim(), content, tags, at: Date.now() };
-    try {
-      const raw = JSON.stringify(payload);
-      if (new Blob([raw]).size <= 256 * 1024) localStorage.setItem(draftKey, raw);
-    } catch {
-      // localStorage 不可用时由后端保存兜底
-    }
+    const raw = JSON.stringify(payload);
+    if (new Blob([raw]).size <= 256 * 1024) storageSet(draftKey, raw);
   }
 
   async function saveLocal(manual = false): Promise<boolean> {
@@ -1115,7 +1112,7 @@ export function NoteEditor({
         setTitle(latest.title || detail.title);
         setDirty(false);
         setDraft(null);
-        localStorage.removeItem(draftKey);
+        storageRemove(draftKey);
       } else {
         setDirty(true);
       }
@@ -1255,7 +1252,7 @@ export function NoteEditor({
     setSaveError(null);
     setConflict(null);
     setDraft(null);
-    localStorage.removeItem(draftKey);
+    storageRemove(draftKey);
   }
 
   function insertImages(blocks: string) {
@@ -1638,7 +1635,7 @@ export function NoteEditor({
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  localStorage.removeItem(draftKey);
+                  storageRemove(draftKey);
                   setDraft(null);
                 }}
               >
@@ -2058,7 +2055,7 @@ export function NoteEditor({
           setVersion((prev) => prev + 1);
           setDirty(false);
           setDraft(null);
-          localStorage.removeItem(draftKey);
+          storageRemove(draftKey);
         }}
         onClose={() => setVersionOpen(false)}
       />

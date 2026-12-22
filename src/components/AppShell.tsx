@@ -5,8 +5,9 @@ import { Dropdown, IconButton, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
 import { Contrast, Database, FileText, Search, Notebook, NotebookPen, Plus, Settings as SettingsGlyph, ShieldCheck, PanelLeft, LogOut, Languages, Users } from 'lucide-react';
 import { canNavigate, requestNewNotebook, requestNewNote } from '../lib/events';
-import { api } from '../lib/api';
 import { ApiError } from '../lib/errors';
+import { fetchAllIncomingShares } from '../lib/queries';
+import { storageGet, storageSet } from '../lib/storage';
 import { usePaneWidth } from '../lib/usePaneWidth';
 import { formatTime } from '../lib/format';
 import { LANG_LABEL } from '../lib/i18n';
@@ -29,10 +30,10 @@ const IS_MAC_PLATFORM =
 
 // 旧版收起宽度 76px 会留在本地存储里，升级后迁移到新的 56px。
 if (
-  localStorage.getItem(SIDE_COLLAPSED_KEY) === '1' &&
-  !(Number(localStorage.getItem(SIDE_STORAGE_KEY)) > 76)
+  storageGet(SIDE_COLLAPSED_KEY) === '1' &&
+  !(Number(storageGet(SIDE_STORAGE_KEY)) > 76)
 ) {
-  localStorage.setItem(SIDE_STORAGE_KEY, String(RAIL_WIDTH));
+  storageSet(SIDE_STORAGE_KEY, String(RAIL_WIDTH));
 }
 
 export function AppShell() {
@@ -47,10 +48,10 @@ export function AppShell() {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const sideWidth = usePaneWidth(
     SIDE_STORAGE_KEY,
-    localStorage.getItem(SIDE_COLLAPSED_KEY) === '1' ? RAIL_WIDTH : 216,
+    storageGet(SIDE_COLLAPSED_KEY) === '1' ? RAIL_WIDTH : 216,
     RAIL_WIDTH,
     () => {
-      const list = Number(localStorage.getItem('cloudjian.layout.list')) || 300;
+      const list = Number(storageGet('cloudjian.layout.list')) || 300;
       return Math.max(RAIL_WIDTH, Math.min(360, window.innerWidth - list - 480 - 12));
     },
   );
@@ -58,7 +59,7 @@ export function AppShell() {
   const rail = sideWidth.width <= 128;
 
   useEffect(() => {
-    localStorage.setItem(SIDE_COLLAPSED_KEY, rail ? '1' : '0');
+    storageSet(SIDE_COLLAPSED_KEY, rail ? '1' : '0');
   }, [rail]);
 
   function toggleSidebar() {
@@ -87,11 +88,11 @@ export function AppShell() {
   const currentDir = treeParams.get('dir') ?? '';
   const currentShare = treeParams.get('share') ?? '';
   const incomingShares = useQuery({
-    queryKey: ['shares', 'incoming', 'tree'],
-    queryFn: () => api.getShares({ scope: 'incoming', page_size: 50 }),
+    queryKey: ['shares', 'incoming', 'all'],
+    queryFn: fetchAllIncomingShares,
     enabled: section === 'shared',
   });
-  const currentShareItem = incomingShares.data?.items.find((item) => item.share_id === currentShare);
+  const currentShareItem = incomingShares.data?.find((item) => item.share_id === currentShare);
   // 共享只读 / 单篇共享不提供新建入口；只有可编辑的笔记本共享保留。
   const canCreateInShared =
     currentShareItem?.target_type === 'dir' && currentShareItem.level === 'edit';

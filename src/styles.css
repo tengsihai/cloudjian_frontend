@@ -881,6 +881,19 @@ body.pane-resizing {
   -webkit-line-clamp: 2;
 }
 
+.note-list-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px 14px;
+}
+
+.note-list-more .caption {
+  margin: 0;
+  color: var(--danger);
+}
+
 .editor-pane {
   height: 100%;
 }
@@ -2303,6 +2316,35 @@ body.pane-resizing {
   white-space: nowrap;
 }
 
+.palette-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 10px;
+}
+
+.palette-more-error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.palette-more-btn {
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  font-size: var(--text-callout);
+}
+
+.palette-more-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.palette-more-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .conflict {
   position: fixed;
   inset: 24px;
@@ -2644,6 +2686,31 @@ body.pane-resizing {
   place-items: center;
   padding: 24px;
   text-align: center;
+}
+
+.error-detail {
+  max-width: 720px;
+  margin: 16px auto 20px;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--subtle);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
 }
 
 /* ── Admin / tables ────────────────────────────────────────── */

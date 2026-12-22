@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { storageGet, storageSet } from './storage';
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), Math.max(min, max));
@@ -16,12 +17,12 @@ export function usePaneWidth(
 ) {
   const maxOf = useCallback(() => (typeof max === 'function' ? max() : max), [max]);
   const [width, setWidth] = useState(() => {
-    const stored = Number(localStorage.getItem(storageKey));
+    const stored = Number(storageGet(storageKey));
     return clamp(Number.isFinite(stored) && stored > 0 ? stored : initial, min, maxOf());
   });
 
   useEffect(() => {
-    localStorage.setItem(storageKey, String(Math.round(width)));
+    storageSet(storageKey, String(Math.round(width)));
   }, [storageKey, width]);
 
   useEffect(() => {

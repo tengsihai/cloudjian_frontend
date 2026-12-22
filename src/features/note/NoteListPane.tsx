@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
 import { Input } from 'vitrea-ui/form';
@@ -9,7 +9,9 @@ import { api } from '../../lib/api';
 import { canNavigate, requestNewNote } from '../../lib/events';
 import { downloadUrl, formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
-import type { NoteSummary } from '../../lib/types';
+import { fetchAllIncomingShares } from '../../lib/queries';
+import { storageGet, storageSet } from '../../lib/storage';
+import type { DirItem, NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { NOTEBOOK_SCOPE_JOB_TYPES, useTaskBusy, useTaskCenter } from '../../app/TaskCenter';
@@ -26,8 +28,8 @@ const SORT_KEY = 'cloudjian.sort.notes';
 const SORT_DIR_KEY = 'cloudjian.sort.notes.dir';
 
 function readSort(): { sort: NoteSortKey; sortDir: SortDir } {
-  const sort = localStorage.getItem(SORT_KEY);
-  const dir = localStorage.getItem(SORT_DIR_KEY);
+  const sort = storageGet(SORT_KEY);
+  const dir = storageGet(SORT_DIR_KEY);
   return {
     sort: sort === 'name' || sort === 'created' ? sort : 'updated',
     sortDir: dir === 'asc' ? 'asc' : 'desc',
@@ -86,48 +88,94 @@ export function NoteListPane({
     setSelectedIds([]);
   }, [scope, dir, shareId]);
 
-  const notes = useQuery({
-    queryKey: ['notes', 'pane', scope, dir, shareId, sort, sortDir, uiLang],
-    queryFn: () => {
-      const apiSortValue = apiSort(sort);
-      // sort=title 时按 FE01 约定带 locale=ui_lang（服务端定序不依赖 locale，保留兼容）。
-      const locale = apiSortValue === 'title' ? uiLang : undefined;
-      return scope === 'shared'
-        ? api.getNotes({
-            scope: 'shared',
-            sort: apiSortValue,
-            sort_dir: sortDir,
-            locale,
-            page_size: 100,
-          })
-        : api.getNotes({
-            category_path: dir,
-            sort: apiSortValue,
-            sort_dir: sortDir,
-            locale,
-            page_size: 100,
-          });
-    },
+  const apiSortValue = apiSort(sort);
+  // sort=title 时按 FE01 约定带 locale=ui_lang（服务端定序不依赖 locale，保留兼容）。
+  const locale = apiSortValue === 'title' ? uiLang : undefined;
+  const notes = useInfiniteQuery({
+    queryKey: ['notes', 'pane', 'mine', dir, sort, sortDir, uiLang],
+    queryFn: ({ pageParam }) =>
+      api.getNotes({
+        category_path: dir,
+        sort: apiSortValue,
+        sort_dir: sortDir,
+        locale,
+        page: pageParam,
+        page_size: 100,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.has_more && last.items.length > 0 ? last.page + 1 : undefined),
+    enabled: scope === 'mine',
   });
 
-  const items = (notes.data?.items ?? []).filter((item) => {
-    if (scope !== 'shared') return true;
-    if (shareId && item.share_id !== shareId) return false;
-    return item.category_path === dir;
+  const sharedDirs = useQuery({
+    queryKey: ['dirs', 'pane', 'shared', shareId, dir, sort, sortDir],
+    queryFn: () =>
+      api.getDirs({
+        scope: 'shared',
+        share_id: shareId,
+        path: dir,
+        depth: 1,
+        sort,
+        sort_dir: sortDir,
+      }),
+    enabled: scope === 'shared' && !!shareId && !!dir,
   });
+
+  const mineItems = useMemo(() => {
+    const seen = new Set<string>();
+    const result: NoteSummary[] = [];
+    for (const page of notes.data?.pages ?? []) {
+      for (const item of page.items) {
+        if (seen.has(item.note_id)) continue;
+        seen.add(item.note_id);
+        result.push(item);
+      }
+    }
+    return result;
+  }, [notes.data]);
+
+  const sharedItems = useMemo<NoteSummary[]>(
+    () =>
+      (sharedDirs.data?.items ?? [])
+        .filter((item): item is DirItem & { note_id: string } => item.type === 'note' && !!item.note_id)
+        .map((item) => ({
+          note_id: item.note_id,
+          title: item.title ?? '',
+          slug: item.name.replace(/\.md$/, ''),
+          category_path: dir,
+          relative_path: item.relative_path ?? null,
+          share_root_name: item.share_root_name ?? null,
+          share_id: item.share_id ?? shareId,
+          level: item.level,
+          tags: [],
+          created_at: item.created_at,
+          updated_at: item.updated_at,
+          version: 0,
+          owner_name: item.owner_name,
+        })),
+    [sharedDirs.data, dir, shareId],
+  );
+
+  const items = scope === 'shared' ? sharedItems : mineItems;
+  const listLoading = scope === 'shared' ? sharedDirs.isLoading : notes.isLoading;
+  const listError =
+    scope === 'shared'
+      ? sharedDirs.isError && !sharedDirs.data
+      : notes.isError && !notes.data;
+  const listErrorValue = scope === 'shared' ? sharedDirs.error : notes.error;
 
   const shares = useQuery({
-    queryKey: ['shares', 'incoming', 'tree'],
-    queryFn: () => api.getShares({ scope: 'incoming', page_size: 50 }),
+    queryKey: ['shares', 'incoming', 'all'],
+    queryFn: fetchAllIncomingShares,
     enabled: scope === 'shared' && !!shareId,
   });
-  const currentShare = shares.data?.items.find((item) => item.share_id === shareId);
+  const currentShare = shares.data?.find((item) => item.share_id === shareId);
   const sharedLevel = currentShare?.level ?? items.find((item) => item.level !== 'owner')?.level ?? null;
   const canCreateNote = scope === 'mine' || sharedLevel === 'edit';
 
   function changeSort(key: NoteSortKey, direction: SortDir) {
-    localStorage.setItem(SORT_KEY, key);
-    localStorage.setItem(SORT_DIR_KEY, direction);
+    storageSet(SORT_KEY, key);
+    storageSet(SORT_DIR_KEY, direction);
     setSortState({ sort: key, sortDir: direction });
   }
 
@@ -495,17 +543,18 @@ export function NoteListPane({
       )}
 
       <div className="note-list-body">
-        {notes.isLoading ? (
+        {listLoading ? (
           <div style={{ padding: 12 }}>
             <div className="skeleton" style={{ width: '80%', height: 16 }} />
             <div className="skeleton" style={{ width: '60%', height: 16, marginTop: 8 }} />
           </div>
-        ) : notes.isError ? (
-          <p className="caption" style={{ padding: 12 }}>{errorText(notes.error)}</p>
+        ) : listError ? (
+          <p className="caption" style={{ padding: 12 }}>{errorText(listErrorValue)}</p>
         ) : items.length === 0 ? (
           <p className="caption" style={{ padding: 12 }}>{t('这个笔记本还没有笔记')}</p>
         ) : (
-          items.map((item) => (
+          <>
+          {items.map((item) => (
             <div
               key={item.note_id}
               role="button"
@@ -577,7 +626,24 @@ export function NoteListPane({
                 )}
               </span>
             </div>
-          ))
+          ))}
+          {scope === 'mine' && notes.hasNextPage && (
+            <div className="note-list-more">
+              {notes.isFetchNextPageError && (
+                <p className="caption">{errorText(notes.error)}</p>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={notes.isFetchingNextPage}
+                onClick={() => void notes.fetchNextPage()}
+              >
+                {notes.isFetchingNextPage ? t('加载中…') : t('加载更多')}
+              </Button>
+            </div>
+          )}
+          </>
         )}
       </div>
 

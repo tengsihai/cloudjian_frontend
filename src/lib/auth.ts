@@ -6,6 +6,7 @@ import {
   type CognitoUserSession,
 } from 'amazon-cognito-identity-js';
 import { CLIENT_ID, USER_POOL_ID, useCognito } from './config';
+import { storageRead, storageRemove, storageSet } from './storage';
 import type { SessionUser } from './types';
 
 const AUTH_KEY = ['cloudjian', 'auth', 'v1'].join('.');
@@ -21,6 +22,22 @@ export interface AuthSession {
   user: SessionUser;
   /** 首登/重置后待强制改密（真实环境由后端 428 触发，mock 由演示账号标记） */
   mustChangePassword?: boolean;
+}
+
+// localStorage 被禁用或写满时，登录态回退到当前标签页内存，至少保证本次会话可用。
+let memorySession: AuthSession | null = null;
+let memoryOnlySession = false;
+
+function writeSessionStorage(session: AuthSession): void {
+  memorySession = session;
+  if (memoryOnlySession) return;
+  if (!storageSet(AUTH_KEY, JSON.stringify(session))) memoryOnlySession = true;
+}
+
+function clearSessionStorage(): void {
+  memorySession = null;
+  if (memoryOnlySession) return;
+  if (!storageRemove(AUTH_KEY)) memoryOnlySession = true;
 }
 
 interface DemoAccount {
@@ -111,7 +128,7 @@ function sessionFromCognito(user: CognitoUser): AuthSession {
     },
     mustChangePassword: false,
   };
-  localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+  writeSessionStorage(session);
   currentUser = user;
   return session;
 }
@@ -131,7 +148,7 @@ export async function signIn(username: string, password: string): Promise<AuthSe
       user: account.user,
       mustChangePassword: account.mustChangePassword === true,
     };
-    localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+    writeSessionStorage(session);
     return session;
   }
 
@@ -158,26 +175,36 @@ export async function signIn(username: string, password: string): Promise<AuthSe
 }
 
 export function saveSession(session: AuthSession): void {
-  localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+  writeSessionStorage(session);
 }
 
 export function getSession(): AuthSession | null {
+  if (memoryOnlySession) return memorySession;
+  const read = storageRead(AUTH_KEY);
+  if (!read.ok) {
+    memoryOnlySession = true;
+    return memorySession;
+  }
+  const raw = read.value;
+  if (!raw) {
+    memorySession = null;
+    return null;
+  }
   try {
-    const raw = localStorage.getItem(AUTH_KEY);
-    if (!raw) return null;
     const session = JSON.parse(raw) as AuthSession;
     if (!session.accessToken) {
-      localStorage.removeItem(AUTH_KEY);
+      clearSessionStorage();
       return null;
     }
     // access token 过期但还有 refresh token 时保留会话，由下一次请求续期。
     if (session.expiresAt <= Date.now() && !session.refreshToken) {
-      localStorage.removeItem(AUTH_KEY);
+      clearSessionStorage();
       return null;
     }
+    memorySession = session;
     return session;
   } catch {
-    localStorage.removeItem(AUTH_KEY);
+    clearSessionStorage();
     return null;
   }
 }
@@ -185,7 +212,7 @@ export function getSession(): AuthSession | null {
 let refreshInFlight: Promise<AuthSession | null> | null = null;
 
 function publishSession(session: AuthSession): AuthSession {
-  localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+  writeSessionStorage(session);
   window.dispatchEvent(new CustomEvent('cloudjian:session', { detail: session }));
   return session;
 }
@@ -287,7 +314,7 @@ export function signOut() {
     // Cognito 侧失败不影响本地清理
   }
   currentUser = null;
-  localStorage.removeItem(AUTH_KEY);
+  clearSessionStorage();
 }
 
 /** 账号被禁用 / 删除中：清会话并回登录页提示账号状态已变更。 */

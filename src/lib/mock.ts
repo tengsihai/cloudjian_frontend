@@ -2,6 +2,7 @@ import { ApiError } from './errors';
 import { regionOfIp } from './ipLocation';
 import { parseWikiLinks } from './wikiLinks';
 import { fileIdsInContent } from './embeds';
+import { storageRead, storageSet } from './storage';
 import type {
   AccessLogItem,
   AssetItem,
@@ -483,37 +484,60 @@ function seed(): MockDb {
   };
 }
 
-function loadDb(): MockDb {
-  try {
-    const raw = localStorage.getItem(DB_KEY);
-    if (raw) {
-      const db = JSON.parse(raw) as MockDb;
-      db.assets ??= {};
-      db.dirs ??= [];
-      db.dirIcons ??= {};
-      for (const note of db.notes ?? []) {
-        note.public_expires_at ??= null;
-      }
-      if (!db.accessLogs?.length) db.accessLogs = defaultAccessLogs();
-      db.profile.nickname ??= null;
-      db.profileVersion ??= 1;
-      for (const asset of Object.values(db.assets ?? {})) {
-        if (asset.preview_url.startsWith('data:')) {
-          objectUrls.set(asset.asset_id, asset.preview_url);
-        }
-      }
-      return db;
-    }
-  } catch {
-    // ignore corrupt local mock state
+let memoryDb: MockDb | null = null;
+let memoryOnlyDb = false;
+
+function hydrateDb(db: MockDb): MockDb {
+  db.assets ??= {};
+  db.dirs ??= [];
+  db.dirIcons ??= {};
+  for (const note of db.notes ?? []) {
+    note.public_expires_at ??= null;
   }
-  const db = seed();
-  saveDb(db);
+  if (!db.accessLogs?.length) db.accessLogs = defaultAccessLogs();
+  db.profile.nickname ??= null;
+  db.profileVersion ??= 1;
+  for (const asset of Object.values(db.assets ?? {})) {
+    if (asset.preview_url.startsWith('data:')) {
+      objectUrls.set(asset.asset_id, asset.preview_url);
+    }
+  }
   return db;
 }
 
+function freshDb(): MockDb {
+  return hydrateDb(seed());
+}
+
+function loadDb(): MockDb {
+  if (!memoryOnlyDb) {
+    const read = storageRead(DB_KEY);
+    if (read.ok) {
+      if (read.value) {
+        try {
+          const db = JSON.parse(read.value) as MockDb;
+          memoryDb = hydrateDb(db);
+          return memoryDb;
+        } catch {
+          // ignore corrupt local mock state
+        }
+      }
+      const db = freshDb();
+      memoryDb = db;
+      saveDb(db);
+      return db;
+    }
+    // 本地存储不可用：回退到内存库，保证 mock 模式仍可操作。
+    memoryOnlyDb = true;
+  }
+  if (!memoryDb) memoryDb = freshDb();
+  return memoryDb;
+}
+
 function saveDb(db: MockDb) {
-  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  memoryDb = db;
+  if (memoryOnlyDb) return;
+  if (!storageSet(DB_KEY, JSON.stringify(db))) memoryOnlyDb = true;
 }
 
 function delay(ms = 160) {
@@ -874,7 +898,7 @@ export const mockApi = {
     const compare = (a: DirItem, b: DirItem) => {
       const value =
         sort === 'name'
-          ? collator.compare(a.name, b.name)
+          ? collator.compare(a.title?.trim() || a.name, b.title?.trim() || b.name)
           : itemTime(a, sort) - itemTime(b, sort);
       return value * direction;
     };
@@ -971,7 +995,7 @@ export const mockApi = {
           });
         }
       }
-      return { items: roots.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')) };
+      return { items: roots.sort(compare) };
     }
 
     const share = shares.find((entry) => entry.share_id === params.share_id);
@@ -981,7 +1005,7 @@ export const mockApi = {
     if (!under(path, share.target_dir ?? '')) {
       throw new ApiError(404, '笔记本不存在', 'DIR_NOT_FOUND');
     }
-    return { items: sharedItems(db, share, path, depth) };
+    return { items: sharedItems(db, share, path, depth).sort(compare) };
   },
 
   async getNotes(params: {
@@ -1633,7 +1657,7 @@ export const mockApi = {
     saveDb(db);
   },
 
-  async search(q: string): Promise<{ items: SearchHit[]; has_more: boolean; total_hint: number }> {
+  async search(q: string, page = 1): Promise<{ items: SearchHit[]; has_more: boolean; total_hint: number }> {
     await delay(180);
     const db = loadDb();
     const needle = q.trim().toLowerCase();
@@ -1706,7 +1730,13 @@ export const mockApi = {
         });
       }
     }
-    return { items: hits.slice(0, 20), has_more: hits.length > 20, total_hint: hits.length };
+    const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+    const start = (safePage - 1) * 20;
+    return {
+      items: hits.slice(start, start + 20),
+      has_more: hits.length > start + 20,
+      total_hint: hits.length,
+    };
   },
 
   async getVersions(noteId: string): Promise<{ items: VersionItem[] }> {

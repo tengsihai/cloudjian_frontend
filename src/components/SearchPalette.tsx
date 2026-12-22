@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Clock, Search } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate } from '../lib/events';
 import type { SearchHit } from '../lib/types';
 import { sharedLocation } from '../lib/paths';
+import { storageGet, storageSet } from '../lib/storage';
 import { useAuth } from '../app/AuthContext';
 import { useI18n } from '../app/useI18n';
 
@@ -20,7 +21,7 @@ function recentSearchKey(userUuid: string): string {
 
 function loadRecentSearches(userUuid: string): string[] {
   try {
-    const raw = localStorage.getItem(recentSearchKey(userUuid));
+    const raw = storageGet(recentSearchKey(userUuid));
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return parsed
@@ -33,11 +34,8 @@ function loadRecentSearches(userUuid: string): string[] {
 
 function saveRecentSearch(userUuid: string, term: string): string[] {
   const next = [term, ...loadRecentSearches(userUuid).filter((item) => item !== term)].slice(0, MAX_RECENT_SEARCHES);
-  try {
-    localStorage.setItem(recentSearchKey(userUuid), JSON.stringify(next));
-  } catch {
-    // localStorage 不可用时仅在本次打开期间保留
-  }
+  // localStorage 不可用时仅在本次打开期间保留
+  storageSet(recentSearchKey(userUuid), JSON.stringify(next));
   return next;
 }
 
@@ -78,14 +76,29 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
     return () => window.clearTimeout(id);
   }, [value]);
 
-  const search = useQuery({
+  const search = useInfiniteQuery({
     queryKey: ['search', q],
-    queryFn: () => api.search(q),
+    queryFn: ({ pageParam }) => api.search(q, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last, allPages) =>
+      last.has_more && last.items.length > 0 ? allPages.length + 1 : undefined,
     enabled: open && q.length > 0,
     retry: false,
   });
 
-  const flat = useMemo(() => search.data?.items ?? [], [search.data]);
+  const flat = useMemo(() => {
+    const seen = new Set<string>();
+    const hits: SearchHit[] = [];
+    for (const page of search.data?.pages ?? []) {
+      for (const hit of page.items) {
+        const key = `${hit.origin}-${hit.note_id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        hits.push(hit);
+      }
+    }
+    return hits;
+  }, [search.data]);
   // 切换账号后尚未执行加载 effect 时不展示上一账号留在 state 里的最近搜索词。
   const visibleRecent = recentUser === userUuid ? recent : [];
 
@@ -184,7 +197,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
             </div>
           )}
           {q && search.isLoading && <p className="caption" style={{ padding: '18px 12px' }}>{t('搜索中…')}</p>}
-          {q && search.isError && (
+          {q && search.isError && !search.data && (
             <p className="caption" style={{ padding: '18px 12px', color: 'var(--danger)' }}>{t('搜索失败，请稍后重试')}</p>
           )}
           {q && search.data && flat.length === 0 && (
@@ -222,6 +235,21 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
               </div>
             );
           })}
+          {q && flat.length > 0 && search.hasNextPage && (
+            <div className="palette-more">
+              {search.isFetchNextPageError && (
+                <p className="caption palette-more-error">{t('搜索失败，请稍后重试')}</p>
+              )}
+              <button
+                type="button"
+                className="palette-more-btn"
+                disabled={search.isFetchingNextPage}
+                onClick={() => void search.fetchNextPage()}
+              >
+                {search.isFetchingNextPage ? t('加载中…') : t('加载更多结果')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </>

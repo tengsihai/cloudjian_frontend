@@ -61,12 +61,13 @@ export function resolveWikiLink(
 ): GraphNote | null {
   const key = fold(cleanTarget(target));
   if (!key) return null;
-  const scoped = notes.filter((note) => note.category_path === currentCategory);
+  const scoped = notes
+    .filter((note) => note.category_path === currentCategory)
+    .sort((a, b) => b.updated_at - a.updated_at);
   if (key.includes('/')) {
     return scoped.find((note) => pathKeys(note).includes(key)) ?? null;
   }
-  const matches = scoped.filter((note) => fold(note.title) === key);
-  return [...matches].sort((a, b) => b.updated_at - a.updated_at)[0] ?? null;
+  return scoped.find((note) => fold(note.title) === key) ?? null;
 }
 
 export function outgoingLinks(note: GraphNote | undefined, notes: GraphNote[]): ResolvedWikiLink[] {

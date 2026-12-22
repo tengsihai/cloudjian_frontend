@@ -1,4 +1,4 @@
-# PR 校验：类型检查 + 构建。不碰 AWS，不带凭证。
+# PR 校验：Lint + 单测 + 类型检查 + 构建。不碰 AWS，不带凭证。
 name: ci
 
 on:
@@ -26,5 +26,7 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm run lint
+      - run: npm run test
       - run: npm run typecheck
       - run: npm run build

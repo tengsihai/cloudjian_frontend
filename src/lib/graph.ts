@@ -1,5 +1,6 @@
 import type { GraphNote } from './types';
 import { resolveWikiLink } from './wikiLinks';
+import { storageGet, storageSet } from './storage';
 
 export interface GraphEdge {
   source: string;
@@ -123,7 +124,7 @@ function normalizeGraphSettings(raw: unknown): GraphSettings {
 
 export function loadGraphSettings(): GraphSettings {
   try {
-    const raw = localStorage.getItem(GRAPH_SETTINGS_KEY);
+    const raw = storageGet(GRAPH_SETTINGS_KEY);
     return normalizeGraphSettings(raw ? JSON.parse(raw) : null);
   } catch {
     return normalizeGraphSettings(null);
@@ -131,11 +132,7 @@ export function loadGraphSettings(): GraphSettings {
 }
 
 export function saveGraphSettings(settings: GraphSettings) {
-  try {
-    localStorage.setItem(GRAPH_SETTINGS_KEY, JSON.stringify(settings));
-  } catch {
-    // 本地存储不可用时仅本次会话生效。
-  }
+  storageSet(GRAPH_SETTINGS_KEY, JSON.stringify(settings));
 }
 
 export function resetGraphSettings(): GraphSettings {

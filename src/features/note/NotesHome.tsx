@@ -13,6 +13,7 @@ import { useAuth } from '../../app/AuthContext';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { listLocalNotes } from '../../lib/localNotes';
+import { storageGet, storageSet } from '../../lib/storage';
 import { errorText } from '../../app/ToastContext';
 import { EmptyState } from '../../components/EmptyState';
 import { TransferNoteModal } from './TransferNoteModal';
@@ -24,7 +25,7 @@ const VIEW_KEY = 'cloudjian.home.view';
 
 /** 桌面端默认进入列表：Apple Notes 的打开方式，而不是仪表盘卡片墙。 */
 function readView(): HomeView {
-  return localStorage.getItem(VIEW_KEY) === 'card' ? 'card' : 'list';
+  return storageGet(VIEW_KEY) === 'card' ? 'card' : 'list';
 }
 
 /** 入口位置：自己的笔记用 notebook 路径；共享条目只用 relative_path + share_root_name。 */
@@ -63,7 +64,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
   const items = (active.data?.items ?? []).slice(0, view === 'card' ? 24 : 50);
 
   function changeView(next: HomeView) {
-    localStorage.setItem(VIEW_KEY, next);
+    storageSet(VIEW_KEY, next);
     setView(next);
   }
 

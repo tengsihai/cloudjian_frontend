@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { fetchAllShares } from '../../lib/queries';
 import type { Level, ShareCandidate } from '../../lib/types';
 import { formatDateTime } from '../../lib/format';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -45,12 +46,11 @@ export function ShareDrawer({
   const outgoing = useQuery({
     queryKey: ['shares', 'outgoing', target?.type, target?.noteId ?? target?.dir ?? ''],
     queryFn: () =>
-      api.getShares({
+      fetchAllShares({
         scope: 'outgoing',
         target_type: target?.type,
         target_note_id: target?.type === 'note' ? target?.noteId : undefined,
         target_dir: target?.type === 'dir' ? target?.dir : undefined,
-        page_size: 50,
       }),
     enabled: open && !!target,
   });
@@ -142,8 +142,8 @@ export function ShareDrawer({
 
         <div className="section-title">{t('我发出的共享')}</div>
         {outgoing.isLoading && <p className="caption">{t('加载中…')}</p>}
-        {outgoing.data?.items.length === 0 && <p className="caption">{t('还没有共享给任何人')}</p>}
-        {outgoing.data?.items.map((share) => (
+        {outgoing.data?.length === 0 && <p className="caption">{t('还没有共享给任何人')}</p>}
+        {outgoing.data?.map((share) => (
           <div className="share-row" key={share.share_id}>
             <div className="avatar">{share.grantee_name.slice(0, 1).toUpperCase()}</div>
             <div className="t">
