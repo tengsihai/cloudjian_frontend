@@ -1,4 +1,4 @@
-import { RangeSetBuilder } from '@codemirror/state';
+import { RangeSetBuilder, type ChangeSet } from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -1510,19 +1510,83 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
   return builder.finish();
 }
 
+/** 输入/选区变化后延迟重算全文装饰的防抖时间；期间先用映射后的轻量装饰。 */
+export const LIVE_PREVIEW_REBUILD_DELAY_MS = 150;
+
+/**
+ * 轻量路径：把旧装饰映射到新文档，并丢弃与本次改动相交的语法装饰。
+ *
+ * 正在编辑的片段先显示源码，避免映射后的替换装饰把新输入字符遮住；未受影响的
+ * 区域继续复用旧装饰，等防抖结束后再由 buildDecorations 全量校正。
+ */
+export function mapLivePreviewDecorations(
+  decorations: DecorationSet,
+  changes: ChangeSet,
+): DecorationSet {
+  if (changes.empty || decorations === Decoration.none) return decorations;
+  const changed: Array<[number, number]> = [];
+  changes.iterChangedRanges((_fromA, _toA, fromB, toB) => {
+    changed.push([fromB, toB]);
+  });
+  if (changed.length === 0) return decorations;
+
+  const mapped = decorations.map(changes);
+  let filterFrom = Infinity;
+  let filterTo = -Infinity;
+  for (const [from, to] of changed) {
+    if (from < filterFrom) filterFrom = from;
+    if (to > filterTo) filterTo = to;
+  }
+  return mapped.update({
+    filterFrom,
+    filterTo,
+    filter: (from, to) => {
+      if (from === to) {
+        // 行装饰与零长度 widget：位置落在改动范围内才清理。
+        return !changed.some(([start, end]) => from >= start && from <= end);
+      }
+      return !changed.some(([start, end]) => from < end && to > start);
+    },
+  });
+}
+
 /** 所见即所得：在 CodeMirror 上隐藏 Markdown 标记、就地渲染块级与行内语法。 */
 export function livePreview(handlers: LivePreviewHandlers) {
   class Plugin {
     decorations: DecorationSet;
+    private rebuildTimer: number | null = null;
+    private destroyed = false;
 
-    constructor(view: EditorView) {
+    constructor(private readonly view: EditorView) {
       this.decorations = buildDecorations(view, handlers);
     }
 
+    private scheduleRebuild() {
+      if (this.rebuildTimer !== null) window.clearTimeout(this.rebuildTimer);
+      this.rebuildTimer = window.setTimeout(() => {
+        this.rebuildTimer = null;
+        if (this.destroyed) return;
+        this.decorations = buildDecorations(this.view, handlers);
+        // 装饰是在 update 之外异步更新的，发一个空事务让 CodeMirror 重新读取插件装饰并重绘。
+        this.view.dispatch({});
+      }, LIVE_PREVIEW_REBUILD_DELAY_MS);
+    }
+
     update(update: ViewUpdate) {
-      // 装饰覆盖全文、与视口无关；滚动时重建整份装饰会让图片组件反复卸载重挂，表现为闪屏。
-      if (update.docChanged || update.selectionSet) {
-        this.decorations = buildDecorations(update.view, handlers);
+      // 滚动不重建装饰，避免图片组件反复卸载重挂导致闪屏。
+      if (update.docChanged) {
+        this.decorations = mapLivePreviewDecorations(this.decorations, update.changes);
+        this.scheduleRebuild();
+      } else if (update.selectionSet) {
+        this.scheduleRebuild();
+      }
+    }
+
+    destroy() {
+      this.destroyed = true;
+      if (this.rebuildTimer !== null) {
+        window.clearTimeout(this.rebuildTimer);
+        this.rebuildTimer = null;
       }
     }
   }

@@ -1,0 +1,173 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChangeSet, EditorSelection, EditorState } from '@codemirror/state';
+import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import {
+  LIVE_PREVIEW_REBUILD_DELAY_MS,
+  livePreview,
+  mapLivePreviewDecorations,
+  type LivePreviewHandlers,
+} from '../livePreview';
+
+function ranges(set: DecorationSet) {
+  const result: Array<{ from: number; to: number; cls?: string; widget: boolean }> = [];
+  const cursor = set.iter();
+  while (cursor.value) {
+    const spec = cursor.value.spec as { class?: string; widget?: unknown };
+    result.push({
+      from: cursor.from,
+      to: cursor.to,
+      cls: spec.class,
+      widget: Boolean(spec.widget),
+    });
+    cursor.next();
+  }
+  result.sort((a, b) => a.from - b.from || a.to - b.to || (a.cls ?? '').localeCompare(b.cls ?? ''));
+  return result;
+}
+
+function pluginFor(view: EditorView, extension: ReturnType<typeof livePreview>) {
+  const plugin = view.plugin(extension as never) as unknown as { decorations: DecorationSet } | null;
+  if (!plugin) throw new Error('live preview plugin not found');
+  return plugin;
+}
+
+const handlers: LivePreviewHandlers = {
+  getNoteId: () => 'note-1',
+  onFullscreen: () => {},
+  onDelete: () => {},
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.innerHTML = '';
+});
+
+describe('mapLivePreviewDecorations', () => {
+  it('keeps unaffected decorations mapped and drops decorations intersecting an edit', () => {
+    const doc = 'hello world';
+    const set = Decoration.set(
+      [
+        Decoration.mark({ class: 'first' }).range(0, 5),
+        Decoration.mark({ class: 'second' }).range(6, 11),
+        Decoration.line({ class: 'line' }).range(0),
+      ],
+      true,
+    );
+
+    const editSecond = ChangeSet.of({ from: 8, insert: 'X' }, doc.length);
+    const mapped = mapLivePreviewDecorations(set, editSecond);
+    expect(ranges(mapped)).toEqual([
+      { from: 0, to: 0, cls: 'line', widget: false },
+      { from: 0, to: 5, cls: 'first', widget: false },
+    ]);
+
+    const editAtEdge = ChangeSet.of({ from: 5, insert: '!' }, doc.length);
+    const edgeMapped = mapLivePreviewDecorations(set, editAtEdge);
+    expect(ranges(edgeMapped)).toEqual([
+      { from: 0, to: 0, cls: 'line', widget: false },
+      { from: 0, to: 5, cls: 'first', widget: false },
+      { from: 7, to: 12, cls: 'second', widget: false },
+    ]);
+  });
+
+  it('drops decorations that become empty or sit at an edit point', () => {
+    const doc = 'abc';
+    const set = Decoration.set(
+      [
+        Decoration.mark({ class: 'mark' }).range(0, 2),
+        Decoration.line({ class: 'line' }).range(0),
+      ],
+      true,
+    );
+    const deletion = ChangeSet.of({ from: 0, to: 2 }, doc.length);
+    // 删除改动了第 0 行，行装饰与相交的 mark 一并丢弃，等待停顿后的全量重建。
+    expect(ranges(mapLivePreviewDecorations(set, deletion))).toEqual([]);
+  });
+});
+
+describe('livePreview debounced rebuild', () => {
+  it('maps old decorations immediately and rebuilds full decorations after a pause', () => {
+    vi.useFakeTimers();
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const extension = livePreview(handlers);
+    const state = EditorState.create({
+      doc: 'hello',
+      selection: EditorSelection.cursor(5),
+      extensions: [extension],
+    });
+    const view = new EditorView({ state, parent });
+    try {
+      const plugin = pluginFor(view, extension);
+      const before = ranges(plugin.decorations).length;
+
+      view.dispatch({
+        changes: { from: 5, insert: ' **b**' },
+        selection: EditorSelection.cursor(0),
+      });
+      // 输入期只走映射路径，不立即全量扫描；此时新语法尚未渲染。
+      expect(ranges(plugin.decorations).length).toBe(before);
+
+      vi.advanceTimersByTime(LIVE_PREVIEW_REBUILD_DELAY_MS - 1);
+      expect(ranges(plugin.decorations).length).toBe(before);
+      expect(view.dom.querySelector('.cm-lp-strong')).toBeNull();
+
+      vi.advanceTimersByTime(1);
+      expect(ranges(plugin.decorations).some((range) => range.cls === 'cm-lp-strong')).toBe(true);
+      expect(view.dom.querySelector('.cm-lp-strong')).not.toBeNull();
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it('resets the debounce timer across rapid edits and selection changes', () => {
+    vi.useFakeTimers();
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const extension = livePreview(handlers);
+    const state = EditorState.create({
+      doc: 'hello',
+      selection: EditorSelection.cursor(5),
+      extensions: [extension],
+    });
+    const view = new EditorView({ state, parent });
+    try {
+      const plugin = pluginFor(view, extension);
+      view.dispatch({ changes: { from: 5, insert: ' **a**' }, selection: EditorSelection.cursor(0) });
+      vi.advanceTimersByTime(LIVE_PREVIEW_REBUILD_DELAY_MS - 10);
+      view.dispatch({ changes: { from: 11, insert: 'x' }, selection: EditorSelection.cursor(12) });
+      vi.advanceTimersByTime(LIVE_PREVIEW_REBUILD_DELAY_MS - 10);
+      expect(ranges(plugin.decorations).some((range) => range.cls === 'cm-lp-strong')).toBe(false);
+
+      vi.advanceTimersByTime(10);
+      expect(ranges(plugin.decorations).some((range) => range.cls === 'cm-lp-strong')).toBe(true);
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it('rebuilds selection-dependent decorations only after the debounce delay', () => {
+    vi.useFakeTimers();
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const extension = livePreview(handlers);
+    const state = EditorState.create({
+      doc: '**b** tail',
+      selection: EditorSelection.cursor(0),
+      extensions: [extension],
+    });
+    const view = new EditorView({ state, parent });
+    try {
+      const plugin = pluginFor(view, extension);
+      expect(ranges(plugin.decorations).some((range) => range.cls === 'cm-lp-strong')).toBe(false);
+
+      view.dispatch({ selection: EditorSelection.cursor(10) });
+      expect(ranges(plugin.decorations).some((range) => range.cls === 'cm-lp-strong')).toBe(false);
+
+      vi.advanceTimersByTime(LIVE_PREVIEW_REBUILD_DELAY_MS);
+      expect(ranges(plugin.decorations).some((range) => range.cls === 'cm-lp-strong')).toBe(true);
+    } finally {
+      view.destroy();
+    }
+  });
+});
