@@ -617,6 +617,7 @@ body.pane-resizing {
 .tree-caret {
   display: inline-flex;
   width: 14px;
+  flex: none;
   align-items: center;
   justify-content: center;
   color: var(--ink-3);

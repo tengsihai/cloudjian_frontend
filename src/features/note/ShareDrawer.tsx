@@ -11,6 +11,8 @@ import { ConfirmDialog, Drawer } from '../../components/Overlays';
 import { Button, SelectField } from '../../ui';
 import { Input } from 'vitrea-ui/form';
 
+const SEARCH_DEBOUNCE_MS = 250;
+
 export interface ShareTarget {
   type: 'note' | 'dir';
   noteId?: string;
@@ -32,16 +34,28 @@ export function ShareDrawer({
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
   const [level, setLevel] = useState<Exclude<Level, 'owner'>>('read');
   const [revoking, setRevoking] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setQ('');
+      setDebouncedQ('');
       setLevel('read');
       setRevoking(null);
     }
   }, [open]);
+
+  useEffect(() => {
+    const keyword = q.trim();
+    if (!open || !keyword) {
+      setDebouncedQ('');
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setDebouncedQ(keyword), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, q]);
 
   const outgoing = useQuery({
     queryKey: ['shares', 'outgoing', target?.type, target?.noteId ?? target?.dir ?? ''],
@@ -56,9 +70,9 @@ export function ShareDrawer({
   });
 
   const candidates = useQuery({
-    queryKey: ['share-candidates', q],
-    queryFn: () => api.getShareCandidates(q),
-    enabled: open && q.trim().length > 0,
+    queryKey: ['share-candidates', debouncedQ],
+    queryFn: () => api.getShareCandidates(debouncedQ),
+    enabled: open && debouncedQ.length > 0,
   });
 
   const create = useMutation({
@@ -73,6 +87,7 @@ export function ShareDrawer({
     onSuccess: () => {
       toast(t('已添加共享成员'));
       setQ('');
+      setDebouncedQ('');
       void queryClient.invalidateQueries({ queryKey: ['shares'] });
     },
     onError: (err) => toast(t('共享失败：{msg}', { msg: errorText(err) }), 'error'),
@@ -118,9 +133,13 @@ export function ShareDrawer({
 
         {q.trim() && (
           <div className="card" style={{ marginTop: 10, padding: 6 }}>
-            {candidates.isLoading && <p className="caption" style={{ padding: 8 }}>{t('搜索中…')}</p>}
-            {candidates.data?.items.length === 0 && <p className="caption" style={{ padding: 8 }}>{t('没有匹配的成员')}</p>}
-            {candidates.data?.items.map((candidate) => (
+            {(q.trim() !== debouncedQ || candidates.isLoading) && (
+              <p className="caption" style={{ padding: 8 }}>{t('搜索中…')}</p>
+            )}
+            {q.trim() === debouncedQ && candidates.data?.items.length === 0 && (
+              <p className="caption" style={{ padding: 8 }}>{t('没有匹配的成员')}</p>
+            )}
+            {q.trim() === debouncedQ && candidates.data?.items.map((candidate) => (
               <div className="share-row" key={candidate.user_uuid} style={{ padding: '8px 6px' }}>
                 <div className="avatar">{candidate.username.slice(0, 1).toUpperCase()}</div>
                 <div className="t">
