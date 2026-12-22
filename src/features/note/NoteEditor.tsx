@@ -254,6 +254,7 @@ export function NoteEditor({
   const [graphOpen, setGraphOpen] = useState(false);
   const [graphInitialMode, setGraphInitialMode] = useState<GraphMode>('local');
   const [outlinePinned, setOutlinePinned] = useState(false);
+  const mainRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [mindMapOpen, setMindMapOpen] = useState(false);
   const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
@@ -1572,7 +1573,7 @@ export function NoteEditor({
 
   return (
     <>
-      <div className={`editor-main${outlinePinned && outlineHeadings.length > 0 ? ' has-outline' : ''}`}>
+      <div ref={mainRef} className={`editor-main${outlinePinned && outlineHeadings.length > 0 ? ' has-outline' : ''}`}>
         <div className="editor-scroll">
         <div className="editor-inner">
           {draft && (
@@ -1875,6 +1876,7 @@ export function NoteEditor({
           onJump={jumpToOutlineHeading}
           onJumpTop={jumpToNoteTop}
           toolbarRef={toolbarRef}
+          mainRef={mainRef}
         />
       </div>
 
