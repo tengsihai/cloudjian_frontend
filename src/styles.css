@@ -3531,16 +3531,18 @@ input[type="checkbox"] {
   top: 8px;
   right: 14px;
   bottom: 8px;
-  width: 12px;
+  width: 30px;
   pointer-events: none;
 }
 
 .note-outline-mark {
   position: absolute;
   right: 0;
-  display: grid;
-  place-items: center;
-  width: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: var(--outline-mark-width, 8px);
+  min-width: 12px;
   height: 14px;
   padding: 0;
   border: 0;
@@ -3553,17 +3555,16 @@ input[type="checkbox"] {
 
 .note-outline-mark::before {
   display: block;
-  width: 8px;
+  width: var(--outline-mark-width, 8px);
   height: 2px;
   border-radius: 2px;
   background: var(--ink-3);
   content: '';
-  transition: width 0.15s var(--ease), background 0.15s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .note-outline-mark:hover::before,
 .note-outline-mark:focus-visible::before {
-  width: 12px;
   background: var(--accent);
 }
 

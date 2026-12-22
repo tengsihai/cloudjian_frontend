@@ -506,7 +506,10 @@ export function NoteEditor({
     const id = window.setTimeout(() => setOutlineSource(outlineInput), 180);
     return () => window.clearTimeout(id);
   }, [outlineInput, outlineSource]);
-  const outlineHeadings = useMemo(() => extractOutlineHeadings(outlineSource), [outlineSource]);
+  const outlineHeadings = useMemo(
+    () => extractOutlineHeadings(outlineSource).filter((heading) => heading.level <= 3),
+    [outlineSource],
+  );
   const outlineLineCount = useMemo(() => Math.max(1, outlineSource.split('\n').length), [outlineSource]);
   useEffect(() => {
     if (outlinePinned && outlineHeadings.length === 0) setOutlinePinned(false);
