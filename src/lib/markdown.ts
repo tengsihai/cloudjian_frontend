@@ -544,6 +544,14 @@ function sanitizeEmbedNode(node: Element, tag: string): boolean {
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   const tag = (node.tagName || '').toLowerCase();
+  if (tag === 'a') {
+    const target = (node.getAttribute('target') ?? '').trim().toLowerCase();
+    if (target === '_blank') {
+      const tokens = (node.getAttribute('rel') ?? '').split(/\s+/).filter(Boolean);
+      if (!tokens.some((token) => token.toLowerCase() === 'noopener')) tokens.push('noopener');
+      node.setAttribute('rel', tokens.join(' '));
+    }
+  }
   if (sanitizeEmbedNode(node, tag)) return;
   if (!(node instanceof SVGElement)) return;
 
