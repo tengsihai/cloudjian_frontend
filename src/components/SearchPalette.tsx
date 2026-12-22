@@ -6,16 +6,21 @@ import { api } from '../lib/api';
 import { canNavigate } from '../lib/events';
 import type { SearchHit } from '../lib/types';
 import { sharedLocation } from '../lib/paths';
+import { useAuth } from '../app/AuthContext';
 import { useI18n } from '../app/useI18n';
 
-const RECENT_SEARCH_KEY = 'cloudjian.search.recent';
+const RECENT_SEARCH_PREFIX = 'cloudjian.search.recent.';
 const MAX_RECENT_SEARCHES = 8;
 const IS_MAC_PLATFORM =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(`${navigator.platform} ${navigator.userAgent}`);
 
-function loadRecentSearches(): string[] {
+function recentSearchKey(userUuid: string): string {
+  return `${RECENT_SEARCH_PREFIX}${encodeURIComponent(userUuid || 'anonymous')}`;
+}
+
+function loadRecentSearches(userUuid: string): string[] {
   try {
-    const raw = localStorage.getItem(RECENT_SEARCH_KEY);
+    const raw = localStorage.getItem(recentSearchKey(userUuid));
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return parsed
@@ -26,10 +31,10 @@ function loadRecentSearches(): string[] {
   }
 }
 
-function saveRecentSearch(term: string): string[] {
-  const next = [term, ...loadRecentSearches().filter((item) => item !== term)].slice(0, MAX_RECENT_SEARCHES);
+function saveRecentSearch(userUuid: string, term: string): string[] {
+  const next = [term, ...loadRecentSearches(userUuid).filter((item) => item !== term)].slice(0, MAX_RECENT_SEARCHES);
   try {
-    localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(next));
+    localStorage.setItem(recentSearchKey(userUuid), JSON.stringify(next));
   } catch {
     // localStorage 不可用时仅在本次打开期间保留
   }
@@ -38,6 +43,8 @@ function saveRecentSearch(term: string): string[] {
 
 export function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const userUuid = session?.user.user_uuid ?? '';
   const { t } = useI18n();
   const groupLabel: Record<SearchHit['origin'], string> = {
     own: t('笔记'),
@@ -49,18 +56,22 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
+  const [recentUser, setRecentUser] = useState('');
 
   useEffect(() => {
     if (!open) {
       setValue('');
       setQ('');
       setActive(0);
+      setRecent([]);
+      setRecentUser('');
       return undefined;
     }
-    setRecent(loadRecentSearches());
+    setRecent(loadRecentSearches(userUuid));
+    setRecentUser(userUuid);
     const id = window.setTimeout(() => inputRef.current?.focus(), 30);
     return () => window.clearTimeout(id);
-  }, [open]);
+  }, [open, userUuid]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setQ(value.trim()), 180);
@@ -75,6 +86,8 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
   });
 
   const flat = useMemo(() => search.data?.items ?? [], [search.data]);
+  // 切换账号后尚未执行加载 effect 时不展示上一账号留在 state 里的最近搜索词。
+  const visibleRecent = recentUser === userUuid ? recent : [];
 
   useEffect(() => {
     setActive(0);
@@ -109,7 +122,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
   function openHit(hit: SearchHit) {
     if (!canNavigate()) return;
     const term = q.trim();
-    if (term) setRecent(saveRecentSearch(term));
+    if (term) setRecent(saveRecentSearch(userUuid, term));
     onClose();
     if (hit.origin === 'own') {
       navigate(`/notes/${hit.note_id}?dir=${encodeURIComponent(hit.category_path)}`);
@@ -123,7 +136,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
   function pickRecent(term: string) {
     setValue(term);
     setQ(term);
-    setRecent(saveRecentSearch(term));
+    setRecent(saveRecentSearch(userUuid, term));
     inputRef.current?.focus();
   }
 
@@ -147,10 +160,10 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
         <div className="palette-body">
           {!q && (
             <div className="palette-initial">
-              {recent.length > 0 ? (
+              {visibleRecent.length > 0 ? (
                 <>
                   <div className="palette-grp">{t('最近搜索')}</div>
-                  {recent.map((term) => (
+                  {visibleRecent.map((term) => (
                     <button
                       key={term}
                       type="button"

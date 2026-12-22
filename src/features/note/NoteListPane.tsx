@@ -6,7 +6,7 @@ import { Input } from 'vitrea-ui/form';
 import type { MenuProps } from '../../ui';
 import { ArrowUpDown, SquareCheck, CloudDownload, Ellipsis, NotebookPen, X } from 'lucide-react';
 import { api } from '../../lib/api';
-import { requestNewNote } from '../../lib/events';
+import { canNavigate, requestNewNote } from '../../lib/events';
 import { downloadUrl, formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import type { NoteSummary } from '../../lib/types';
@@ -160,6 +160,7 @@ export function NoteListPane({
   };
 
   function open(noteId: string) {
+    if (!canNavigate()) return;
     const query = new URLSearchParams();
     if (scope === 'shared') {
       if (shareId) query.set('share', shareId);

@@ -15,6 +15,7 @@ import type { MenuProps } from '../../ui';
 import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, FileDown, Maximize2, Image, Info, Pencil, Share2, Trash2, Network, Users, Waypoints, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../../lib/api';
 import { ApiError } from '../../lib/errors';
+import { canNavigate } from '../../lib/events';
 import {
   MAX_IMAGE_BATCH,
   assetIdForUrl,
@@ -42,8 +43,9 @@ import { livePreview } from '../../lib/livePreview';
 import { buildMediaEmbedForFile, type EmbedKind } from '../../lib/embeds';
 import { hydrateFileMedia } from '../../lib/fileMedia';
 import { hydrateCodeCopyButtons } from '../../lib/codeCopy';
-import { isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
+import { draftStorageKey, isLocalNoteId, readLocalNote, removeLocalNote, writeLocalNote, type LocalNewNote } from '../../lib/localNotes';
 import type { EditorMode, NoteDetail } from '../../lib/types';
+import { useAuth } from '../../app/AuthContext';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
@@ -177,12 +179,14 @@ export function NoteEditor({
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const userUuid = session?.user.user_uuid ?? '';
   const { profile, uiLang, resolvedTheme } = usePreferences();
   const { toast } = useToast();
   const { track } = useTaskCenter();
   const { t } = useI18n();
   const isLocalNew = isLocalNoteId(noteId);
-  const draftKey = `cloudjian.draft.${noteId}`;
+  const draftKey = draftStorageKey(userUuid, noteId);
   const previewRef = useRef<HTMLDivElement>(null);
   const editorWrapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -199,7 +203,7 @@ export function NoteEditor({
   const cachedNote = isLocalNew ? undefined : queryClient.getQueryData<LoadedNote>(['note', noteId]);
 
   const [loaded, setLoaded] = useState(Boolean(cachedNote));
-  const [localMeta, setLocalMeta] = useState<LocalNewNote | null>(() => (isLocalNoteId(noteId) ? readLocalNote(noteId) : null));
+  const [localMeta, setLocalMeta] = useState<LocalNewNote | null>(() => (isLocalNoteId(noteId) ? readLocalNote(userUuid, noteId) : null));
   const [title, setTitle] = useState(cachedNote?.title ?? '');
   // 标题输入中的实时值；为空时标题仍由正文第一行推导。
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
@@ -267,6 +271,8 @@ export function NoteEditor({
   const [exportConfirm, setExportConfirm] = useState(false);
   const [pdfConfirm, setPdfConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
 
   // 保存是异步的：响应回来时若用户已继续输入，不能用旧快照覆盖编辑器。
   const latestRef = useRef({ title: '', content: '', tags: [] as string[] });
@@ -294,7 +300,7 @@ export function NoteEditor({
   // 此时再读已被移除的本地草稿会把 localMeta 清空，闪一屏「本地草稿不存在」。
   useEffect(() => {
     if (!isLocalNew) return;
-    const stored = readLocalNote(noteId);
+    const stored = readLocalNote(userUuid, noteId);
     if (!stored) {
       setLocalMeta(null);
       setLoaded(true);
@@ -310,7 +316,7 @@ export function NoteEditor({
     setVersion(1);
     setMode('wysiwyg');
     setLoaded(true);
-  }, [isLocalNew, noteId]);
+  }, [isLocalNew, noteId, userUuid]);
 
   useEffect(() => {
     if (isLocalNew) return;
@@ -351,7 +357,7 @@ export function NoteEditor({
     } catch {
       localStorage.removeItem(draftKey);
     }
-  }, [isLocalNew, noteId, noteQuery.data, loaded, dirty, etag, draftKey]);
+  }, [isLocalNew, noteId, userUuid, noteQuery.data, loaded, dirty, etag, draftKey]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -488,6 +494,7 @@ export function NoteEditor({
     return categoryPath ? `/notes/${targetId}?dir=${encodeURIComponent(categoryPath)}` : `/notes/${targetId}`;
   }
   function openGraphNote(targetId: string) {
+    if (!canNavigate()) return;
     navigate(notePathInNotebook(targetId, currentCategory));
   }
   const openWikiLinkRef = useRef<(target: string) => void>(() => {});
@@ -499,8 +506,12 @@ export function NoteEditor({
       }
       // 双链只在当前笔记所在笔记本内解析，不能跨笔记本引用。
       const found = resolveWikiLink(target, notes, currentCategory);
-      if (found) navigate(notePathInNotebook(found.note_id, found.category_path));
-      else toast(t('笔记不存在'), 'error');
+      if (!found) {
+        toast(t('笔记不存在'), 'error');
+        return;
+      }
+      if (!canNavigate()) return;
+      navigate(notePathInNotebook(found.note_id, found.category_path));
     })();
   };
 
@@ -1004,7 +1015,7 @@ export function NoteEditor({
 
   function persistLocalDraft() {
     if (!isLocalNew || !localMeta || localConvertedRef.current === noteId) return;
-    writeLocalNote({
+    writeLocalNote(userUuid, {
       ...localMeta,
       title: (titleDraft ?? title).trim(),
       content,
@@ -1021,7 +1032,7 @@ export function NoteEditor({
       return;
     }
     if (!dirty) return;
-    const payload: DraftPayload = { etag, title, content, tags, at: Date.now() };
+    const payload: DraftPayload = { etag, title: (titleDraft ?? title).trim(), content, tags, at: Date.now() };
     try {
       const raw = JSON.stringify(payload);
       if (new Blob([raw]).size <= 256 * 1024) localStorage.setItem(draftKey, raw);
@@ -1096,7 +1107,7 @@ export function NoteEditor({
       const latest = latestRef.current;
       const synced = matchesDetail(latest);
       localConvertedRef.current = noteId;
-      removeLocalNote(noteId);
+      removeLocalNote(userUuid, noteId);
       setEtag(detail.etag);
       setUpdatedAt(detail.updated_at);
       setVersion(detail.version);
@@ -1142,6 +1153,15 @@ export function NoteEditor({
   saveRef.current = saveNow;
   const persistLocalRef = useRef(persistDraftNow);
   persistLocalRef.current = persistDraftNow;
+
+  // 路由切换 / 登出等导致编辑器卸载时，300ms 草稿防抖定时器会被清理；
+  // 卸载前同步兜底写一次本地草稿，避免最后一段输入丢失。
+  useEffect(
+    () => () => {
+      if (dirtyRef.current) persistLocalRef.current();
+    },
+    [],
+  );
 
   useEffect(() => {
     const handler = () => {

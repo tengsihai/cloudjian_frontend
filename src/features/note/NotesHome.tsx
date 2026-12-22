@@ -9,6 +9,7 @@ import { requestNewNotebook, requestNewNote } from '../../lib/events';
 import { formatDateTime } from '../../lib/format';
 import { sharedLocation } from '../../lib/paths';
 import type { NoteSummary } from '../../lib/types';
+import { useAuth } from '../../app/AuthContext';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { listLocalNotes } from '../../lib/localNotes';
@@ -36,11 +37,13 @@ function noteLocation(item: NoteSummary, t: (zh: string) => string) {
 export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: string }) {
   const navigate = useNavigate();
   const { uiLang } = usePreferences();
+  const { session } = useAuth();
+  const userUuid = session?.user.user_uuid ?? '';
   const { t } = useI18n();
   const [tab, setTab] = useState<HomeTab>(scope === 'shared' ? 'shared' : 'recent');
   const [view, setView] = useState<HomeView>(readView);
   const [transfer, setTransfer] = useState<{ mode: 'move' | 'copy'; note: NoteSummary } | null>(null);
-  const localDrafts = scope === 'mine' ? listLocalNotes() : [];
+  const localDrafts = scope === 'mine' ? listLocalNotes(userUuid) : [];
   // 「共享给我」只有共享内容，不提供「最近」。
   const activeTab: HomeTab = scope === 'shared' ? 'shared' : tab;
 

@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { Check } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/events';
+import { useAuth } from '../app/AuthContext';
 import { errorText, useToast } from '../app/ToastContext';
 import { useI18n } from '../app/useI18n';
 import { Modal } from '../components/Overlays';
@@ -29,6 +30,8 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { t } = useI18n();
+  const { session } = useAuth();
+  const userUuid = session?.user.user_uuid ?? '';
   const noteId = params.noteId ?? null;
   // 本地新笔记首次保存后 URL 从 local-* 换成真实 id：沿用原来的 key 保持编辑器实例，
   // 避免重挂载导致正在输入的内容丢失或焦点被抢回标题。
@@ -56,7 +59,8 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   }, [dirty]);
 
   function startLocalNote(categoryPath: string, share: string) {
-    const draft = createLocalNote(categoryPath, share || null);
+    if (!canNavigate()) return;
+    const draft = createLocalNote(userUuid, categoryPath, share || null);
     const query = new URLSearchParams();
     if (share) query.set('share', share);
     if (categoryPath) query.set('dir', categoryPath);
@@ -125,7 +129,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
       )}
       <section className={`editor-pane${noteId ? ' has-note' : ''}`}>
         {noteId ? (
-          <NoteEditor key={editorKey} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
+          <NoteEditor key={`${userUuid}:${editorKey}`} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
         ) : showList ? (
           <div style={{ display: 'grid', height: '100%', placeItems: 'center' }}>
             <EmptyState

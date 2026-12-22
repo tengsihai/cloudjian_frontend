@@ -4,9 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useCognito, useRealApi } from '../lib/config';
@@ -24,18 +26,32 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [session, setSession] = useState<AuthSession | null>(() => authLib.getSession());
+  const sessionRef = useRef<AuthSession | null>(session);
+  const replaceSession = useCallback(
+    (next: AuthSession | null) => {
+      const prevUser = sessionRef.current?.user.user_uuid ?? null;
+      const nextUser = next?.user.user_uuid ?? null;
+      // 查询缓存键不含用户身份：切换账号（含其他标签页登录）时必须整体清空，
+      // 否则新账号会在 staleTime 内直接渲染上一账号的列表 / 正文 / 图谱缓存。
+      if (prevUser !== nextUser) queryClient.clear();
+      sessionRef.current = next;
+      setSession(next);
+    },
+    [queryClient],
+  );
 
   useEffect(() => {
     void authLib.refreshIfNeeded();
     const onSession = (event: Event) => {
       const next = (event as CustomEvent<AuthSession>).detail;
-      if (next) setSession(next);
+      if (next) replaceSession(next);
     };
     // 其他标签页续期或退出时同步本页登录态。
     const onStorage = (event: StorageEvent) => {
       if (event.key !== authLib.AUTH_STORAGE_KEY) return;
-      setSession(authLib.getSession());
+      replaceSession(authLib.getSession());
     };
     window.addEventListener('cloudjian:session', onSession);
     window.addEventListener('storage', onStorage);
@@ -43,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('cloudjian:session', onSession);
       window.removeEventListener('storage', onStorage);
     };
-  }, []);
+  }, [replaceSession]);
 
   // 页面长时间不发请求时也在 AccessToken 到期前主动续期，避免隔天打开就重登。
   useEffect(() => {
@@ -77,14 +93,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
     }
-    setSession(next);
+    replaceSession(next);
     return next;
-  }, []);
+  }, [replaceSession]);
 
   const signOut = useCallback(() => {
     authLib.signOut();
+    // 主动登出无条件清空内存查询缓存；本地草稿 / 最近搜索按账号命名空间隔离，不会串号。
+    queryClient.clear();
+    sessionRef.current = null;
     setSession(null);
-  }, []);
+  }, [queryClient]);
 
   const changePassword = useCallback(
     async (previous: string, proposed: string) => {

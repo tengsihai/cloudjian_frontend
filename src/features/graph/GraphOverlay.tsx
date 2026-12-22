@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { RefreshCw, Settings as SettingsGlyph, X } from 'lucide-react';
 import { api } from '../../lib/api';
+import { canNavigate } from '../../lib/events';
 import type { FileItem, GraphNote } from '../../lib/types';
 import {
   colorForNote,
@@ -848,9 +849,15 @@ export function GraphOverlay({
 
   const openNote = useCallback(
     (note: GraphNote) => {
+      const switching = note.note_id !== noteId;
+      if (switching && !canNavigate()) return;
       const dir = note.category_path ? `?dir=${encodeURIComponent(note.category_path)}` : '';
+      if (!switching) {
+        onClose();
+        return;
+      }
       onClose();
-      if (note.note_id !== noteId) navigate(`/notes/${note.note_id}${dir}`);
+      navigate(`/notes/${note.note_id}${dir}`);
     },
     [navigate, noteId, onClose],
   );
@@ -860,6 +867,7 @@ export function GraphOverlay({
       if (node.kind === 'note' && node.note) {
         openNote(node.note);
       } else if (node.kind === 'attachment' && node.fileId) {
+        if (!canNavigate()) return;
         onClose();
         navigate(`/files/${encodeURIComponent(node.fileId)}`);
       }
@@ -1052,6 +1060,7 @@ export function GraphOverlay({
                 type="button"
                 role="menuitem"
                 onClick={() => {
+                  if (!canNavigate()) return;
                   const fileId = contextMenu.node.fileId!;
                   setContextMenu(null);
                   onClose();

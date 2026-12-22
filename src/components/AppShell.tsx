@@ -180,6 +180,7 @@ export function AppShell() {
       { key: 'logout', icon: <LogOut size={15} />, label: t('退出登录') },
     ],
     onClick: ({ key }) => {
+      if (!canNavigate()) return;
       if (key === 'admin') navigate('/admin/users');
       if (key === 'settings') navigate('/settings');
       if (key === 'logout') {
@@ -239,7 +240,8 @@ export function AppShell() {
   };
 
   return (
-    <TaskCenterProvider>
+    // 账号变化时整棵工作台重挂载：清掉任务中心等组件内存态，避免跨账号残留。
+    <TaskCenterProvider key={session?.user.user_uuid ?? 'guest'}>
       <div
         className="app-shell"
         style={{ '--side': `${sideWidth.width}px` } as CSSProperties}
