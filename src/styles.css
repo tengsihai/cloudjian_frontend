@@ -1360,6 +1360,7 @@ body.pane-resizing {
 }
 
 .editor-inner {
+  --editor-pad-x: 40px;
   display: flex;
   flex-direction: column;
   max-width: none;
@@ -1367,7 +1368,7 @@ body.pane-resizing {
   height: auto;
   min-height: 100%;
   margin: 0 auto;
-  padding: 24px 40px 28px;
+  padding: 24px var(--editor-pad-x) 28px;
 }
 
 .editor-title {
@@ -3507,14 +3508,15 @@ input[type="checkbox"] {
   min-height: 0;
 }
 
-.editor-main.has-outline {
-  padding-right: 280px;
-}
-
 .editor-main > .editor-scroll {
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+/* 固定大纲时标题与工具栏横跨编辑器全宽，工具栏下方内容为右侧大纲栏让出宽度。 */
+.editor-main.has-outline .editor-sticky ~ * {
+  margin-right: calc(280px - var(--editor-pad-x, 40px) + 16px);
 }
 
 .note-outline-layer {
@@ -3756,7 +3758,8 @@ input[type="checkbox"] {
   }
 
   .editor-inner {
-    padding: 20px 32px 24px;
+    --editor-pad-x: 32px;
+    padding: 20px var(--editor-pad-x) 24px;
   }
 }
 
