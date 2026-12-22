@@ -253,7 +253,8 @@ export function NoteEditor({
   const [backlinksOpen, setBacklinksOpen] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
   const [graphInitialMode, setGraphInitialMode] = useState<GraphMode>('local');
-  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [outlinePinned, setOutlinePinned] = useState(false);
+  const toolbarRef = useRef<HTMLDivElement>(null);
   const [mindMapOpen, setMindMapOpen] = useState(false);
   const [mindMapEdit, setMindMapEdit] = useState<{ doc: MindMapDoc; from: number; to: number } | null>(null);
   const openMindmapRef = useRef<(source?: string, index?: number) => void>(() => {});
@@ -505,18 +506,10 @@ export function NoteEditor({
     return () => window.clearTimeout(id);
   }, [outlineInput, outlineSource]);
   const outlineHeadings = useMemo(() => extractOutlineHeadings(outlineSource), [outlineSource]);
-  const closeOutline = useCallback(() => setOutlineOpen(false), []);
+  const outlineLineCount = useMemo(() => Math.max(1, outlineSource.split('\n').length), [outlineSource]);
   useEffect(() => {
-    if (outlineOpen && outlineHeadings.length === 0) setOutlineOpen(false);
-  }, [outlineOpen, outlineHeadings.length]);
-  const toggleOutline = useCallback(() => {
-    if (outlineOpen) {
-      setOutlineOpen(false);
-      return;
-    }
-    setOutlineSource(outlineInput);
-    setOutlineOpen(true);
-  }, [outlineInput, outlineOpen]);
+    if (outlinePinned && outlineHeadings.length === 0) setOutlinePinned(false);
+  }, [outlinePinned, outlineHeadings.length]);
 
   const previewHtml = useMemo(
     () => (showPreviewHtml ? renderMarkdown(previewText || t('_还没有内容_')) : ''),
@@ -1535,6 +1528,28 @@ export function NoteEditor({
     if (showEdit) moveEditorToHeading(heading.line);
   }
 
+  function jumpToNoteTop() {
+    if (showPreview) {
+      const root = previewRef.current;
+      const preview = root?.parentElement;
+      if (preview && preview.classList.contains('md-preview') && preview.scrollHeight > preview.clientHeight + 1) {
+        preview.scrollTo({ top: 0 });
+      }
+      root?.closest<HTMLElement>('.editor-scroll')?.scrollTo({ top: 0 });
+    }
+    if (showEdit) {
+      const view = viewRef.current;
+      if (view) {
+        view.dispatch({
+          selection: { anchor: 0 },
+          effects: EditorView.scrollIntoView(0, { y: 'start' }),
+        });
+        view.focus();
+      }
+      toolbarRef.current?.closest<HTMLElement>('.editor-scroll')?.scrollTo({ top: 0 });
+    }
+  }
+
   const changeMode = (next: ViewMode) => {
     // 切入分屏时立刻同步当前正文，避免等 200ms 防抖期间显示旧预览或空白。
     if (next === 'split') setPreviewSource(latestRef.current.content);
@@ -1557,7 +1572,8 @@ export function NoteEditor({
 
   return (
     <>
-      <div className="editor-scroll">
+      <div className={`editor-main${outlinePinned && outlineHeadings.length > 0 ? ' has-outline' : ''}`}>
+        <div className="editor-scroll">
         <div className="editor-inner">
           {draft && (
             <div className="draft-bar" style={{ marginBottom: 12 }}>
@@ -1657,7 +1673,7 @@ export function NoteEditor({
             </div>
           )}
 
-          <div className="editor-sticky">
+          <div className="editor-sticky" ref={toolbarRef}>
             <div className="editor-toolbar">
               {canEdit ? (
                 mode === 'preview' ? (
@@ -1848,17 +1864,21 @@ export function NoteEditor({
             </div>
           )}
         </div>
+        </div>
+
+        <NoteOutline
+          headings={outlineHeadings}
+          title={displayTitle.trim() || t('无标题文档')}
+          lineCount={outlineLineCount}
+          pinned={outlinePinned}
+          onPinnedChange={setOutlinePinned}
+          onJump={jumpToOutlineHeading}
+          onJumpTop={jumpToNoteTop}
+          toolbarRef={toolbarRef}
+        />
       </div>
 
       {taskBusy && <TaskBusyOverlay job={taskBusy} message={t('笔记本任务进行中，当前笔记只读')} />}
-
-      <NoteOutline
-        open={outlineOpen}
-        headings={outlineHeadings}
-        onToggle={toggleOutline}
-        onClose={closeOutline}
-        onJump={jumpToOutlineHeading}
-      />
 
       {activeImage && (
         <div
