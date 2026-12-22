@@ -63,6 +63,28 @@ function TreeAddButton({ label, onClick }: { label: string; onClick: () => void 
   );
 }
 
+function TreeToggle({ open, name, onToggle }: { open: boolean; name: string; onToggle: () => void }) {
+  const { t } = useI18n();
+  const label = open ? t('收起笔记本') : t('展开笔记本');
+  return (
+    <Tooltip title={label}>
+      <button
+        type="button"
+        className="tree-caret"
+        aria-label={`${label} · ${name}`}
+        aria-expanded={open}
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggle();
+        }}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+      </button>
+    </Tooltip>
+  );
+}
+
 export function MineTree() {
   const go = useTreeNavigate();
   const { t } = useI18n();
@@ -675,13 +697,27 @@ function SharedDirNode({
   const go = useTreeNavigate();
   const { t } = useI18n();
   const root = share.target_dir ?? '';
+  const rootName = baseName(root);
+  const [open, setOpen] = useState(
+    currentShare === share.share_id && (currentDir === root || currentDir.startsWith(`${root}/`)),
+  );
   const children = useQuery({
     queryKey: ['dirs', 'shared', share.share_id, root],
     queryFn: () => api.getDirs({ scope: 'shared', share_id: share.share_id, path: root }),
-    enabled: true,
+    enabled: open,
   });
 
+  useEffect(() => {
+    if (
+      currentShare === share.share_id &&
+      (currentDir === root || currentDir.startsWith(`${root}/`))
+    ) {
+      setOpen(true);
+    }
+  }, [currentShare, currentDir, root, share.share_id]);
+
   function selectDir() {
+    setOpen(true);
     if (currentShare !== share.share_id || currentDir !== root || !!activeNote) {
       go(`/shared?share=${share.share_id}&dir=${encodeURIComponent(root)}`);
     }
@@ -702,8 +738,9 @@ function SharedDirNode({
           }
         }}
       >
+        <TreeToggle open={open} name={rootName} onToggle={() => setOpen((prev) => !prev)} />
         <Notebook size={14} />
-        <span className="tree-label">{baseName(root)}</span>
+        <span className="tree-label">{rootName}</span>
         {share.owner_name && (
           <span className="tree-owner" title={share.owner_name}>{share.owner_name}</span>
         )}
@@ -712,40 +749,41 @@ function SharedDirNode({
         </span>
         {share.level === 'edit' && (
           <TreeAddButton
-            label={t('在「{name}」下新建笔记', { name: baseName(root) })}
+            label={t('在「{name}」下新建笔记', { name: rootName })}
             onClick={() => requestNewNote({ dir: root, shareId: share.share_id })}
           />
         )}
       </div>
-      {children.data?.items.filter((child) => child.type === 'dir').map((child) =>
-        child.type === 'dir' ? (
-          <SharedChildDir
-            key={child.path}
-            item={child}
-            depth={depth + 1}
-            currentShare={currentShare}
-            currentDir={currentDir}
-            activeNote={activeNote}
-          />
-        ) : (
-          <button
-            key={child.path}
-            type="button"
-            className={`tree-node lq-interactive${activeNote === child.note_id ? ' on' : ''}`}
-            style={{ paddingLeft: 8 + (depth + 1) * 16 }}
-            onClick={() => {
-              if (activeNote === child.note_id) return;
-              go(
-                `/shared/${child.note_id}?share=${child.share_id ?? share.share_id}&dir=${encodeURIComponent(dirName(child.path))}`,
-              );
-            }}
-          >
-            <span className="tree-caret" />
-            <FileText size={14} />
-            <span className="tree-label">{child.title?.trim() || child.name.replace(/\.md$/, '')}</span>
-          </button>
-        ),
-      )}
+      {open &&
+        children.data?.items.filter((child) => child.type === 'dir').map((child) =>
+          child.type === 'dir' ? (
+            <SharedChildDir
+              key={child.path}
+              item={child}
+              depth={depth + 1}
+              currentShare={currentShare}
+              currentDir={currentDir}
+              activeNote={activeNote}
+            />
+          ) : (
+            <button
+              key={child.path}
+              type="button"
+              className={`tree-node lq-interactive${activeNote === child.note_id ? ' on' : ''}`}
+              style={{ paddingLeft: 8 + (depth + 1) * 16 }}
+              onClick={() => {
+                if (activeNote === child.note_id) return;
+                go(
+                  `/shared/${child.note_id}?share=${child.share_id ?? share.share_id}&dir=${encodeURIComponent(dirName(child.path))}`,
+                );
+              }}
+            >
+              <span className="tree-caret" />
+              <FileText size={14} />
+              <span className="tree-label">{child.title?.trim() || child.name.replace(/\.md$/, '')}</span>
+            </button>
+          ),
+        )}
     </>
   );
 }
@@ -766,13 +804,26 @@ function SharedChildDir({
   const go = useTreeNavigate();
   const { t } = useI18n();
   const shareId = item.share_id ?? currentShare;
+  const [open, setOpen] = useState(
+    currentShare === shareId && (currentDir === item.path || currentDir.startsWith(`${item.path}/`)),
+  );
   const children = useQuery({
     queryKey: ['dirs', 'shared', shareId, item.path],
     queryFn: () => api.getDirs({ scope: 'shared', share_id: shareId, path: item.path }),
-    enabled: true,
+    enabled: open,
   });
 
+  useEffect(() => {
+    if (
+      currentShare === shareId &&
+      (currentDir === item.path || currentDir.startsWith(`${item.path}/`))
+    ) {
+      setOpen(true);
+    }
+  }, [currentShare, currentDir, item.path, shareId]);
+
   function selectDir() {
+    setOpen(true);
     if (currentShare !== shareId || currentDir !== item.path || !!activeNote) {
       go(`/shared?share=${shareId}&dir=${encodeURIComponent(item.path)}`);
     }
@@ -792,6 +843,7 @@ function SharedChildDir({
           }
         }}
       >
+        <TreeToggle open={open} name={item.name} onToggle={() => setOpen((prev) => !prev)} />
         <Notebook size={14} />
         <span className="tree-label">{item.name}</span>
         {item.level === 'edit' && (
@@ -801,35 +853,36 @@ function SharedChildDir({
           />
         )}
       </div>
-      {children.data?.items.filter((child) => child.type === 'dir').map((child) =>
-        child.type === 'dir' ? (
-          <SharedChildDir
-            key={child.path}
-            item={child}
-            depth={depth + 1}
-            currentShare={currentShare}
-            currentDir={currentDir}
-            activeNote={activeNote}
-          />
-        ) : (
-          <button
-            key={child.path}
-            type="button"
-            className={`tree-node lq-interactive${activeNote === child.note_id ? ' on' : ''}`}
-            style={{ paddingLeft: 8 + (depth + 1) * 16 }}
-            onClick={() => {
-              if (activeNote === child.note_id) return;
-              go(
-                `/shared/${child.note_id}?share=${child.share_id ?? currentShare}&dir=${encodeURIComponent(dirName(child.path))}`,
-              );
-            }}
-          >
-            <span className="tree-caret" />
-            <FileText size={14} />
-            <span className="tree-label">{child.title?.trim() || child.name.replace(/\.md$/, '')}</span>
-          </button>
-        ),
-      )}
+      {open &&
+        children.data?.items.filter((child) => child.type === 'dir').map((child) =>
+          child.type === 'dir' ? (
+            <SharedChildDir
+              key={child.path}
+              item={child}
+              depth={depth + 1}
+              currentShare={currentShare}
+              currentDir={currentDir}
+              activeNote={activeNote}
+            />
+          ) : (
+            <button
+              key={child.path}
+              type="button"
+              className={`tree-node lq-interactive${activeNote === child.note_id ? ' on' : ''}`}
+              style={{ paddingLeft: 8 + (depth + 1) * 16 }}
+              onClick={() => {
+                if (activeNote === child.note_id) return;
+                go(
+                  `/shared/${child.note_id}?share=${child.share_id ?? currentShare}&dir=${encodeURIComponent(dirName(child.path))}`,
+                );
+              }}
+            >
+              <span className="tree-caret" />
+              <FileText size={14} />
+              <span className="tree-label">{child.title?.trim() || child.name.replace(/\.md$/, '')}</span>
+            </button>
+          ),
+        )}
     </>
   );
 }

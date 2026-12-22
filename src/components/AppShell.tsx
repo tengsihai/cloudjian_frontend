@@ -9,6 +9,7 @@ import { ApiError } from '../lib/errors';
 import { fetchAllIncomingShares } from '../lib/queries';
 import { storageGet, storageSet } from '../lib/storage';
 import { usePaneWidth } from '../lib/usePaneWidth';
+import { useNow } from '../lib/useNow';
 import { formatTime } from '../lib/format';
 import { LANG_LABEL } from '../lib/i18n';
 import type { Theme, UiLang } from '../lib/types';
@@ -43,6 +44,7 @@ export function AppShell() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
+  const now = useNow();
   const [searchOpen, setSearchOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
@@ -386,7 +388,7 @@ export function AppShell() {
               </span>
             </Tooltip>
             <span className="caption" style={{ marginLeft: 6 }}>
-              {formatTime(Date.now(), uiLang)}
+              {formatTime(now, uiLang)}
             </span>
           </div>
         </header>
