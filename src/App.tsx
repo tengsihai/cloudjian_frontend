@@ -6,7 +6,6 @@ import { AdminUsersPage } from './pages/AdminUsersPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ForbiddenPage, NotFoundPage } from './pages/ErrorPages';
 import { FileLinkPage } from './pages/FileLinkPage';
-import { GraphPage } from './pages/GraphPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotesPage } from './pages/NotesPage';
 import { NotebookManagePage } from './pages/NotebookManagePage';
@@ -36,7 +35,6 @@ export const appRoutes: RouteObject[] = [
           { path: '/shared', element: <NotesPage scope="shared" /> },
           { path: '/shared/:noteId', element: <NotesPage scope="shared" /> },
           { path: '/notebooks/manage', element: <NotebookManagePage /> },
-          { path: '/graph', element: <GraphPage /> },
           { path: '/settings', element: <SettingsPage /> },
           {
             element: <RequireAdmin />,
