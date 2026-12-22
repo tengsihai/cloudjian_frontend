@@ -507,7 +507,7 @@ export function NoteEditor({
     return () => window.clearTimeout(id);
   }, [outlineInput, outlineSource]);
   const outlineHeadings = useMemo(
-    () => extractOutlineHeadings(outlineSource).filter((heading) => heading.level <= 3),
+    () => extractOutlineHeadings(outlineSource).filter((heading) => heading.level <= 2),
     [outlineSource],
   );
   const outlineLineCount = useMemo(() => Math.max(1, outlineSource.split('\n').length), [outlineSource]);

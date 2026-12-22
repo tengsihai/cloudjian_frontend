@@ -202,7 +202,7 @@ export function NoteOutline({
     if (mainRect.width === 0 || mainRect.height === 0) return;
     const top = Math.max(8, Math.round(toolbarRect.bottom - mainRect.top + 8));
     const panelTop = Math.max(8, Math.round(toolbarRect.bottom + 8));
-    const panelRight = Math.max(8, Math.round(window.innerWidth - mainRect.right + 50));
+    const panelRight = Math.max(8, Math.round(window.innerWidth - mainRect.right + 42));
     const panelMaxHeight = Math.max(0, Math.floor(mainRect.bottom - panelTop - 16));
     setLayout((prev) =>
       prev.top === top &&
@@ -365,7 +365,7 @@ export function NoteOutline({
             const ratio = Math.min(1, Math.max(0, (heading.line - 1) / Math.max(1, lineCount - 1)));
             const top = 2 + ratio * 96;
             const label = heading.text || t('空标题');
-            const markWidth = Math.min(28, Math.max(6, Math.round(6 + Array.from(label).length * 1.8)));
+            const markWidth = Math.min(20, Math.max(6, Math.round(6 + Array.from(label).length * 1.3)));
             return (
               <button
                 key={`${index}:${heading.level}:${heading.text}`}
