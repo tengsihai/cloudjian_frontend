@@ -1,4 +1,4 @@
-import { request } from './http';
+import { fetchWithTimeout, request, UPLOAD_TIMEOUT_MS } from './http';
 import { localizeVars } from './i18n';
 import type {
   AdminUser,
@@ -349,12 +349,13 @@ export const realApi = {
     await request<null>('DELETE', `/shares/${encodeURIComponent(shareId)}`);
   },
 
-  async search(q: string): Promise<{ items: SearchHit[]; has_more: boolean; total_hint: number }> {
+  async search(q: string, page = 1): Promise<{ items: SearchHit[]; has_more: boolean; total_hint: number }> {
+    const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
     const res = await request<{
       items: SearchHit[];
       has_more: boolean;
       total_hint?: number;
-    }>('GET', '/search', { query: { q, page: 1, page_size: 20 } });
+    }>('GET', '/search', { query: { q, page: safePage, page_size: 20 } });
     return {
       items: res.data.items,
       has_more: res.data.has_more,
@@ -533,11 +534,16 @@ export const realApi = {
   async uploadMockAsset(assetId: string, file: Blob): Promise<{ preview_url: string; etag: string }> {
     const presign = pendingUploads.get(assetId);
     if (!presign) throw new Error('上传地址已失效，请重试');
-    const res = await fetch(presign.upload_url, {
-      method: presign.method,
-      headers: presign.headers,
-      body: file,
-    });
+    const res = await fetchWithTimeout(
+      presign.upload_url,
+      {
+        method: presign.method,
+        headers: presign.headers,
+        body: file,
+      },
+      UPLOAD_TIMEOUT_MS,
+      '上传超时，请稍后重试',
+    );
     if (!res.ok) throw new Error(localizeVars('图片上传失败（{status}）', { status: res.status }));
     return {
       preview_url: URL.createObjectURL(file),

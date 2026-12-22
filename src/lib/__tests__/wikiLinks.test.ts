@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import {
+  backlinks,
+  cleanTarget,
+  outgoingLinks,
+  parseWikiLink,
+  parseWikiLinks,
+  resolveWikiLink,
+} from '../wikiLinks';
+import type { GraphNote } from '../types';
+
+function note(overrides: Partial<GraphNote> = {}): GraphNote {
+  return {
+    note_id: 'n1',
+    title: '设计',
+    slug: 'design',
+    category_path: '工作',
+    tags: [],
+    created_at: 1,
+    updated_at: 1,
+    links: [],
+    files: [],
+    ...overrides,
+  };
+}
+
+describe('wikiLinks', () => {
+  it('parses and deduplicates targets case-insensitively', () => {
+    expect(parseWikiLinks('[[Alpha]] [[alpha|A]] [[Beta#小节|B]] [[  |x]]')).toEqual([
+      'Alpha',
+      'Beta',
+    ]);
+    const many = Array.from({ length: 205 }, (_, index) => `[[t${index}]]`).join(' ');
+    expect(parseWikiLinks(many)).toHaveLength(200);
+  });
+
+  it('parses display labels and cleans anchors', () => {
+    expect(cleanTarget(' 目标 # 标题 ')).toBe('目标');
+    expect(parseWikiLink('目标#节|显示')).toEqual({ target: '目标', label: '显示' });
+    expect(parseWikiLink('目标')).toEqual({ target: '目标', label: '目标' });
+    expect(parseWikiLink(' | 只有显示')).toBeNull();
+  });
+
+  it('resolves links only within the same notebook and prefers the latest note', () => {
+    const old = note({ note_id: 'old', updated_at: 10 });
+    const latest = note({ note_id: 'latest', updated_at: 20 });
+    const otherNotebook = note({ note_id: 'other', category_path: '生活', updated_at: 99 });
+    const notes = [old, latest, otherNotebook];
+
+    expect(resolveWikiLink('设计', notes, '工作')?.note_id).toBe('latest');
+    expect(resolveWikiLink('设计', notes, '生活')?.note_id).toBe('other');
+    expect(resolveWikiLink('工作/design', notes, '工作')?.note_id).toBe('latest');
+    expect(resolveWikiLink('不存在', notes, '工作')).toBeNull();
+  });
+
+  it('computes outgoing links and backlinks', () => {
+    const target = note({ note_id: 'b', title: 'B', slug: 'b', links: [] });
+    const source = note({ note_id: 'a', title: 'A', slug: 'a', links: ['B|目标 B'] });
+    const otherCategory = note({
+      note_id: 'c',
+      title: 'C',
+      slug: 'c',
+      category_path: '生活',
+      links: ['B'],
+    });
+    const notes = [source, target, otherCategory];
+
+    expect(outgoingLinks(source, notes)).toEqual([
+      { target: 'B', label: '目标 B', note: target },
+    ]);
+    expect(backlinks(target, notes).map((item) => item.note_id)).toEqual(['a']);
+  });
+});

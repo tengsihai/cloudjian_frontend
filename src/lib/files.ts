@@ -1,6 +1,7 @@
 import { api } from './api';
 import { mimeForFilename } from './embeds';
 import { ApiError } from './errors';
+import { fetchWithTimeout, UPLOAD_TIMEOUT_MS } from './http';
 import type { FileItem } from './types';
 
 /** 与后端 const.MAX_FILE_BYTES 保持一致。 */
@@ -29,11 +30,16 @@ export async function uploadFile(file: File): Promise<FileItem> {
       local_url: URL.createObjectURL(file),
     });
   }
-  const upload = await fetch(presign.upload_url, {
-    method: presign.method,
-    headers: presign.headers,
-    body: file,
-  });
+  const upload = await fetchWithTimeout(
+    presign.upload_url,
+    {
+      method: presign.method,
+      headers: presign.headers,
+      body: file,
+    },
+    UPLOAD_TIMEOUT_MS,
+    '上传超时，请稍后重试',
+  );
   if (!upload.ok) throw new ApiError(upload.status, '文件上传失败', 'FILE_UPLOAD_FAILED');
   return api.registerFile({
     file_id: presign.file_id,

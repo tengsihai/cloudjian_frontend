@@ -14,6 +14,8 @@ import { clearDirCache, readDirCache, writeDirCache } from '../lib/dirCache';
 import { downloadUrl } from '../lib/format';
 import { canNavigate, requestNewNote } from '../lib/events';
 import { MAX_FILE_SIZE, uploadFile } from '../lib/files';
+import { fetchAllIncomingShares } from '../lib/queries';
+import { storageGet, storageSet } from '../lib/storage';
 import type { DirItem, ShareItem } from '../lib/types';
 import { baseName, dirName, joinPath } from '../lib/paths';
 import { ConfirmDialog } from './Overlays';
@@ -26,8 +28,8 @@ const SORT_KEY = 'cloudjian.sort.notebooks';
 const SORT_DIR_KEY = 'cloudjian.sort.notebooks.dir';
 
 function readSort(): { sort: SortKey; sortDir: SortDir } {
-  const sort = localStorage.getItem(SORT_KEY);
-  const dir = localStorage.getItem(SORT_DIR_KEY);
+  const sort = storageGet(SORT_KEY);
+  const dir = storageGet(SORT_DIR_KEY);
   return {
     sort: sort === 'created' || sort === 'updated' ? sort : 'name',
     sortDir: dir === 'desc' ? 'desc' : 'asc',
@@ -89,8 +91,8 @@ export function MineTree() {
   function changeSort(next: { sort?: SortKey; sortDir?: SortDir }) {
     setSortState((prev) => {
       const value = { ...prev, ...next };
-      localStorage.setItem(SORT_KEY, value.sort);
-      localStorage.setItem(SORT_DIR_KEY, value.sortDir);
+      storageSet(SORT_KEY, value.sort);
+      storageSet(SORT_DIR_KEY, value.sortDir);
       return value;
     });
   }
@@ -598,8 +600,8 @@ export function SharedTree() {
   const currentDir = params.get('dir') ?? '';
   const match = useMatch('/shared/:noteId');
   const shares = useQuery({
-    queryKey: ['shares', 'incoming', 'tree'],
-    queryFn: () => api.getShares({ scope: 'incoming', page_size: 50 }),
+    queryKey: ['shares', 'incoming', 'all'],
+    queryFn: fetchAllIncomingShares,
   });
 
   if (shares.isLoading) {
@@ -610,7 +612,7 @@ export function SharedTree() {
     );
   }
 
-  const items = shares.data?.items ?? [];
+  const items = shares.data ?? [];
   if (items.length === 0) {
     return <div className="tree" />;
   }

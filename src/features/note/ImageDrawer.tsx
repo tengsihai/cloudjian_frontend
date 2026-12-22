@@ -9,6 +9,7 @@ import {
   uploadImage,
 } from '../../lib/assets';
 import { formatBytes, formatDateTime } from '../../lib/format';
+import { storageRead, storageSet } from '../../lib/storage';
 import type { AssetItem } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
@@ -79,13 +80,9 @@ export function ImageDrawer({
     }
     if (canEdit && !isOwner) {
       const hintKey = 'cloudjian.image.ownerStorageHint';
-      try {
-        if (!sessionStorage.getItem(hintKey)) {
-          sessionStorage.setItem(hintKey, '1');
-          toast(t('图片存储计入笔记所有者'));
-        }
-      } catch {
-        // sessionStorage 不可用时静默跳过
+      const stored = storageRead(hintKey, 'session');
+      if (stored.ok && !stored.value && storageSet(hintKey, '1', 'session')) {
+        toast(t('图片存储计入笔记所有者'));
       }
     }
     setUploading(true);

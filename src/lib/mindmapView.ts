@@ -10,6 +10,7 @@ import {
   type MindMapDoc,
 } from './mindmap';
 
+// eslint-disable-next-line react-hooks/rules-of-hooks -- simple-mind-map 的插件注册 API，不是 React Hook
 MindMap.usePlugin(Drag).usePlugin(KeyboardNavigation).usePlugin(Search);
 
 /** 与云笺视觉一致的内置风格；只覆盖差异字段，其余继承 simple-mind-map 默认主题。 */

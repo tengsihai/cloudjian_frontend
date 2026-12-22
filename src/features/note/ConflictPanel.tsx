@@ -4,9 +4,9 @@ import { ConfirmDialog } from '../../components/Overlays';
 import { Button } from '../../ui';
 import { useI18n } from '../../app/useI18n';
 
-type Decision = 'pending' | 'accept' | 'reject';
+export type Decision = 'pending' | 'accept' | 'reject';
 
-type DiffHunk = {
+export type DiffHunk = {
   id: number;
   /** 我的版本中的行范围（0-based，[mineStart, mineEnd)）。 */
   mineStart: number;
@@ -18,14 +18,14 @@ type DiffHunk = {
   serverLines: string[];
 };
 
-type LineDiff = {
+export type LineDiff = {
   hunks: DiffHunk[];
   mineChanged: Set<number>;
   serverChanged: Set<number>;
 };
 
 /** 行级 LCS 差异；超大文本退化为单一差异块，避免阻塞渲染。 */
-function computeLineDiff(mineText: string, serverText: string): LineDiff {
+export function computeLineDiff(mineText: string, serverText: string): LineDiff {
   const mineAll = mineText.split('\n');
   const serverAll = serverText.split('\n');
   let prefix = 0;
@@ -173,7 +173,7 @@ function locateHunkStarts(lines: string[], hunks: DiffHunk[], decisions: Decisio
 }
 
 /** 按差异块决策更新合并文本（best-effort：手动改写后找不到原块则不改文本）。 */
-function applyDecision(
+export function applyDecision(
   mergedText: string,
   hunks: DiffHunk[],
   decisions: Decision[],

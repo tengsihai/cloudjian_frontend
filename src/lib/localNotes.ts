@@ -1,5 +1,7 @@
 /** 尚未写入后端的新笔记草稿，只存在浏览器本地。 */
 
+import { storageEntries, storageGet, storageRemove, storageSet } from './storage';
+
 export interface LocalNewNote {
   note_id: string;
   category_path: string;
@@ -55,7 +57,7 @@ export function createLocalNote(userUuid: string, categoryPath: string, shareId:
 
 export function readLocalNote(userUuid: string, noteId: string): LocalNewNote | null {
   try {
-    const raw = localStorage.getItem(storageKey(userUuid, noteId));
+    const raw = storageGet(storageKey(userUuid, noteId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as LocalNewNote;
     return parsed && parsed.note_id === noteId ? parsed : null;
@@ -65,39 +67,29 @@ export function readLocalNote(userUuid: string, noteId: string): LocalNewNote | 
 }
 
 export function writeLocalNote(userUuid: string, draft: LocalNewNote): void {
-  try {
-    localStorage.setItem(storageKey(userUuid, draft.note_id), JSON.stringify({ ...draft, updated_at: Date.now() }));
-  } catch {
-    // 本地缓存写满或隐私模式：不阻断编辑，后端保存仍会尝试。
-  }
+  // 本地缓存写满或隐私模式：不阻断编辑，后端保存仍会尝试。
+  storageSet(storageKey(userUuid, draft.note_id), JSON.stringify({ ...draft, updated_at: Date.now() }));
 }
 
 export function removeLocalNote(userUuid: string, noteId: string): void {
-  try {
-    localStorage.removeItem(storageKey(userUuid, noteId));
-  } catch {
-    // ignore
-  }
+  storageRemove(storageKey(userUuid, noteId));
 }
 
 export function listLocalNotes(userUuid: string): LocalNewNote[] {
   const drafts: LocalNewNote[] = [];
   const prefix = `${KEY_PREFIX}${userScope(userUuid)}.`;
-  try {
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (!key?.startsWith(prefix)) continue;
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
+  for (const [key, raw] of storageEntries()) {
+    if (!key.startsWith(prefix)) continue;
+    try {
       const parsed = JSON.parse(raw) as LocalNewNote;
       if (!parsed?.note_id?.startsWith('local-')) continue;
       // 只读取严格属于当前账号命名空间的键，忽略旧版全局草稿与异常键。
       if (key !== storageKey(userUuid, parsed.note_id)) continue;
       if (!parsed.title.trim() && !parsed.content.trim()) continue;
       drafts.push(parsed);
+    } catch {
+      // 忽略损坏的草稿项，不影响其余草稿恢复。
     }
-  } catch {
-    return drafts;
   }
   return drafts.sort((a, b) => b.updated_at - a.updated_at);
 }

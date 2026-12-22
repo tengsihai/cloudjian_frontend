@@ -1999,6 +1999,32 @@ Object.assign(ja, {
   '复制代码': 'コードをコピー',
 } as Dict);
 
+Object.assign(en, {
+  '加载更多': 'Load more',
+  '加载更多结果': 'Load more results',
+  '请求超时，请稍后重试': 'Request timed out. Please try again.',
+  '上传超时，请稍后重试': 'Upload timed out. Please try again.',
+  '页面出错了': 'Something went wrong',
+  '页面渲染时发生异常，可以重试，或复制诊断信息反馈给管理员。':
+    'Something went wrong while rendering this page. Try again or copy the diagnostics for an administrator.',
+  '复制诊断信息': 'Copy diagnostics',
+  '已复制诊断信息': 'Diagnostics copied',
+  '复制失败，请手动选择上方错误信息': 'Copy failed. Select the error details above manually.',
+} as Dict);
+
+Object.assign(ja, {
+  '加载更多': 'さらに読み込む',
+  '加载更多结果': '検索結果をさらに読み込む',
+  '请求超时，请稍后重试': 'リクエストがタイムアウトしました。後でもう一度お試しください。',
+  '上传超时，请稍后重试': 'アップロードがタイムアウトしました。後でもう一度お試しください。',
+  '页面出错了': 'ページでエラーが発生しました',
+  '页面渲染时发生异常，可以重试，或复制诊断信息反馈给管理员。':
+    'ページの表示中にエラーが発生しました。再試行するか、診断情報をコピーして管理者に共有してください。',
+  '复制诊断信息': '診断情報をコピー',
+  '已复制诊断信息': '診断情報をコピーしました',
+  '复制失败，请手动选择上方错误信息': 'コピーに失敗しました。上のエラー情報を手動で選択してください。',
+} as Dict);
+
 let activeLang: UiLang = 'zh-CN';
 
 /** 供 React 之外的工具函数（errorText 等）按当前界面语言取文案。 */

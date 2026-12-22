@@ -27,6 +27,7 @@
 - Markdown 渲染：marked、highlight.js、KaTeX、Mermaid、simple-mind-map、DOMPurify
 - 认证：amazon-cognito-identity-js（SRP）
 - UI：`src/ui/` 原语封装 `vitrea-ui`，图标 `lucide-react`
+- 测试与静态检查：Vitest + Testing Library（jsdom）、ESLint + typescript-eslint + react-hooks
 - 构建环境：Node.js 24（CI 与发布流水线）
 
 ## 目录
@@ -45,6 +46,8 @@ cloudjian_frontend/
 ├── public/           # favicon 等静态资源
 ├── .env.example      # 本地连真实环境的环境变量示例
 ├── .github/workflows/# ci.yml（PR 校验）、deploy.yml（发布）
+├── eslint.config.js  # ESLint flat config（含 react-hooks）
+├── vitest.config.ts  # Vitest（jsdom）
 ├── vite.config.ts    # base: '/web/'（硬要求）
 └── package.json
 ```
@@ -69,7 +72,8 @@ cloudjian_frontend/
 
 - 页面统一从 `src/lib/api.ts` 导入 `api`；`ApiClient` 类型由 `mockApi` 推导，`src/lib/realApi.ts` 与 `src/lib/mock.ts` 必须保持相同的方法签名。
 - `src/lib/config.ts`：设置 `VITE_API_URL` 时走 `realApi`，否则走 localStorage 的 mock 数据；`VITE_USER_POOL_ID` + `VITE_CLIENT_ID` 齐全时走 Cognito SRP，否则走演示账号。
-- `src/lib/http.ts`：解包 `{statuscode, body}` 信封并返回 `ETag`；附加 `Authorization: Bearer <AccessToken>`；401 先尝试恢复会话并重试一次，仍 401 跳登录；428 跳改密页。
+- `src/lib/http.ts`：解包 `{statuscode, body}` 信封并返回 `ETag`；附加 `Authorization: Bearer <AccessToken>`；401 先尝试恢复会话并重试一次，仍 401 跳登录；428 跳改密页；普通请求 30 秒超时（含读取响应正文），S3 直传 10 分钟超时。
+- 本地存储统一经 `src/lib/storage.ts` 容错访问，存储被禁用时页面降级运行；根路由 `errorElement` 提供渲染异常重试与诊断信息复制。
 - 只使用 AccessToken（`token_use=access`）；客户端自动续期，登录态多标签页同步。
 - 业务语义：`412` 进入三栏冲突合并面板，`202` 进入任务中心，`403` 展示服务端 `error_message`。
 - 本地 mock 演示账号（密码均为 `demo`）：`zhang.wei`（admin）、`li.na` / `wang.bo`（user）、`newbie`（需首次改密）。
@@ -84,6 +88,8 @@ cloudjian_frontend/
 ```bash
 npm ci
 npm run dev        # http://localhost:5173
+npm run lint       # eslint .
+npm run test       # vitest run
 npm run typecheck  # tsc --noEmit
 npm run build      # tsc --noEmit && vite build
 ```
@@ -102,7 +108,7 @@ API Stage 固定为 `dev`（接口基址的一部分，与分支/环境名无关
 
 | 工作流 | 触发 | 做什么 | 凭证 |
 |-|-|-|-|
-| `ci.yml` | PR → `release`、push `release` | Node 24：`npm ci` + `npm run typecheck` + `npm run build` | 无 |
+| `ci.yml` | PR → `release`、push `release` | Node 24：`npm ci` + `npm run lint` + `npm run test` + `npm run typecheck` + `npm run build` | 无 |
 | `deploy.yml` | push `release` | 校验合并来源 → OIDC → 读 SSM → 构建 → `s3 sync` → 失效 CDN → 线上探测 → 写发布记录 | `environment: release` |
 
 分支模型：`feat/*` → PR 到 `release`（合并即上线）→ PR `release` → `main`（只归档）。禁止直推 `release`；`cloudjian_docs` 是接口与页面行为的唯一真源，涉及页面/交互变更需先有文档 PR。

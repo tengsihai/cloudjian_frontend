@@ -248,12 +248,11 @@ function reconcileChildren(
       continue;
     }
 
-    let match: OldEntry | null = null;
     const tryEntry = (entry: OldEntry | undefined) => {
       if (!entry || entry.used || entry.key === null) return null;
       return compatibleNodes(entry.morphTarget, newNode) ? entry : null;
     };
-    match = tryEntry(oldEntries[index]);
+    let match: OldEntry | null = tryEntry(oldEntries[index]);
     if (!match) {
       for (const entry of oldEntries) {
         match = tryEntry(entry);

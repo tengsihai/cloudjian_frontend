@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { api } from '../lib/api';
 import { setActiveLang } from '../lib/i18n';
+import { storageGet, storageSet } from '../lib/storage';
 import type { Profile, ProfileDetail, Theme, UiLang } from '../lib/types';
 import { useAuth } from './AuthContext';
 
@@ -44,7 +45,7 @@ interface PreferencesContextValue {
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 
 function readStoredTheme(): Theme {
-  const stored = localStorage.getItem(THEME_KEY);
+  const stored = storageGet(THEME_KEY);
   return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
 }
 
@@ -75,7 +76,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const profileEtagRef = useRef<string | null>(null);
 
   const applyTheme = useCallback((theme: Theme) => {
-    localStorage.setItem(THEME_KEY, theme);
+    storageSet(THEME_KEY, theme);
     setPreviewTheme(theme);
   }, []);
 
@@ -92,7 +93,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     setPreviewLang(null);
     setPreviewTheme(null);
     document.documentElement.lang = next.ui_lang;
-    localStorage.setItem(THEME_KEY, next.theme);
+    storageSet(THEME_KEY, next.theme);
     return next;
   }, []);
 
@@ -151,7 +152,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       setProfile(next);
       // 落库成功后以服务端值为准，撤掉即时预览
       if (patch.theme) {
-        localStorage.setItem(THEME_KEY, next.theme);
+        storageSet(THEME_KEY, next.theme);
         setPreviewTheme(null);
       }
       if (patch.ui_lang) {
