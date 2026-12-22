@@ -55,13 +55,15 @@ export function VersionDrawer({
   });
 
   const rollback = useMutation({
-    mutationFn: (ts: number) => api.rollbackVersion(noteId, ts),
+    mutationFn: async (target: { ts: number; content: string }) => {
+      const result = await api.rollbackVersion(noteId, target.ts);
+      return { ...result, content: target.content };
+    },
     onSuccess: async (result) => {
-      const version = compareTs === null ? null : detail.data;
       toast(t('已回滚到所选版本，当前内容已先保存为新版本'));
       setRollbackTs(null);
       setCompareTs(null);
-      onRestored(version?.content ?? currentContent, result.etag);
+      onRestored(result.content, result.etag);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['versions', noteId] }),
         // 回滚后服务端正文与 ETag 已变，同步详情缓存，避免离开再回来沿用旧 ETag
@@ -106,7 +108,12 @@ export function VersionDrawer({
                 </Button>
               )}
               {canEdit && (
-                <Button type="button" variant="primary" onClick={() => setRollbackTs(current.ts)}>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={!detail.data || detail.data.ts !== current.ts}
+                  onClick={() => setRollbackTs(current.ts)}
+                >
                   {t('回滚到此版本')}
                 </Button>
               )}
@@ -172,7 +179,10 @@ export function VersionDrawer({
         confirmText={t('回滚')}
         busy={rollback.isPending}
         onClose={() => setRollbackTs(null)}
-        onConfirm={() => rollbackTs !== null && rollback.mutate(rollbackTs)}
+        onConfirm={() => {
+          if (rollbackTs === null || !detail.data || detail.data.ts !== rollbackTs) return;
+          rollback.mutate({ ts: rollbackTs, content: detail.data.content });
+        }}
       />
       <ConfirmDialog
         open={deleteTs !== null}

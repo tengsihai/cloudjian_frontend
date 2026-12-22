@@ -36,6 +36,7 @@ import { formatDateTime, downloadUrl, titleFromMarkdown } from '../../lib/format
 import { clampImageWidth, parseImageSrc, replaceImageWidthInMarkdown, rewriteImageMarkdownWidth } from '../../lib/imageSize';
 import { extractOutlineHeadings, renderMarkdown, type OutlineHeading } from '../../lib/markdown';
 import { patchPreviewHtml } from '../../lib/previewPatch';
+import { syncNoteCachesAfterSave } from '../../lib/noteCache';
 import { hydrateMermaid } from '../../lib/mermaid';
 import { backlinks, resolveWikiLink } from '../../lib/wikiLinks';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
@@ -54,6 +55,7 @@ import { NOTEBOOK_SCOPE_JOB_TYPES, useTaskBusy, useTaskCenter } from '../../app/
 import { TaskBusyOverlay } from '../../components/TaskBusyOverlay';
 import { ConfirmDialog, Modal } from '../../components/Overlays';
 import { ConflictPanel } from './ConflictPanel';
+import { describeSaveStatus } from './saveStatus';
 import { DocStats } from './DocStats';
 import { EditorToolbar } from './EditorToolbar';
 import { FileDrawer } from './FileDrawer';
@@ -274,6 +276,11 @@ export function NoteEditor({
   const [deleting, setDeleting] = useState(false);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  // 保存串行守卫：state 更新是异步的，并发调用需要同步 ref 拦住第二个 PUT。
+  const savingRef = useRef(false);
+  const saveInFlightRef = useRef<Promise<boolean> | null>(null);
+  const etagRef = useRef<string | null>(etag);
+  etagRef.current = etag;
 
   // 保存是异步的：响应回来时若用户已继续输入，不能用旧快照覆盖编辑器。
   const latestRef = useRef({ title: '', content: '', tags: [] as string[] });
@@ -801,7 +808,7 @@ export function NoteEditor({
   }
 
   async function deleteImageReference(src: string, assetId: string | null) {
-    if (!isOwner || !canEdit || imageBusy) return;
+    if (!isOwner || !canEdit || imageBusy || conflict) return;
     const next = removeImageReference(content, src);
     if (next === content) {
       toast(t('没有找到图片引用'), 'error');
@@ -813,12 +820,20 @@ export function NoteEditor({
     setDirty(true);
     try {
       if (etag) {
+        // 自动保存在途时先等它结束并拿到最新 ETag，避免并发 PUT 用旧 ETag 误报 412。
+        const pending = saveInFlightRef.current;
+        if (pending) {
+          const finished = await pending;
+          if (!finished) return;
+        }
+        const latestEtag = etagRef.current;
+        if (!latestEtag) return;
         const ok = await commit(
           {
             title: documentTitle(next),
             content: next,
             tags,
-            etag,
+            etag: latestEtag,
           },
           true,
         );
@@ -924,70 +939,96 @@ export function NoteEditor({
     },
     manual = false,
   ): Promise<boolean> {
+    // 同一时刻只允许一个 PUT，避免并发请求携带同一旧 ETag 后触发误报 412。
+    if (savingRef.current) return false;
+    savingRef.current = true;
     setSaving(true);
     setSaveError(null);
-    try {
-      const result = await api.saveNote(noteId, input);
-      // 保存期间又输入了新内容时，不能把旧快照写回编辑器（会吞字、顶回光标）；
-      // 此时保留最新内容并继续标脏，等下一次保存。
-      const latest = latestRef.current;
-      const unchanged =
-        latest.content === input.content &&
-        latest.title === input.title.trim() &&
-        latest.tags.join('\u0000') === input.tags.join('\u0000');
-      setEtag(result.etag);
-      setUpdatedAt(result.updated_at);
-      setVersion(result.version);
-      if (unchanged) {
-        setTitle(input.title);
-        setContent(input.content);
-        setTags(input.tags);
-        setDirty(false);
-        setDraft(null);
-        storageRemove(draftKey);
-      }
-      // 保存成功后必须同步笔记详情缓存，否则离开再回来会命中旧的 ETag，下次保存误报 412
-      queryClient.setQueryData<LoadedNote>(['note', noteId], (prev) =>
-        prev
-          ? {
-              ...prev,
-              title: input.title,
-              content: input.content,
-              tags: input.tags,
-              version: result.version,
-              updated_at: result.updated_at,
-              etag: result.etag,
-            }
-          : prev,
-      );
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['notes'] }),
-        queryClient.invalidateQueries({ queryKey: ['dirs'] }),
-        queryClient.invalidateQueries({ queryKey: ['versions', noteId] }),
-        queryClient.invalidateQueries({ queryKey: ['graph'] }),
-      ]);
-      return true;
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 412) {
-        try {
-          await refetchServer();
-        } catch (refreshErr) {
-          const failure = toSaveFailure(refreshErr);
-          setSaveError(failure);
-          persistDraftNow();
-          if (manual) toast(t('保存失败：{msg}', { msg: failure.message }), 'error');
+    const run = (async (): Promise<boolean> => {
+      try {
+        const result = await api.saveNote(noteId, input);
+        etagRef.current = result.etag;
+        // 保存期间又输入了新内容时，不能把旧快照写回编辑器（会吞字、顶回光标）；
+        // 此时保留最新内容并继续标脏，等下一次保存。
+        const latest = latestRef.current;
+        const unchanged =
+          latest.content === input.content &&
+          latest.title === input.title.trim() &&
+          latest.tags.join('\u0000') === input.tags.join('\u0000');
+        setEtag(result.etag);
+        setUpdatedAt(result.updated_at);
+        setVersion(result.version);
+        if (unchanged) {
+          setTitle(input.title);
+          setContent(input.content);
+          setTags(input.tags);
+          setDirty(false);
+          setDraft(null);
+          storageRemove(draftKey);
         }
+        // 保存成功后必须同步笔记详情缓存，否则离开再回来会命中旧的 ETag，下次保存误报 412
+        queryClient.setQueryData<LoadedNote>(['note', noteId], (prev) =>
+          prev
+            ? {
+                ...prev,
+                title: input.title,
+                content: input.content,
+                tags: input.tags,
+                version: result.version,
+                updated_at: result.updated_at,
+                etag: result.etag,
+              }
+            : prev,
+        );
+        // 列表 / 目录 / 图谱增量更新，避免每次自动保存都全量重取接口；
+        // 只有正文里的双链或附件引用变化时才刷新全量图谱。
+        const { graphLinksChanged } = syncNoteCachesAfterSave(queryClient, noteId, {
+          title: input.title,
+          content: input.content,
+          tags: input.tags,
+          version: result.version,
+          updated_at: result.updated_at,
+        });
+        // 版本列表只在版本抽屉打开时处于 active，默认不会产生网络请求。
+        void queryClient.invalidateQueries({ queryKey: ['versions', noteId] });
+        if (graphLinksChanged) {
+          void queryClient.invalidateQueries({ queryKey: ['graph'] });
+        }
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 412) {
+          try {
+            await refetchServer();
+          } catch (refreshErr) {
+            const failure = toSaveFailure(refreshErr);
+            setSaveError(failure);
+            persistDraftNow();
+            if (manual) toast(t('保存失败：{msg}', { msg: failure.message }), 'error');
+          }
+          return false;
+        }
+        const failure = toSaveFailure(err);
+        // 409 资源忙时暂缓自动保存（saveNow 按 status 判断）；其他失败保留草稿，
+        // 下次输入 / 网络恢复 / 手动重试继续保存。413 内容不丢且不标记已保存。
+        setSaveError(failure);
+        persistDraftNow();
+        if (manual) toast(t('保存失败：{msg}', { msg: failure.message }), 'error');
         return false;
       }
-      const failure = toSaveFailure(err);
-      // 409 资源忙时暂缓自动保存（saveNow 按 status 判断）；其他失败保留草稿，
-      // 下次输入 / 网络恢复 / 手动重试继续保存。413 内容不丢且不标记已保存。
-      setSaveError(failure);
-      persistDraftNow();
-      if (manual) toast(t('保存失败：{msg}', { msg: failure.message }), 'error');
-      return false;
+    })();
+    const task = (async (): Promise<boolean> => {
+      try {
+        return await run;
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
+      }
+    })();
+    saveInFlightRef.current = task;
+    try {
+      return await task;
     } finally {
-      setSaving(false);
+      if (saveInFlightRef.current === task) saveInFlightRef.current = null;
     }
   }
 
@@ -1039,7 +1080,7 @@ export function NoteEditor({
   }
 
   async function saveLocal(manual = false): Promise<boolean> {
-    if (!localMeta || saving || localConvertedRef.current === noteId) return false;
+    if (!localMeta || savingRef.current || localConvertedRef.current === noteId) return false;
     const nextTitle = (titleDraft ?? title).trim();
     persistLocalDraft();
     // 没有标题：只留在本地，不创建后端笔记。
@@ -1048,6 +1089,7 @@ export function NoteEditor({
       setSaveError(null);
       return true;
     }
+    savingRef.current = true;
     setSaving(true);
     setSaveError(null);
     const snapshot = latestRef.current;
@@ -1131,12 +1173,13 @@ export function NoteEditor({
       if (manual) toast(t('保存失败：{msg}', { msg: failure.message }), 'error');
       return false;
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
 
   async function saveNow(options: { manual?: boolean } = {}): Promise<boolean> {
-    if (saving) return false;
+    if (savingRef.current) return false;
     if (conflict) return false;
     // 409 暂缓自动保存；手动保存 / 重试仍允许立即试探。
     if (!options.manual && saveError?.status === 409) return false;
@@ -1592,14 +1635,16 @@ export function NoteEditor({
   // 正在输入标题时以输入值为准，避免每次按键都被正文推导结果覆盖光标。
   const displayTitle = titleDraft ?? derivedTitle;
   const titleEditable = canEdit && mode !== 'preview';
-  const saveState = saveError
-    ? t('保存失败')
-    : saving || dirty
-      ? t('自动保存中…')
-      : isLocalNew
-        ? t('已保存到本地')
-        : t('已保存');
-  const saveClass = saveError ? 'error' : saving || dirty ? 'saving' : 'saved';
+  const {
+    text: saveState,
+    className: saveClass,
+  } = describeSaveStatus({
+    saveErrorStatus: saveError?.status ?? null,
+    saving,
+    dirty,
+    isLocalNew,
+    t,
+  });
 
   return (
     <>

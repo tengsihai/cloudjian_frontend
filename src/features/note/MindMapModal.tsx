@@ -37,13 +37,25 @@ export function MindMapModal({
   const [map, setMap] = useState<MindMap | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const mapRef = useRef<MindMap | null>(null);
+  const wasOpenRef = useRef(false);
+  const appliedInitialRef = useRef<MindMapDoc | null>(null);
 
   useEffect(() => {
     if (!open) {
+      wasOpenRef.current = false;
       setReady(false);
       return undefined;
     }
-    if (initialDoc) docRef.current = initialDoc;
+    const freshOpen = !wasOpenRef.current;
+    const initialChanged = initialDoc !== appliedInitialRef.current;
+    if (freshOpen || initialChanged) {
+      const nextDoc = initialDoc ?? createDefaultMindMap(t('中心主题'), t('分支'), t('子节点'));
+      docRef.current = nextDoc;
+      appliedInitialRef.current = initialDoc;
+      setLayout(nextDoc.layout);
+      setTheme(nextDoc.theme);
+    }
+    wasOpenRef.current = true;
     const initial = docRef.current;
     if (!container || !initial) return undefined;
 
