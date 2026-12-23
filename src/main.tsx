@@ -8,6 +8,7 @@ import { appRoutes } from './App';
 import { AuthProvider } from './app/AuthContext';
 import { PreferencesProvider, usePreferences } from './app/PreferencesContext';
 import { ToastProvider } from './app/ToastContext';
+import { cleanupLegacyDrafts } from './lib/localNotes';
 // 完整字体包含 COLR/CPAL 表；拆分后的 unicode-range 子集只有 SVG 表，Windows 浏览器会显示空白 / 方框。
 import '@fontsource/noto-color-emoji/emoji-400.css';
 import 'katex/dist/katex.min.css';
@@ -45,6 +46,9 @@ const queryClient = new QueryClient({
 });
 
 const router = createBrowserRouter(appRoutes);
+
+// 一次性清理按账号隔离前遗留的全局草稿键，避免旧数据永久占用 localStorage。
+cleanupLegacyDrafts();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  cleanupLegacyDrafts,
   createLocalNote,
   draftStorageKey,
   listLocalNotes,
@@ -49,6 +50,24 @@ describe('localNotes', () => {
     expect(listLocalNotes('u-1')).toEqual([]);
   });
 
+  it('cleans up legacy global drafts while keeping account-scoped keys', () => {
+    const draft = createLocalNote('u-1', '工作', null);
+    const newKey = `cloudjian.newnote.u-1.${draft.note_id}`;
+    const oldKey = draftStorageKey('u-1', 'n-1');
+    window.localStorage.setItem('cloudjian.newnote.local-old', JSON.stringify({ ...draft, note_id: 'local-old' }));
+    window.localStorage.setItem('cloudjian.draft.n-1', '{"title":"旧草稿"}');
+    window.localStorage.setItem(oldKey, '{"title":"新草稿"}');
+    window.localStorage.setItem('cloudjian.search.recent', '["旧搜索"]');
+
+    cleanupLegacyDrafts();
+
+    expect(window.localStorage.getItem('cloudjian.newnote.local-old')).toBeNull();
+    expect(window.localStorage.getItem('cloudjian.draft.n-1')).toBeNull();
+    expect(window.localStorage.getItem(oldKey)).toBe('{"title":"新草稿"}');
+    expect(window.localStorage.getItem(newKey)).not.toBeNull();
+    expect(window.localStorage.getItem('cloudjian.search.recent')).toBe('["旧搜索"]');
+  });
+
   it('does not throw when localStorage is blocked', () => {
     Object.defineProperty(window, 'localStorage', {
       configurable: true,
@@ -61,5 +80,6 @@ describe('localNotes', () => {
     expect(() => writeLocalNote('u-1', createLocalNote('u-2', '工作', null))).not.toThrow();
     expect(listLocalNotes('u-1')).toEqual([]);
     expect(() => removeLocalNote('u-1', 'local-missing')).not.toThrow();
+    expect(() => cleanupLegacyDrafts()).not.toThrow();
   });
 });

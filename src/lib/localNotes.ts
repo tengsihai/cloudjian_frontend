@@ -14,6 +14,7 @@ export interface LocalNewNote {
 }
 
 const KEY_PREFIX = 'cloudjian.newnote.';
+const DRAFT_PREFIX = 'cloudjian.draft.';
 
 export function isLocalNoteId(noteId: string): boolean {
   return noteId.startsWith('local-');
@@ -29,7 +30,24 @@ function storageKey(userUuid: string, noteId: string): string {
 
 /** 已有笔记的本地未保存草稿键：按登录账号隔离，切换账号后不会读到上一账号的草稿。 */
 export function draftStorageKey(userUuid: string, noteId: string): string {
-  return `cloudjian.draft.${userScope(userUuid)}.${noteId}`;
+  return `${DRAFT_PREFIX}${userScope(userUuid)}.${noteId}`;
+}
+
+/**
+ * 清理按账号隔离前遗留的全局草稿键（新代码不再读取，避免旧数据永久占用 localStorage）：
+ * 旧新笔记草稿 `cloudjian.newnote.<local_id>`、旧已有笔记草稿 `cloudjian.draft.<note_id>`。
+ * 新格式键都带账号段，剩余部分必含 `.` 分隔符，据此区分。
+ */
+export function cleanupLegacyDrafts(): void {
+  for (const [key] of storageEntries()) {
+    if (key.startsWith(KEY_PREFIX)) {
+      const rest = key.slice(KEY_PREFIX.length);
+      if (rest.startsWith('local-') && !rest.includes('.')) storageRemove(key);
+    } else if (key.startsWith(DRAFT_PREFIX)) {
+      const rest = key.slice(DRAFT_PREFIX.length);
+      if (rest && !rest.includes('.')) storageRemove(key);
+    }
+  }
 }
 
 function newLocalId(): string {

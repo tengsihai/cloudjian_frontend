@@ -2,6 +2,8 @@ import { api } from './api';
 import type { ShareItem } from './types';
 
 const SHARES_PAGE_SIZE = 100;
+/** 防御后端异常（has_more 恒为 true）导致无限翻页：最多拉 50 页（5000 条）。 */
+const SHARES_MAX_PAGES = 50;
 
 export interface FetchAllSharesParams {
   scope?: 'incoming' | 'outgoing';
@@ -16,7 +18,7 @@ export interface FetchAllSharesParams {
  */
 export async function fetchAllShares(params: FetchAllSharesParams = {}): Promise<ShareItem[]> {
   const items: ShareItem[] = [];
-  for (let page = 1; ; page += 1) {
+  for (let page = 1; page <= SHARES_MAX_PAGES; page += 1) {
     const result = await api.getShares({ ...params, page, page_size: SHARES_PAGE_SIZE });
     items.push(...result.items);
     if (!result.has_more || result.items.length === 0) break;
