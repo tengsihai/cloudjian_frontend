@@ -297,7 +297,7 @@ export function NoteEditor({
 
   const noteQuery = useQuery({
     queryKey: ['note', noteId],
-    queryFn: () => api.getNote(noteId),
+    queryFn: ({ signal }) => api.getNote(noteId, { signal }),
     retry: false,
     enabled: !isLocalNew,
   });
@@ -491,7 +491,7 @@ export function NoteEditor({
 
   const graphQuery = useQuery({
     queryKey: ['graph'],
-    queryFn: () => api.getGraph(),
+    queryFn: ({ signal }) => api.getGraph({ signal }),
     staleTime: 30_000,
   });
   const graphNotes = graphQuery.data?.notes ?? [];
@@ -510,7 +510,12 @@ export function NoteEditor({
     void (async () => {
       let notes = queryClient.getQueryData<{ notes: typeof graphNotes }>(['graph'])?.notes;
       if (!notes) {
-        notes = (await queryClient.fetchQuery({ queryKey: ['graph'], queryFn: () => api.getGraph() })).notes;
+        notes = (
+          await queryClient.fetchQuery({
+            queryKey: ['graph'],
+            queryFn: ({ signal }) => api.getGraph({ signal }),
+          })
+        ).notes;
       }
       // 双链只在当前笔记所在笔记本内解析，不能跨笔记本引用。
       const found = resolveWikiLink(target, notes, currentCategory);

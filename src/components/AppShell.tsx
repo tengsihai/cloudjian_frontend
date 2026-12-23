@@ -91,7 +91,7 @@ export function AppShell() {
   const currentShare = treeParams.get('share') ?? '';
   const incomingShares = useQuery({
     queryKey: ['shares', 'incoming', 'all'],
-    queryFn: fetchAllIncomingShares,
+    queryFn: ({ signal }) => fetchAllIncomingShares({ signal }),
     enabled: section === 'shared',
   });
   const currentShareItem = incomingShares.data?.find((item) => item.share_id === currentShare);

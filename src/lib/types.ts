@@ -9,6 +9,11 @@ export type ListSort = 'updated' | 'created' | 'title';
 /** 公开分享链接的有效期。 */
 export type ShareDuration = '24h' | '7d' | '30d' | 'never';
 
+/** API 调用的可选参数：signal 用于取消在途请求（React Query context.signal / 手动取消）。 */
+export interface ApiOptions {
+  signal?: AbortSignal;
+}
+
 /** 笔记所有者可见的公开分享链接状态。 */
 export interface ShareLink {
   token: string;

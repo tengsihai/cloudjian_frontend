@@ -59,19 +59,22 @@ export function ShareDrawer({
 
   const outgoing = useQuery({
     queryKey: ['shares', 'outgoing', target?.type, target?.noteId ?? target?.dir ?? ''],
-    queryFn: () =>
-      fetchAllShares({
-        scope: 'outgoing',
-        target_type: target?.type,
-        target_note_id: target?.type === 'note' ? target?.noteId : undefined,
-        target_dir: target?.type === 'dir' ? target?.dir : undefined,
-      }),
+    queryFn: ({ signal }) =>
+      fetchAllShares(
+        {
+          scope: 'outgoing',
+          target_type: target?.type,
+          target_note_id: target?.type === 'note' ? target?.noteId : undefined,
+          target_dir: target?.type === 'dir' ? target?.dir : undefined,
+        },
+        { signal },
+      ),
     enabled: open && !!target,
   });
 
   const candidates = useQuery({
     queryKey: ['share-candidates', debouncedQ],
-    queryFn: () => api.getShareCandidates(debouncedQ),
+    queryFn: ({ signal }) => api.getShareCandidates(debouncedQ, { signal }),
     enabled: open && debouncedQ.length > 0,
   });
 

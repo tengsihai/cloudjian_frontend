@@ -2,19 +2,22 @@ import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
+import { throwIfAborted } from '../../lib/http';
+import type { ApiOptions } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { errorText } from '../../app/ToastContext';
 import { Button } from '../../ui';
 
 /** 逐层拉取当前笔记本下的所有子笔记本路径（接口单层校验 path，按层展开）。 */
-async function collectSubnotebooks(root: string): Promise<string[]> {
+async function collectSubnotebooks(root: string, options?: ApiOptions): Promise<string[]> {
   const seen = new Set<string>([root]);
   const paths: string[] = [];
   let frontier = [root];
   while (frontier.length) {
+    throwIfAborted(options?.signal);
     const pages = await Promise.all(
-      frontier.map((parent) => api.getDirs({ scope: 'mine', path: parent, depth: 1 })),
+      frontier.map((parent) => api.getDirs({ scope: 'mine', path: parent, depth: 1 }, options)),
     );
     const next: string[] = [];
     for (const page of pages) {
@@ -37,12 +40,12 @@ export function NotebookStatsPanel({ path }: { path: string }) {
 
   const graph = useQuery({
     queryKey: ['graph'],
-    queryFn: () => api.getGraph(),
+    queryFn: ({ signal }) => api.getGraph({ signal }),
     enabled: !!path,
   });
   const subnotebooks = useQuery({
     queryKey: ['dirs', 'stats', path],
-    queryFn: () => collectSubnotebooks(path),
+    queryFn: ({ signal }) => collectSubnotebooks(path, { signal }),
     enabled: !!path,
   });
 

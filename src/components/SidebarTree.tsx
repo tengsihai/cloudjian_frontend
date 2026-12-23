@@ -98,7 +98,7 @@ export function MineTree() {
   const userUuid = session?.user.user_uuid ?? 'anonymous';
   const root = useQuery({
     queryKey: ['dirs', 'mine', userUuid, '', sort, sortDir],
-    queryFn: () => api.getDirs({ scope: 'mine', path: '', sort, sort_dir: sortDir }),
+    queryFn: ({ signal }) => api.getDirs({ scope: 'mine', path: '', sort, sort_dir: sortDir }, { signal }),
     initialData: () => {
       const items = readDirCache(userUuid, '');
       return items ? { items } : undefined;
@@ -254,7 +254,8 @@ function MineDirNode({
   const [uploading, setUploading] = useState(false);
   const children = useQuery({
     queryKey: ['dirs', 'mine', userUuid, item.path, sort, sortDir],
-    queryFn: () => api.getDirs({ scope: 'mine', path: item.path, sort, sort_dir: sortDir }),
+    queryFn: ({ signal }) =>
+      api.getDirs({ scope: 'mine', path: item.path, sort, sort_dir: sortDir }, { signal }),
     initialData: () => {
       const items = readDirCache(userUuid, item.path);
       return items ? { items } : undefined;
@@ -623,7 +624,7 @@ export function SharedTree() {
   const match = useMatch('/shared/:noteId');
   const shares = useQuery({
     queryKey: ['shares', 'incoming', 'all'],
-    queryFn: fetchAllIncomingShares,
+    queryFn: ({ signal }) => fetchAllIncomingShares({ signal }),
   });
 
   if (shares.isLoading) {
@@ -703,7 +704,8 @@ function SharedDirNode({
   );
   const children = useQuery({
     queryKey: ['dirs', 'shared', share.share_id, root],
-    queryFn: () => api.getDirs({ scope: 'shared', share_id: share.share_id, path: root }),
+    queryFn: ({ signal }) =>
+      api.getDirs({ scope: 'shared', share_id: share.share_id, path: root }, { signal }),
     enabled: open,
   });
 
@@ -809,7 +811,8 @@ function SharedChildDir({
   );
   const children = useQuery({
     queryKey: ['dirs', 'shared', shareId, item.path],
-    queryFn: () => api.getDirs({ scope: 'shared', share_id: shareId, path: item.path }),
+    queryFn: ({ signal }) =>
+      api.getDirs({ scope: 'shared', share_id: shareId, path: item.path }, { signal }),
     enabled: open,
   });
 

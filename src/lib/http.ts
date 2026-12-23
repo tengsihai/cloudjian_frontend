@@ -13,6 +13,8 @@ export interface RequestOptions {
   anonymous?: boolean;
   /** 单次请求超时（毫秒）；默认 30 秒。 */
   timeoutMs?: number;
+  /** 外部取消信号（React Query 的 context.signal / 上传取消）；与超时合并。 */
+  signal?: AbortSignal;
 }
 
 export interface ApiResponse<T> {
@@ -39,17 +41,35 @@ export function isTimeoutError(error: unknown): error is RequestTimeoutError {
   return error instanceof RequestTimeoutError;
 }
 
+function abortError(): Error {
+  return new DOMException('请求已取消', 'AbortError');
+}
+
+/** 多步请求/分页遍历在步骤之间检查外部取消信号，抛出标准 AbortError。 */
+export function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw abortError();
+}
+
+/**
+ * 同一 AbortController 同时承载超时与外部取消：只有超时会被转换成 RequestTimeoutError，
+ * 外部取消原样抛出 AbortError（React Query 据此丢弃过期结果，不重试）。
+ * 手动监听而不是 AbortSignal.any，兼容尚未支持 AbortSignal.any 的浏览器。
+ */
 async function withTimeout<T>(
   timeoutMs: number,
   timeoutMessage: string,
   task: (signal: AbortSignal) => Promise<T>,
+  externalSignal?: AbortSignal,
 ): Promise<T> {
+  throwIfAborted(externalSignal);
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
   }, timeoutMs);
+  const abortFromExternal = () => controller.abort();
+  externalSignal?.addEventListener('abort', abortFromExternal, { once: true });
   try {
     return await task(controller.signal);
   } catch (error) {
@@ -57,17 +77,23 @@ async function withTimeout<T>(
     throw error;
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', abortFromExternal);
   }
 }
 
-/** 带超时的原始 fetch（用于浏览器直传 S3 等不走业务信封的请求）。 */
+/** 带超时的原始 fetch（用于浏览器直传 S3 等不走业务信封的请求）；init.signal 可取消。 */
 export function fetchWithTimeout(
   input: string | URL,
   init: RequestInit = {},
   timeoutMs: number = REQUEST_TIMEOUT_MS,
   timeoutMessage = '请求超时，请稍后重试',
 ): Promise<Response> {
-  return withTimeout(timeoutMs, timeoutMessage, (signal) => fetch(input, { ...init, signal }));
+  return withTimeout(
+    timeoutMs,
+    timeoutMessage,
+    (signal) => fetch(input, { ...init, signal }),
+    init.signal ?? undefined,
+  );
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -87,6 +113,7 @@ export async function request<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<ApiResponse<T>> {
+  throwIfAborted(options.signal);
   const url = buildUrl(path, options.query);
   const body = options.body === undefined ? undefined : JSON.stringify(options.body);
   const baseHeaders = new Headers(options.headers);
@@ -107,7 +134,7 @@ export async function request<T>(
       const response = await fetch(url, { method, headers, body, signal });
       const text = await response.text();
       return { response, text };
-    });
+    }, options.signal);
 
   let { response, text } = await attempt(token);
   if (response.status === 401 && !options.anonymous) {

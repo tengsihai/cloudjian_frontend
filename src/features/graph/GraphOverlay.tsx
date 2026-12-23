@@ -696,14 +696,14 @@ export function GraphOverlay({
 
   const graphQuery = useQuery({
     queryKey: ['graph'],
-    queryFn: () => api.getGraph(),
+    queryFn: ({ signal }) => api.getGraph({ signal }),
     staleTime: 30_000,
   });
   const notes = graphQuery.data?.notes ?? [];
 
   const filesQuery = useQuery({
     queryKey: ['files'],
-    queryFn: () => api.listFiles(),
+    queryFn: ({ signal }) => api.listFiles({ signal }),
     enabled: settings.showAttachments,
     staleTime: 30_000,
   });

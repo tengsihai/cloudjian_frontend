@@ -5,6 +5,7 @@ import { fileIdsInContent } from './embeds';
 import { storageRead, storageSet } from './storage';
 import type {
   AccessLogItem,
+  ApiOptions,
   AssetItem,
   AdminUser,
   DirItem,
@@ -877,14 +878,17 @@ export const mockApi = {
     return { ...db.profile, etag: String(db.profileVersion) };
   },
 
-  async getDirs(params: {
-    scope?: 'mine' | 'shared';
-    share_id?: string;
-    path?: string;
-    depth?: number;
-    sort?: 'name' | 'created' | 'updated';
-    sort_dir?: 'asc' | 'desc';
-  }): Promise<{ items: DirItem[] }> {
+  async getDirs(
+    params: {
+      scope?: 'mine' | 'shared';
+      share_id?: string;
+      path?: string;
+      depth?: number;
+      sort?: 'name' | 'created' | 'updated';
+      sort_dir?: 'asc' | 'desc';
+    },
+    _options?: ApiOptions,
+  ): Promise<{ items: DirItem[] }> {
     await delay();
     const db = loadDb();
     const scope = params.scope ?? 'mine';
@@ -1008,19 +1012,22 @@ export const mockApi = {
     return { items: sharedItems(db, share, path, depth).sort(compare) };
   },
 
-  async getNotes(params: {
-    category_path?: string;
-    scope?: 'mine' | 'shared';
-    /** 当前用户的全部笔记（忽略 category_path） */
-    all?: boolean;
-    include?: 'snippet';
-    sort?: 'updated' | 'created' | 'title';
-    sort_dir?: 'asc' | 'desc';
-    locale?: 'zh-CN' | 'en' | 'ja';
-    tag?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<NotePage> {
+  async getNotes(
+    params: {
+      category_path?: string;
+      scope?: 'mine' | 'shared';
+      /** 当前用户的全部笔记（忽略 category_path） */
+      all?: boolean;
+      include?: 'snippet';
+      sort?: 'updated' | 'created' | 'title';
+      sort_dir?: 'asc' | 'desc';
+      locale?: 'zh-CN' | 'en' | 'ja';
+      tag?: string;
+      page?: number;
+      page_size?: number;
+    },
+    _options?: ApiOptions,
+  ): Promise<NotePage> {
     await delay();
     const db = loadDb();
     const category = params.category_path ?? '';
@@ -1094,7 +1101,7 @@ export const mockApi = {
     };
   },
 
-  async getNote(noteId: string): Promise<NoteDetail & { etag: string }> {
+  async getNote(noteId: string, _options?: ApiOptions): Promise<NoteDetail & { etag: string }> {
     await delay();
     const db = loadDb();
     const { item, share } = accessFor(db, noteId);
@@ -1508,7 +1515,7 @@ export const mockApi = {
     return { download_url: url, status: job.status };
   },
 
-  async getAccessLogs(): Promise<{ current: { ip: string; location: string }; items: AccessLogItem[] }> {
+  async getAccessLogs(_options?: ApiOptions): Promise<{ current: { ip: string; location: string }; items: AccessLogItem[] }> {
     await delay(180);
     const db = loadDb();
     const meRow = db.users.find((user) => user.user_uuid === db.me.user_uuid);
@@ -1558,14 +1565,17 @@ export const mockApi = {
     saveDb(db);
   },
 
-  async getShares(params: {
-    scope?: 'incoming' | 'outgoing';
-    target_type?: 'note' | 'dir';
-    target_note_id?: string;
-    target_dir?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<{ items: ShareItem[]; page: number; page_size: number; has_more: boolean }> {
+  async getShares(
+    params: {
+      scope?: 'incoming' | 'outgoing';
+      target_type?: 'note' | 'dir';
+      target_note_id?: string;
+      target_dir?: string;
+      page?: number;
+      page_size?: number;
+    },
+    _options?: ApiOptions,
+  ): Promise<{ items: ShareItem[]; page: number; page_size: number; has_more: boolean }> {
     await delay();
     const db = loadDb();
     const scope = params.scope ?? 'incoming';
@@ -1591,7 +1601,10 @@ export const mockApi = {
     };
   },
 
-  async getShareCandidates(q: string): Promise<{ items: ShareCandidate[]; page: number; page_size: number; has_more: boolean }> {
+  async getShareCandidates(
+    q: string,
+    _options?: ApiOptions,
+  ): Promise<{ items: ShareCandidate[]; page: number; page_size: number; has_more: boolean }> {
     await delay(120);
     const db = loadDb();
     const items = db.users
@@ -1657,7 +1670,11 @@ export const mockApi = {
     saveDb(db);
   },
 
-  async search(q: string, page = 1): Promise<{ items: SearchHit[]; has_more: boolean; total_hint: number }> {
+  async search(
+    q: string,
+    page = 1,
+    _options?: ApiOptions,
+  ): Promise<{ items: SearchHit[]; has_more: boolean; total_hint: number }> {
     await delay(180);
     const db = loadDb();
     const needle = q.trim().toLowerCase();
@@ -1739,7 +1756,7 @@ export const mockApi = {
     };
   },
 
-  async getVersions(noteId: string): Promise<{ items: VersionItem[] }> {
+  async getVersions(noteId: string, _options?: ApiOptions): Promise<{ items: VersionItem[] }> {
     await delay(120);
     const db = loadDb();
     const { item } = accessFor(db, noteId);
@@ -1757,7 +1774,7 @@ export const mockApi = {
     };
   },
 
-  async getVersion(noteId: string, ts: number): Promise<VersionDetail> {
+  async getVersion(noteId: string, ts: number, _options?: ApiOptions): Promise<VersionDetail> {
     await delay(100);
     const db = loadDb();
     accessFor(db, noteId);
@@ -1797,7 +1814,10 @@ export const mockApi = {
     saveDb(db);
   },
 
-  async getTrash(params: { path?: string; depth?: number } = {}): Promise<TrashPage> {
+  async getTrash(
+    params: { path?: string; depth?: number } = {},
+    _options?: ApiOptions,
+  ): Promise<TrashPage> {
     await delay(150);
     const db = loadDb();
     const noteItems: TrashItem[] = db.trashedNotes.map((item) => ({
@@ -1884,7 +1904,10 @@ export const mockApi = {
     return { job_id: jobId };
   },
 
-  async getAdminUsers(params: { q?: string; status?: string; page?: number; page_size?: number }): Promise<{
+  async getAdminUsers(
+    params: { q?: string; status?: string; page?: number; page_size?: number },
+    _options?: ApiOptions,
+  ): Promise<{
     items: AdminUser[];
     page: number;
     page_size: number;
@@ -2025,12 +2048,15 @@ export const mockApi = {
     }
   },
 
-  async presignAsset(input: {
-    note_id: string;
-    filename: string;
-    content_type: string;
-    size: number;
-  }): Promise<{
+  async presignAsset(
+    input: {
+      note_id: string;
+      filename: string;
+      content_type: string;
+      size: number;
+    },
+    _options?: ApiOptions,
+  ): Promise<{
     upload_url: string;
     method: 'PUT';
     headers: Record<string, string>;
@@ -2053,22 +2079,29 @@ export const mockApi = {
     };
   },
 
-  async uploadMockAsset(assetId: string, file: Blob): Promise<{ preview_url: string; etag: string }> {
+  async uploadMockAsset(
+    assetId: string,
+    file: Blob,
+    _options?: ApiOptions,
+  ): Promise<{ preview_url: string; etag: string }> {
     await delay(220);
     const preview = file.size <= 300_000 ? await blobToDataUrl(file) : URL.createObjectURL(file);
     objectUrls.set(assetId, preview);
     return { preview_url: preview, etag: 'mock-upload' };
   },
 
-  async registerAsset(input: {
-    note_id: string;
-    asset_id: string;
-    key: string;
-    etag: string;
-    size: number;
-    content_type: string;
-    preview_url: string;
-  }): Promise<{
+  async registerAsset(
+    input: {
+      note_id: string;
+      asset_id: string;
+      key: string;
+      etag: string;
+      size: number;
+      content_type: string;
+      preview_url: string;
+    },
+    _options?: ApiOptions,
+  ): Promise<{
     asset_id: string;
     url: string;
     preview_url: string;
@@ -2129,11 +2162,14 @@ export const mockApi = {
     return { url, expires_at: null };
   },
 
-  async listAssets(params: {
-    note_id?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<{
+  async listAssets(
+    params: {
+      note_id?: string;
+      page?: number;
+      page_size?: number;
+    },
+    _options?: ApiOptions,
+  ): Promise<{
     items: AssetItem[];
     page: number;
     page_size: number;
@@ -2218,11 +2254,14 @@ export const mockApi = {
     return job;
   },
 
-  async presignFile(input: {
-    filename: string;
-    size: number;
-    content_type: string;
-  }): Promise<{
+  async presignFile(
+    input: {
+      filename: string;
+      size: number;
+      content_type: string;
+    },
+    _options?: ApiOptions,
+  ): Promise<{
     file_id: string;
     key: string;
     upload_url: string;
@@ -2244,14 +2283,17 @@ export const mockApi = {
     };
   },
 
-  async registerFile(input: {
-    file_id: string;
-    key: string;
-    filename: string;
-    size: number;
-    content_type: string;
-    local_url?: string;
-  }): Promise<FileItem> {
+  async registerFile(
+    input: {
+      file_id: string;
+      key: string;
+      filename: string;
+      size: number;
+      content_type: string;
+      local_url?: string;
+    },
+    _options?: ApiOptions,
+  ): Promise<FileItem> {
     await delay(80);
     const item: FileItem = {
       file_id: input.file_id,
@@ -2264,7 +2306,7 @@ export const mockApi = {
     return item;
   },
 
-  async listFiles(): Promise<{ items: FileItem[] }> {
+  async listFiles(_options?: ApiOptions): Promise<{ items: FileItem[] }> {
     await delay(60);
     const items = [...mockFiles.values()].map((entry) => entry.item);
     items.sort((a, b) => b.created_at - a.created_at);
@@ -2296,7 +2338,7 @@ export const mockApi = {
     return { ...entry.item, url: entry.url, expires_at: Date.now() + expiresIn };
   },
 
-  async getGraph(): Promise<GraphData> {
+  async getGraph(_options?: ApiOptions): Promise<GraphData> {
     await delay(80);
     const db = loadDb();
     const notes = db.notes
@@ -2316,7 +2358,7 @@ export const mockApi = {
     return { notes };
   },
 
-  async getPublicNote(token: string): Promise<PublicNote> {
+  async getPublicNote(token: string, _options?: ApiOptions): Promise<PublicNote> {
     await delay(140);
     const db = loadDb();
     const item = db.notes.find((entry) => entry.public_token === token);

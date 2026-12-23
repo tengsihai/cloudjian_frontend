@@ -35,7 +35,7 @@ export function FileDrawer({
 
   const filesQuery = useQuery({
     queryKey: ['files'],
-    queryFn: () => api.listFiles(),
+    queryFn: ({ signal }) => api.listFiles({ signal }),
     enabled: open,
   });
 

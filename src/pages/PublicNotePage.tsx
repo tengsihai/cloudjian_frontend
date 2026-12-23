@@ -21,7 +21,7 @@ export function PublicNotePage() {
   const previewRef = useRef<HTMLDivElement>(null);
   const query = useQuery({
     queryKey: ['public-note', token],
-    queryFn: () => api.getPublicNote(token),
+    queryFn: ({ signal }) => api.getPublicNote(token, { signal }),
     retry: false,
   });
 

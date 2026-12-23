@@ -1,6 +1,7 @@
 import { api } from './api';
 import { localize, localizeVars } from './i18n';
 import { sanitizeSvg } from './markdown';
+import type { ApiOptions } from './types';
 
 export const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 export const MAX_IMAGE_BATCH = 50;
@@ -114,6 +115,7 @@ export async function resolveAssetPreview(
 export async function uploadImage(
   file: File,
   input: { note_id: string },
+  options?: ApiOptions,
 ): Promise<{
   filename: string;
   markdown: string;
@@ -132,22 +134,28 @@ export async function uploadImage(
     };
   }
   const prepared = await prepareImageFile(file);
-  const presign = await api.presignAsset({
-    note_id: input.note_id,
-    filename: prepared.file.name,
-    content_type: prepared.content_type,
-    size: prepared.file.size,
-  });
-  const uploaded = await api.uploadMockAsset(presign.asset_id, prepared.file);
-  const registered = await api.registerAsset({
-    note_id: input.note_id,
-    asset_id: presign.asset_id,
-    key: presign.key,
-    etag: uploaded.etag,
-    size: prepared.file.size,
-    content_type: prepared.content_type,
-    preview_url: uploaded.preview_url,
-  });
+  const presign = await api.presignAsset(
+    {
+      note_id: input.note_id,
+      filename: prepared.file.name,
+      content_type: prepared.content_type,
+      size: prepared.file.size,
+    },
+    options,
+  );
+  const uploaded = await api.uploadMockAsset(presign.asset_id, prepared.file, options);
+  const registered = await api.registerAsset(
+    {
+      note_id: input.note_id,
+      asset_id: presign.asset_id,
+      key: presign.key,
+      etag: uploaded.etag,
+      size: prepared.file.size,
+      content_type: prepared.content_type,
+      preview_url: uploaded.preview_url,
+    },
+    options,
+  );
   cacheAssetPreview(registered.asset_id, registered.preview_url);
   rememberAssetUrl(registered.asset_id, registered.url);
   // 图片一律公开：正文直接写 CDN 的 http 地址，导出与公开页拿到的也是同一个地址。

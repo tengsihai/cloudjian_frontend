@@ -78,7 +78,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
 
   const search = useInfiniteQuery({
     queryKey: ['search', q],
-    queryFn: ({ pageParam }) => api.search(q, pageParam),
+    queryFn: ({ pageParam, signal }) => api.search(q, pageParam, { signal }),
     initialPageParam: 1,
     getNextPageParam: (last, allPages) =>
       last.has_more && last.items.length > 0 ? allPages.length + 1 : undefined,

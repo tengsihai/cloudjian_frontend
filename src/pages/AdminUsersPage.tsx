@@ -59,7 +59,11 @@ export function AdminUsersPage() {
 
   const users = useQuery({
     queryKey: ['admin-users', query, status, page],
-    queryFn: () => api.getAdminUsers({ q: query || undefined, status: status || undefined, page, page_size: 20 }),
+    queryFn: ({ signal }) =>
+      api.getAdminUsers(
+        { q: query || undefined, status: status || undefined, page, page_size: 20 },
+        { signal },
+      ),
     // 重置密码弹窗打开时暂停轮询：重置自己后旧会话立即失效，避免弹窗里的
     // 一次性新密码还没复制就被 401 重定向冲掉。
     refetchInterval: resetTarget ? false : 4000,

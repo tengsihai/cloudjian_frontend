@@ -82,6 +82,9 @@ describe('ShareDrawer candidate search', () => {
     });
 
     expect(getCandidates).toHaveBeenCalledTimes(1);
-    expect(getCandidates).toHaveBeenCalledWith('lin');
+    expect(getCandidates).toHaveBeenCalledWith(
+      'lin',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 });

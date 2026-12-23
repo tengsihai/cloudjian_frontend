@@ -2,6 +2,7 @@ import { fetchWithTimeout, request, UPLOAD_TIMEOUT_MS } from './http';
 import { localizeVars } from './i18n';
 import type {
   AdminUser,
+  ApiOptions,
   AssetItem,
   DirItem,
   FileItem,
@@ -72,15 +73,19 @@ export const realApi = {
     return { ...res.data, etag: res.etag };
   },
 
-  async getDirs(params: {
-    scope?: 'mine' | 'shared';
-    share_id?: string;
-    path?: string;
-    depth?: number;
-    sort?: 'name' | 'created' | 'updated';
-    sort_dir?: 'asc' | 'desc';
-  }): Promise<{ items: DirItem[] }> {
+  async getDirs(
+    params: {
+      scope?: 'mine' | 'shared';
+      share_id?: string;
+      path?: string;
+      depth?: number;
+      sort?: 'name' | 'created' | 'updated';
+      sort_dir?: 'asc' | 'desc';
+    },
+    options?: ApiOptions,
+  ): Promise<{ items: DirItem[] }> {
     const res = await request<{ items: DirItem[] }>('GET', '/dirs', {
+      signal: options?.signal,
       query: {
         scope: params.scope ?? 'mine',
         share_id: params.share_id,
@@ -135,22 +140,26 @@ export const realApi = {
     return res.data;
   },
 
-  async getNotes(params: {
-    category_path?: string;
-    scope?: 'mine' | 'shared';
-    all?: boolean;
-    include?: 'snippet';
-    sort?: 'updated' | 'created' | 'title';
-    sort_dir?: 'asc' | 'desc';
-    locale?: 'zh-CN' | 'en' | 'ja';
-    tag?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<NotePage> {
+  async getNotes(
+    params: {
+      category_path?: string;
+      scope?: 'mine' | 'shared';
+      all?: boolean;
+      include?: 'snippet';
+      sort?: 'updated' | 'created' | 'title';
+      sort_dir?: 'asc' | 'desc';
+      locale?: 'zh-CN' | 'en' | 'ja';
+      tag?: string;
+      page?: number;
+      page_size?: number;
+    },
+    options?: ApiOptions,
+  ): Promise<NotePage> {
     const res = await request<{ items: NoteSummary[]; page: number; page_size: number; has_more: boolean }>(
       'GET',
       '/notes',
       {
+        signal: options?.signal,
         query: {
           scope: params.scope,
           category_path: params.all || params.scope === 'shared' ? undefined : (params.category_path ?? ''),
@@ -183,8 +192,9 @@ export const realApi = {
     };
   },
 
-  async getNote(noteId: string): Promise<NoteDetail & { etag: string }> {
+  async getNote(noteId: string, options?: ApiOptions): Promise<NoteDetail & { etag: string }> {
     const res = await request<NoteDetail>('GET', `/notes/${encodeURIComponent(noteId)}`, {
+      signal: options?.signal,
       query: { include: 'content' },
     });
     return { ...res.data, etag: res.etag ?? '' };
@@ -267,14 +277,14 @@ export const realApi = {
     return res.data;
   },
 
-  async getAccessLogs(): Promise<{
+  async getAccessLogs(options?: ApiOptions): Promise<{
     current: { ip: string; location: string };
     items: Array<{ log_id: string; app: string; accessed_at: number; ip: string; location: string }>;
   }> {
     const res = await request<{
       current: { ip: string; location: string };
       items: Array<{ log_id: string; app: string; accessed_at: number; ip: string; location: string }>;
-    }>('GET', '/profile/access-logs');
+    }>('GET', '/profile/access-logs', { signal: options?.signal });
     return res.data;
   },
 
@@ -296,20 +306,24 @@ export const realApi = {
     });
   },
 
-  async getShares(params: {
-    scope?: 'incoming' | 'outgoing';
-    target_type?: 'note' | 'dir';
-    target_note_id?: string;
-    target_dir?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<{ items: ShareItem[]; page: number; page_size: number; has_more: boolean }> {
+  async getShares(
+    params: {
+      scope?: 'incoming' | 'outgoing';
+      target_type?: 'note' | 'dir';
+      target_note_id?: string;
+      target_dir?: string;
+      page?: number;
+      page_size?: number;
+    },
+    options?: ApiOptions,
+  ): Promise<{ items: ShareItem[]; page: number; page_size: number; has_more: boolean }> {
     const res = await request<{
       items: ShareItem[];
       page: number;
       page_size: number;
       has_more: boolean;
     }>('GET', '/shares', {
+      signal: options?.signal,
       query: {
         scope: params.scope ?? 'incoming',
         target_type: params.target_type,
@@ -324,13 +338,14 @@ export const realApi = {
 
   async getShareCandidates(
     q: string,
+    options?: ApiOptions,
   ): Promise<{ items: ShareCandidate[]; page: number; page_size: number; has_more: boolean }> {
     const res = await request<{
       items: ShareCandidate[];
       page: number;
       page_size: number;
       has_more: boolean;
-    }>('GET', '/share-candidates', { query: { q, page: 1, page_size: 50 } });
+    }>('GET', '/share-candidates', { signal: options?.signal, query: { q, page: 1, page_size: 50 } });
     return res.data;
   },
 
@@ -349,13 +364,17 @@ export const realApi = {
     await request<null>('DELETE', `/shares/${encodeURIComponent(shareId)}`);
   },
 
-  async search(q: string, page = 1): Promise<{ items: SearchHit[]; has_more: boolean; total_hint: number }> {
+  async search(
+    q: string,
+    page = 1,
+    options?: ApiOptions,
+  ): Promise<{ items: SearchHit[]; has_more: boolean; total_hint: number }> {
     const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
     const res = await request<{
       items: SearchHit[];
       has_more: boolean;
       total_hint?: number;
-    }>('GET', '/search', { query: { q, page: safePage, page_size: 20 } });
+    }>('GET', '/search', { signal: options?.signal, query: { q, page: safePage, page_size: 20 } });
     return {
       items: res.data.items,
       has_more: res.data.has_more,
@@ -363,21 +382,22 @@ export const realApi = {
     };
   },
 
-  async getVersions(noteId: string): Promise<{ items: VersionItem[] }> {
+  async getVersions(noteId: string, options?: ApiOptions): Promise<{ items: VersionItem[] }> {
     const res = await request<{ items: VersionItem[] }>(
       'GET',
       `/notes/${encodeURIComponent(noteId)}/versions`,
-      { query: { page: 1, page_size: 50 } },
+      { signal: options?.signal, query: { page: 1, page_size: 50 } },
     );
     return {
       items: res.data.items.map((item) => ({ ...item, created_at: item.created_at ?? item.ts })),
     };
   },
 
-  async getVersion(noteId: string, ts: number): Promise<VersionDetail> {
+  async getVersion(noteId: string, ts: number, options?: ApiOptions): Promise<VersionDetail> {
     const res = await request<{ ts: number; content: string }>(
       'GET',
       `/notes/${encodeURIComponent(noteId)}/versions/${ts}`,
+      { signal: options?.signal },
     );
     return { ts: res.data.ts, content: res.data.content, size: 0 };
   },
@@ -401,8 +421,12 @@ export const realApi = {
    * `depth=0` 只回 total，供左树计数。原先传 8 会被后端 400 `TRASH_PARAM_INVALID`，
    * 回收站因此一条都不显示。
    */
-  async getTrash(params: { path?: string; depth?: number } = {}): Promise<TrashPage> {
+  async getTrash(
+    params: { path?: string; depth?: number } = {},
+    options?: ApiOptions,
+  ): Promise<TrashPage> {
     const res = await request<Partial<TrashPage>>('GET', '/trash', {
+      signal: options?.signal,
       query: { path: params.path, depth: params.depth ?? 3 },
     });
     return { items: res.data.items ?? [], total: res.data.total ?? 0 };
@@ -429,18 +453,22 @@ export const realApi = {
     return res.data;
   },
 
-  async getAdminUsers(params: {
-    q?: string;
-    status?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<{ items: AdminUser[]; page: number; page_size: number; has_more: boolean }> {
+  async getAdminUsers(
+    params: {
+      q?: string;
+      status?: string;
+      page?: number;
+      page_size?: number;
+    },
+    options?: ApiOptions,
+  ): Promise<{ items: AdminUser[]; page: number; page_size: number; has_more: boolean }> {
     const res = await request<{
       items: AdminUser[];
       page: number;
       page_size: number;
       has_more: boolean;
     }>('GET', '/admin/users', {
+      signal: options?.signal,
       query: { q: params.q, status: params.status, page: params.page, page_size: params.page_size },
     });
     return {
@@ -521,18 +549,28 @@ export const realApi = {
     });
   },
 
-  async presignAsset(input: {
-    note_id: string;
-    filename: string;
-    content_type: string;
-    size: number;
-  }): Promise<PresignResult> {
-    const res = await request<PresignResult>('POST', '/assets/presign', { body: input });
+  async presignAsset(
+    input: {
+      note_id: string;
+      filename: string;
+      content_type: string;
+      size: number;
+    },
+    options?: ApiOptions,
+  ): Promise<PresignResult> {
+    const res = await request<PresignResult>('POST', '/assets/presign', {
+      signal: options?.signal,
+      body: input,
+    });
     pendingUploads.set(res.data.asset_id, res.data);
     return res.data;
   },
 
-  async uploadMockAsset(assetId: string, file: Blob): Promise<{ preview_url: string; etag: string }> {
+  async uploadMockAsset(
+    assetId: string,
+    file: Blob,
+    options?: ApiOptions,
+  ): Promise<{ preview_url: string; etag: string }> {
     const presign = pendingUploads.get(assetId);
     if (!presign) throw new Error('上传地址已失效，请重试');
     const res = await fetchWithTimeout(
@@ -541,6 +579,7 @@ export const realApi = {
         method: presign.method,
         headers: presign.headers,
         body: file,
+        signal: options?.signal,
       },
       UPLOAD_TIMEOUT_MS,
       '上传超时，请稍后重试',
@@ -552,20 +591,24 @@ export const realApi = {
     };
   },
 
-  async registerAsset(input: {
-    note_id: string;
-    asset_id: string;
-    key: string;
-    etag: string;
-    size: number;
-    content_type: string;
-    preview_url: string;
-  }): Promise<{ asset_id: string; url: string; preview_url: string }> {
+  async registerAsset(
+    input: {
+      note_id: string;
+      asset_id: string;
+      key: string;
+      etag: string;
+      size: number;
+      content_type: string;
+      preview_url: string;
+    },
+    options?: ApiOptions,
+  ): Promise<{ asset_id: string; url: string; preview_url: string }> {
     const res = await request<{
       asset_id: string;
       url: string;
       preview_url: string;
     }>('POST', '/assets/register', {
+      signal: options?.signal,
       body: {
         note_id: input.note_id,
         asset_id: input.asset_id,
@@ -591,17 +634,21 @@ export const realApi = {
     return { url: res.data.url, expires_at: res.data.expires_at };
   },
 
-  async listAssets(params: {
-    note_id?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<{ items: AssetItem[]; page: number; page_size: number; has_more: boolean }> {
+  async listAssets(
+    params: {
+      note_id?: string;
+      page?: number;
+      page_size?: number;
+    },
+    options?: ApiOptions,
+  ): Promise<{ items: AssetItem[]; page: number; page_size: number; has_more: boolean }> {
     const res = await request<{
       items: AssetItem[];
       page: number;
       page_size: number;
       has_more: boolean;
     }>('GET', '/assets', {
+      signal: options?.signal,
       query: { note_id: params.note_id, page: params.page, page_size: params.page_size },
     });
     return res.data;
@@ -611,11 +658,14 @@ export const realApi = {
     await request<null>('DELETE', `/assets/${encodeURIComponent(assetId)}`);
   },
 
-  async presignFile(input: {
-    filename: string;
-    size: number;
-    content_type: string;
-  }): Promise<{
+  async presignFile(
+    input: {
+      filename: string;
+      size: number;
+      content_type: string;
+    },
+    options?: ApiOptions,
+  ): Promise<{
     file_id: string;
     key: string;
     upload_url: string;
@@ -633,19 +683,24 @@ export const realApi = {
       expires_in: number;
       expires_at: number;
     }>('POST', '/files/presign', {
+      signal: options?.signal,
       body: { filename: input.filename, size: input.size, content_type: input.content_type },
     });
     return res.data;
   },
 
-  async registerFile(input: {
-    file_id: string;
-    key: string;
-    filename: string;
-    size: number;
-    content_type: string;
-  }): Promise<FileItem> {
+  async registerFile(
+    input: {
+      file_id: string;
+      key: string;
+      filename: string;
+      size: number;
+      content_type: string;
+    },
+    options?: ApiOptions,
+  ): Promise<FileItem> {
     const res = await request<FileItem>('POST', '/files/register', {
+      signal: options?.signal,
       body: {
         file_id: input.file_id,
         key: input.key,
@@ -657,8 +712,8 @@ export const realApi = {
     return res.data;
   },
 
-  async listFiles(): Promise<{ items: FileItem[] }> {
-    const res = await request<{ items: FileItem[] }>('GET', '/files');
+  async listFiles(options?: ApiOptions): Promise<{ items: FileItem[] }> {
+    const res = await request<{ items: FileItem[] }>('GET', '/files', { signal: options?.signal });
     return { items: res.data.items };
   },
 
@@ -699,13 +754,14 @@ export const realApi = {
     return res.data;
   },
 
-  async getGraph(): Promise<GraphData> {
-    const res = await request<GraphData>('GET', '/graph');
+  async getGraph(options?: ApiOptions): Promise<GraphData> {
+    const res = await request<GraphData>('GET', '/graph', { signal: options?.signal });
     return res.data;
   },
 
-  async getPublicNote(token: string): Promise<PublicNote> {
+  async getPublicNote(token: string, options?: ApiOptions): Promise<PublicNote> {
     const res = await request<PublicNote>('GET', `/public/notes/${encodeURIComponent(token)}`, {
+      signal: options?.signal,
       anonymous: true,
     });
     return res.data;

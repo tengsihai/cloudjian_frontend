@@ -32,20 +32,28 @@ describe('fetchAllShares', () => {
     });
 
     expect(result.map((item) => item.share_id)).toEqual(['s1', 's2']);
-    expect(spy).toHaveBeenNthCalledWith(1, {
-      scope: 'outgoing',
-      target_type: 'dir',
-      target_dir: '工作',
-      page: 1,
-      page_size: 100,
-    });
-    expect(spy).toHaveBeenNthCalledWith(2, {
-      scope: 'outgoing',
-      target_type: 'dir',
-      target_dir: '工作',
-      page: 2,
-      page_size: 100,
-    });
+    expect(spy).toHaveBeenNthCalledWith(
+      1,
+      {
+        scope: 'outgoing',
+        target_type: 'dir',
+        target_dir: '工作',
+        page: 1,
+        page_size: 100,
+      },
+      { signal: undefined },
+    );
+    expect(spy).toHaveBeenNthCalledWith(
+      2,
+      {
+        scope: 'outgoing',
+        target_type: 'dir',
+        target_dir: '工作',
+        page: 2,
+        page_size: 100,
+      },
+      { signal: undefined },
+    );
   });
 
   it('stops when a page is empty even if the server reports has_more', async () => {
@@ -56,6 +64,27 @@ describe('fetchAllShares', () => {
       has_more: true,
     });
     await expect(fetchAllShares({ scope: 'incoming' })).resolves.toEqual([]);
+  });
+
+  it('forwards the cancellation signal to each page request and stops when aborted', async () => {
+    const controller = new AbortController();
+    const spy = vi.spyOn(api, 'getShares').mockResolvedValueOnce({
+      items: [share('s1')],
+      page: 1,
+      page_size: 100,
+      has_more: true,
+    });
+
+    const promise = fetchAllShares({ scope: 'incoming' }, { signal: controller.signal });
+    controller.abort();
+
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenNthCalledWith(
+      1,
+      { scope: 'incoming', page: 1, page_size: 100 },
+      { signal: controller.signal },
+    );
   });
 
   it('caps pagination at 50 pages when has_more never clears', async () => {
