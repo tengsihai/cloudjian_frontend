@@ -1,5 +1,5 @@
 import type { GraphNote } from './types';
-import { resolveWikiLink } from './wikiLinks';
+import { buildWikiLinkIndex } from './wikiLinks';
 import { storageGet, storageSet } from './storage';
 
 export interface GraphEdge {
@@ -143,9 +143,10 @@ export function resetGraphSettings(): GraphSettings {
 export function noteEdges(notes: GraphNote[]): GraphEdge[] {
   const edges: GraphEdge[] = [];
   const seen = new Set<string>();
+  const index = buildWikiLinkIndex(notes);
   for (const note of notes) {
     for (const raw of note.links ?? []) {
-      const target = resolveWikiLink(raw, notes, note.category_path);
+      const target = index.resolve(raw, note.category_path);
       if (!target || target.note_id === note.note_id) continue;
       const key = `${note.note_id}>${target.note_id}`;
       if (seen.has(key)) continue;

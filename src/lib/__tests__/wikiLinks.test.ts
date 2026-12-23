@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   backlinks,
+  buildWikiLinkIndex,
   cleanTarget,
   outgoingLinks,
   parseWikiLink,
@@ -69,5 +70,35 @@ describe('wikiLinks', () => {
       { target: 'B', label: '目标 B', note: target },
     ]);
     expect(backlinks(target, notes).map((item) => item.note_id)).toEqual(['a']);
+  });
+
+  it('索引与单条解析口径一致：同标题取最新，更新时间相同保留靠前项', () => {
+    const first = note({ note_id: 'first', updated_at: 10 });
+    const second = note({ note_id: 'second', updated_at: 10 });
+    const older = note({ note_id: 'older', updated_at: 5 });
+    const notes = [first, second, older];
+    const index = buildWikiLinkIndex(notes);
+    expect(index.resolve('设计', '工作')?.note_id).toBe('first');
+    expect(index.resolve('工作/design', '工作')?.note_id).toBe('first');
+    expect(index.resolve('设计', '不存在')).toBeNull();
+    expect(index.resolve('工作/design', '工作')?.note_id).toBe(
+      resolveWikiLink('工作/design', notes, '工作')?.note_id,
+    );
+  });
+
+  it('按标题路径与 slug 路径解析，并正确统计入链', () => {
+    const target = note({ note_id: 't', title: '年度总结', slug: 'annual', links: [] });
+    const byTitlePath = note({
+      note_id: 'a',
+      title: 'A',
+      slug: 'a',
+      links: ['工作/年度总结'],
+    });
+    const bySlugPath = note({ note_id: 'b', title: 'B', slug: 'b', links: ['工作/annual'] });
+    const notes = [target, byTitlePath, bySlugPath];
+    const index = buildWikiLinkIndex(notes);
+    expect(index.resolve('工作/年度总结', '工作')?.note_id).toBe('t');
+    expect(index.resolve('工作/annual', '工作')?.note_id).toBe('t');
+    expect(backlinks(target, notes).map((item) => item.note_id)).toEqual(['a', 'b']);
   });
 });

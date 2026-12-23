@@ -50,6 +50,46 @@ function pathKeys(note: GraphNote): string[] {
   return [fold(`${prefix}${note.title}`), fold(`${prefix}${note.slug}`)];
 }
 
+interface CategoryWikiIndex {
+  byTitle: Map<string, GraphNote>;
+  byPath: Map<string, GraphNote>;
+}
+
+export interface WikiLinkIndex {
+  resolve(target: string, currentCategory: string): GraphNote | null;
+}
+
+function addLatest(map: Map<string, GraphNote>, key: string, note: GraphNote): void {
+  const existing = map.get(key);
+  if (!existing || note.updated_at > existing.updated_at) map.set(key, note);
+}
+
+/**
+ * 预建按笔记本分组的标题 / 路径索引，供批量解析使用。
+ * 同标题取 updated_at 最新的一篇；updated_at 相同时保留输入顺序靠前的笔记。
+ */
+export function buildWikiLinkIndex(notes: GraphNote[]): WikiLinkIndex {
+  const byCategory = new Map<string, CategoryWikiIndex>();
+  for (const note of notes) {
+    let category = byCategory.get(note.category_path);
+    if (!category) {
+      category = { byTitle: new Map(), byPath: new Map() };
+      byCategory.set(note.category_path, category);
+    }
+    addLatest(category.byTitle, fold(note.title), note);
+    for (const key of pathKeys(note)) addLatest(category.byPath, key, note);
+  }
+  return {
+    resolve(target, currentCategory) {
+      const key = fold(cleanTarget(target));
+      if (!key) return null;
+      const category = byCategory.get(currentCategory);
+      if (!category) return null;
+      return (key.includes('/') ? category.byPath : category.byTitle).get(key) ?? null;
+    },
+  };
+}
+
 /**
  * 按标题 / 路径解析双链。
  * 双链只在来源笔记所在笔记本内生效：目标必须与来源笔记 category_path 相同，不能跨笔记本引用。
@@ -59,24 +99,17 @@ export function resolveWikiLink(
   notes: GraphNote[],
   currentCategory: string,
 ): GraphNote | null {
-  const key = fold(cleanTarget(target));
-  if (!key) return null;
-  const scoped = notes
-    .filter((note) => note.category_path === currentCategory)
-    .sort((a, b) => b.updated_at - a.updated_at);
-  if (key.includes('/')) {
-    return scoped.find((note) => pathKeys(note).includes(key)) ?? null;
-  }
-  return scoped.find((note) => fold(note.title) === key) ?? null;
+  return buildWikiLinkIndex(notes).resolve(target, currentCategory);
 }
 
 export function outgoingLinks(note: GraphNote | undefined, notes: GraphNote[]): ResolvedWikiLink[] {
   if (!note) return [];
+  const index = buildWikiLinkIndex(notes);
   return (note.links ?? []).map((raw) => {
     const parsed = parseWikiLink(raw) ?? { target: raw, label: raw };
     return {
       ...parsed,
-      note: resolveWikiLink(parsed.target, notes, note.category_path),
+      note: index.resolve(parsed.target, note.category_path),
     };
   });
 }
@@ -84,12 +117,13 @@ export function outgoingLinks(note: GraphNote | undefined, notes: GraphNote[]): 
 /** 笔记的入链：同一笔记本内哪些笔记的某条双链解析到了当前笔记。 */
 export function backlinks(note: GraphNote | undefined, notes: GraphNote[]): GraphNote[] {
   if (!note) return [];
+  const index = buildWikiLinkIndex(notes);
   return notes.filter(
     (candidate) =>
       candidate.note_id !== note.note_id &&
       candidate.category_path === note.category_path &&
       (candidate.links ?? []).some(
-        (raw) => resolveWikiLink(raw, notes, candidate.category_path)?.note_id === note.note_id,
+        (raw) => index.resolve(raw, candidate.category_path)?.note_id === note.note_id,
       ),
   );
 }
