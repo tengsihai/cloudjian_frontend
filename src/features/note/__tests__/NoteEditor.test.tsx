@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { NoteDetail } from '../../../lib/types';
 import { ApiError } from '../../../lib/errors';
 import { createLocalNote, draftStorageKey, readLocalNote, writeLocalNote } from '../../../lib/localNotes';
@@ -23,20 +23,72 @@ const h = vi.hoisted(() => ({
 
 vi.mock('../../../lib/api', () => ({ api: h.api }));
 
+interface MockEditorView {
+  dom: HTMLTextAreaElement;
+  readonly state: {
+    doc: { toString: () => string };
+    selection: { main: { from: number; to: number } };
+  };
+  dispatch(tr: {
+    changes?: { from: number; to: number; insert: string };
+    selection?: { anchor: number };
+  }): void;
+  focus: () => void;
+}
+
 vi.mock('@uiw/react-codemirror', () => ({
-  default: ({
+  default: function MockCodeMirror({
     value,
     onChange,
+    onCreateEditor,
   }: {
     value: string;
     onChange?: (value: string) => void;
-  }) => (
-    <textarea
-      aria-label="正文编辑器"
-      value={value}
-      onChange={(event) => onChange?.(event.target.value)}
-    />
-  ),
+    onCreateEditor?: (view: MockEditorView) => void;
+  }) {
+    const ref = useRef<HTMLTextAreaElement>(null);
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
+    useEffect(() => {
+      const el = ref.current;
+      if (!el || !onCreateEditor) return;
+      onCreateEditor({
+        dom: el,
+        get state() {
+          const doc = el.value;
+          return {
+            doc: { toString: () => doc },
+            selection: {
+              main: {
+                from: el.selectionStart ?? doc.length,
+                to: el.selectionEnd ?? doc.length,
+              },
+            },
+          };
+        },
+        dispatch(tr) {
+          const current = el.value;
+          const change = tr.changes;
+          const next = change
+            ? `${current.slice(0, change.from)}${change.insert}${current.slice(change.to)}`
+            : current;
+          if (next !== current) onChangeRef.current?.(next);
+          if (tr.selection) el.setSelectionRange(tr.selection.anchor, tr.selection.anchor);
+        },
+        focus() {
+          el.focus();
+        },
+      });
+    }, [onCreateEditor]);
+    return (
+      <textarea
+        ref={ref}
+        aria-label="正文编辑器"
+        value={value}
+        onChange={(event) => onChange?.(event.target.value)}
+      />
+    );
+  },
 }));
 
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -478,7 +530,8 @@ describe('NoteEditor local conversion and uploads', () => {
       uploaded: true,
     });
     renderEditor();
-    await openEditor();
+    const editor = await openEditor();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
     const body = document.querySelector('.editor-body');
     expect(body).toBeTruthy();
     const file = new File(['image'], 'photo.png', { type: 'image/png' });
@@ -503,6 +556,73 @@ describe('NoteEditor local conversion and uploads', () => {
           content: '原正文\n\n![photo.png](https://cdn.example/photo.png)',
         }),
       ),
+    );
+  });
+
+  it('keeps text typed while an image upload is in flight', async () => {
+    let resolveUpload!: (result: {
+      filename: string;
+      markdown: string;
+      asset_id: string;
+      preview_url: null;
+      uploaded: boolean;
+    }) => void;
+    h.uploadImage.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveUpload = resolve;
+        }),
+    );
+    renderEditor();
+    const editor = await openEditor();
+    const body = document.querySelector('.editor-body');
+    const file = new File(['image'], 'photo.png', { type: 'image/png' });
+
+    fireEvent.drop(body as Element, {
+      dataTransfer: { files: [file], types: ['Files'] },
+    });
+    await waitFor(() => expect(h.uploadImage).toHaveBeenCalledWith(file, { note_id: 'n-1' }));
+
+    // 上传耗时期间继续输入并移动光标：插入位置必须同时基于最新正文和当前选区。
+    fireEvent.change(editor, { target: { value: '新开头\n\n原正文' } });
+    editor.setSelectionRange(3, 3);
+    resolveUpload({
+      filename: 'photo.png',
+      markdown: '![photo.png](https://cdn.example/photo.png)',
+      asset_id: 'a1',
+      preview_url: null,
+      uploaded: true,
+    });
+
+    await waitFor(() =>
+      expect(editor.value).toBe(
+        '新开头\n\n![photo.png](https://cdn.example/photo.png)\n\n原正文',
+      ),
+    );
+  });
+
+  it('inserts uploaded images in preview mode using the latest content', async () => {
+    h.uploadImage.mockResolvedValue({
+      filename: 'photo.png',
+      markdown: '![photo.png](https://cdn.example/photo.png)',
+      asset_id: 'a1',
+      preview_url: null,
+      uploaded: true,
+    });
+    renderEditor();
+    await screen.findByRole('button', { name: '编辑' });
+    const body = document.querySelector('.editor-body');
+    const file = new File(['image'], 'photo.png', { type: 'image/png' });
+
+    fireEvent.drop(body as Element, {
+      dataTransfer: { files: [file], types: ['Files'] },
+    });
+
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('已插入 1 张图片'));
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+    const editor = (await screen.findByLabelText('正文编辑器')) as HTMLTextAreaElement;
+    expect(editor.value).toBe(
+      '原正文\n\n![photo.png](https://cdn.example/photo.png)',
     );
   });
 

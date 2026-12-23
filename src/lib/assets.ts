@@ -216,13 +216,16 @@ export function insertImageBlocks(
   markdownBlocks: string[],
   start: number,
   end: number,
-): { next: string; caret: number } {
-  if (!markdownBlocks.length) return { next: value, caret: end };
+): { next: string; caret: number; from: number; to: number; insert: string } {
+  if (!markdownBlocks.length) {
+    return { next: value, caret: end, from: start, to: start, insert: '' };
+  }
   const prefix = value.slice(0, start);
   const suffix = value.slice(end);
   const block = markdownBlocks.join('\n\n');
-  const before = prefix.endsWith('\n\n') || prefix === '' ? prefix : `${prefix}\n\n`;
-  const next = `${before}${block}${suffix}`;
-  const caret = before.length + block.length;
-  return { next, caret };
+  const padding = prefix.endsWith('\n\n') || prefix === '' ? '' : '\n\n';
+  const insert = `${padding}${block}`;
+  const next = `${prefix}${insert}${suffix}`;
+  const caret = start + insert.length;
+  return { next, caret, from: start, to: end, insert };
 }
