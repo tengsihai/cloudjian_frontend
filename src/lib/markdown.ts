@@ -9,7 +9,7 @@ import {
 } from 'marked';
 import DOMPurify from 'dompurify';
 import { parseImageSrc } from './imageSize';
-import { fileIdFromEmbedSrc, isHttpUrl } from './embeds';
+import { fileIdFromEmbedSrc, IFRAME_ALLOW_POLICY, isAllowedIframeUrl, isHttpUrl } from './embeds';
 import { useRealApi } from './config';
 import { CALLOUT_META, calloutIconSvg, type CalloutType } from './callouts';
 import { replaceEmojiShortcodes } from './emoji';
@@ -494,6 +494,114 @@ const MARKDOWN_SANITIZE_CONFIG = {
   ADD_ATTR: ['target', 'rel'],
 };
 
+const STYLE_DIMENSION_RE =
+  /^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:em|ex|ch|px|pt|pc|rem|%))$/;
+const STYLE_COLOR_RE =
+  /^(?:#[0-9a-f]{3,8}|(?:rgb|rgba|hsl|hsla)\(\s*[\d.%\s,/]+\)|transparent|currentcolor|[a-z]{3,20})$/i;
+const STYLE_NUMBER_RE = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+function isDimension(value: string): boolean {
+  return STYLE_DIMENSION_RE.test(value);
+}
+
+function isColor(value: string): boolean {
+  return STYLE_COLOR_RE.test(value);
+}
+
+function isBoundedOffset(value: string): boolean {
+  if (value === '0') return true;
+  const match = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(em|ex|ch|px|pt|pc|rem|%)$/.exec(value);
+  if (!match) return false;
+  const numeric = Math.abs(Number(match[1]));
+  if (!Number.isFinite(numeric)) return false;
+  const unit = match[2];
+  if (unit === '%') return numeric <= 100;
+  if (unit === 'px' || unit === 'pt' || unit === 'pc') return numeric <= 200;
+  return numeric <= 5;
+}
+
+function isLineHeight(value: string): boolean {
+  return STYLE_DIMENSION_RE.test(value) || STYLE_NUMBER_RE.test(value);
+}
+
+const STYLE_VALIDATORS: Record<string, (value: string) => boolean> = {
+  color: isColor,
+  'background-color': isColor,
+  'border-color': isColor,
+  'border-bottom-color': isColor,
+  'border-left-color': isColor,
+  'border-right-color': isColor,
+  'border-top-color': isColor,
+  width: isDimension,
+  height: isDimension,
+  'min-width': isDimension,
+  'min-height': isDimension,
+  'max-width': isDimension,
+  'max-height': isDimension,
+  'margin-top': isDimension,
+  'margin-right': isDimension,
+  'margin-bottom': isDimension,
+  'margin-left': isDimension,
+  'padding-top': isDimension,
+  'padding-right': isDimension,
+  'padding-bottom': isDimension,
+  'padding-left': isDimension,
+  'border-width': isDimension,
+  'border-bottom-width': isDimension,
+  'border-left-width': isDimension,
+  'border-right-width': isDimension,
+  'border-top-width': isDimension,
+  'font-size': isDimension,
+  'letter-spacing': isDimension,
+  top: isBoundedOffset,
+  bottom: isBoundedOffset,
+  left: isBoundedOffset,
+  right: isBoundedOffset,
+  'line-height': isLineHeight,
+  'vertical-align': (value) =>
+    isDimension(value) ||
+    /^(?:baseline|sub|super|text-top|text-bottom|middle|top|bottom)$/i.test(value),
+  'font-weight': (value) => /^(?:normal|bold|bolder|lighter|[1-9]00)$/i.test(value),
+  'font-style': (value) => /^(?:normal|italic|oblique)$/i.test(value),
+  'text-align': (value) => /^(?:left|right|center|justify|start|end)$/i.test(value),
+  'text-decoration': (value) => /^(?:none|underline|overline|line-through)$/i.test(value),
+  'text-decoration-line': (value) => /^(?:none|underline|overline|line-through)$/i.test(value),
+  'white-space': (value) => /^(?:normal|nowrap|pre|pre-wrap|pre-line|break-spaces)$/i.test(value),
+  'word-break': (value) => /^(?:normal|break-all|keep-all)$/i.test(value),
+  'overflow-wrap': (value) => /^(?:normal|break-word|anywhere)$/i.test(value),
+  position: (value) => value.toLowerCase() === 'relative',
+};
+
+const STYLE_DECLARATION_LIMIT = 32;
+const STYLE_VALUE_LENGTH_LIMIT = 200;
+
+/**
+ * 只保留排版所需的 CSS 声明；移除 position:fixed/absolute、z-index、url()、
+ * transform/filter、动画等可用于覆盖应用 UI 或外链跟踪的属性。KaTeX 的
+ * 排版内联样式（top/height/vertical-align/margin/border/color）在此白名单内。
+ */
+export function sanitizeInlineStyle(style: string): string {
+  const declarations: string[] = [];
+  const seen = new Set<string>();
+  for (const rawDeclaration of style.split(';')) {
+    if (declarations.length >= STYLE_DECLARATION_LIMIT) break;
+    const colon = rawDeclaration.indexOf(':');
+    if (colon <= 0) continue;
+    const property = rawDeclaration.slice(0, colon).trim().toLowerCase();
+    if (!property || seen.has(property)) continue;
+    const value = rawDeclaration.slice(colon + 1).trim();
+    if (!value || value.length > STYLE_VALUE_LENGTH_LIMIT) continue;
+    if (/[\\]|!(?:\s*)important|(?:url|expression|var|attr|env|calc|javascript)\s*\(/i.test(value)) {
+      continue;
+    }
+    const validator = STYLE_VALIDATORS[property];
+    if (!validator || !validator(value)) continue;
+    declarations.push(`${property}: ${value}`);
+    seen.add(property);
+  }
+  return declarations.join('; ');
+}
+
 function dropNode(node: Element) {
   node.parentNode?.removeChild(node);
 }
@@ -502,7 +610,7 @@ function dropNode(node: Element) {
 function sanitizeEmbedNode(node: Element, tag: string): boolean {
   if (tag === 'iframe') {
     const src = (node.getAttribute('src') ?? '').trim();
-    if (!isHttpUrl(src)) {
+    if (!isAllowedIframeUrl(src)) {
       dropNode(node);
       return true;
     }
@@ -528,12 +636,11 @@ function sanitizeEmbedNode(node: Element, tag: string): boolean {
     node.setAttribute('loading', 'lazy');
     node.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     node.setAttribute('frameborder', '0');
-    if (!node.getAttribute('allow')) {
-      node.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
-    }
+    // 无论正文里写了什么 allow（如 camera/microphone/geolocation），都覆盖为固定白名单。
+    node.setAttribute('allow', IFRAME_ALLOW_POLICY);
     if (!node.getAttribute('width')) node.setAttribute('width', '640');
     if (!node.getAttribute('height')) node.setAttribute('height', '360');
-    if (!node.hasAttribute('allowfullscreen')) node.setAttribute('allowfullscreen', '');
+    node.setAttribute('allowfullscreen', '');
     return true;
   }
 
@@ -563,6 +670,12 @@ function sanitizeEmbedNode(node: Element, tag: string): boolean {
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   const tag = (node.tagName || '').toLowerCase();
+  const style = node.getAttribute('style');
+  if (style !== null) {
+    const sanitized = sanitizeInlineStyle(style);
+    if (sanitized) node.setAttribute('style', sanitized);
+    else node.removeAttribute('style');
+  }
   if (tag === 'a') {
     const target = (node.getAttribute('target') ?? '').trim().toLowerCase();
     if (target === '_blank') {

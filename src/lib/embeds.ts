@@ -6,6 +6,43 @@ export type MediaKind = 'video' | 'audio';
 export const IFRAME_DEFAULT_WIDTH = 640;
 export const IFRAME_DEFAULT_HEIGHT = 360;
 
+/** 渲染及插入 IFrame 时统一覆盖 allow，只保留媒体播放、画中画与全屏能力。 */
+export const IFRAME_ALLOW_POLICY = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+
+/**
+ * 允许嵌入的域名后缀（精确匹配域名或其子域名）；外部 IFrame 还必须使用 HTTPS。
+ * 可通过 VITE_IFRAME_ALLOWED_HOSTS 以逗号分隔追加内部/额外域名。
+ */
+export const DEFAULT_IFRAME_ALLOWED_DOMAINS = [
+  'youtube.com',
+  'youtube-nocookie.com',
+  'vimeo.com',
+  'bilibili.com',
+  'v.qq.com',
+  'youku.com',
+  'iqiyi.com',
+  'figma.com',
+  'docs.google.com',
+  'drive.google.com',
+  'codepen.io',
+  'jsfiddle.net',
+  'github.com',
+  'spotify.com',
+  'soundcloud.com',
+] as const;
+
+function parseAllowedHosts(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((host) => host.trim().toLowerCase().replace(/\.$/, ''))
+    .filter(Boolean);
+}
+
+const EXTRA_IFRAME_ALLOWED_DOMAINS = parseAllowedHosts(
+  import.meta.env.VITE_IFRAME_ALLOWED_HOSTS,
+);
+
 /** 文件库附件在正文里使用站内路径 `/files/{file_id}`，渲染播放前再换取短期播放地址。 */
 export function fileIdFromEmbedSrc(src: string): string | null {
   const match = /^\/files\/([A-Za-z0-9_-]+)(?:[?#].*)?$/.exec(src.trim());
@@ -24,9 +61,31 @@ export function escapeHtmlAttr(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
+export function isAllowedIframeUrl(raw: string): boolean {
+  const value = raw.trim();
+  if (!isHttpUrl(value)) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password) return false;
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  const allowedDomains = [...DEFAULT_IFRAME_ALLOWED_DOMAINS, ...EXTRA_IFRAME_ALLOWED_DOMAINS];
+  const isListed = allowedDomains.some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
+  );
+  if (isListed) return url.protocol === 'https:';
+  if (typeof window !== 'undefined') {
+    return url.origin === window.location.origin;
+  }
+  return false;
+}
+
 export function normalizeIframeUrl(raw: string): string | null {
   const value = raw.trim();
-  return isHttpUrl(value) ? value : null;
+  return isAllowedIframeUrl(value) ? value : null;
 }
 
 export function normalizeMediaUrl(raw: string): string | null {
@@ -37,7 +96,7 @@ export function normalizeMediaUrl(raw: string): string | null {
 }
 
 export function buildIframeEmbed(url: string): string {
-  return `<iframe src="${escapeHtmlAttr(url)}" width="${IFRAME_DEFAULT_WIDTH}" height="${IFRAME_DEFAULT_HEIGHT}" allowfullscreen></iframe>`;
+  return `<iframe src="${escapeHtmlAttr(url)}" width="${IFRAME_DEFAULT_WIDTH}" height="${IFRAME_DEFAULT_HEIGHT}" allow="${IFRAME_ALLOW_POLICY}" allowfullscreen></iframe>`;
 }
 
 export function buildVideoEmbed(src: string): string {
