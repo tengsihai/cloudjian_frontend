@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_AWS_REGION?: string;
   readonly VITE_BUILD_SHA?: string;
   readonly VITE_BUILD_TIME?: string;
+  readonly VITE_IFRAME_ALLOWED_HOSTS?: string;
 }
 
 interface ImportMeta {

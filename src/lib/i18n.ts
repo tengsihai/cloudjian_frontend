@@ -1876,14 +1876,16 @@ Object.assign(en, {
   'IFrame 地址': 'IFrame URL',
   '视频地址': 'Video URL',
   '音频地址': 'Audio URL',
-  '仅支持 http/https 地址；目标网站需允许被嵌入，预览和分享页中可直接交互。':
-    'Only http/https URLs are supported. The target site must allow embedding; the iframe is interactive in preview and shared pages.',
+  '仅支持 https:// 且在允许列表内的 IFrame 地址；目标网站需允许被嵌入，预览和分享页中可直接交互。':
+    'Only https:// IFrame URLs on the allowlist are supported. The target site must allow embedding; the iframe is interactive in preview and shared pages.',
   '支持 http/https 视频地址；上传的附件可在「附件」抽屉里点「嵌入播放」。':
     'Supports http/https video URLs. For uploaded attachments, open Attachments and choose Embed & play.',
   '支持 http/https 音频地址；上传的附件可在「附件」抽屉里点「嵌入播放」。':
     'Supports http/https audio URLs. For uploaded attachments, open Attachments and choose Embed & play.',
   '请输入以 http:// 或 https:// 开头的 IFrame 地址':
     'Enter an IFrame URL starting with http:// or https://',
+  '仅支持 https:// 且在允许列表内的 IFrame 地址':
+    'Only https:// IFrame URLs on the allowlist are supported',
   '请输入以 http://、https:// 或 /files/ 开头的媒体地址':
     'Enter a media URL starting with http://, https:// or /files/',
   '无法嵌入：请检查嵌入地址': 'Unable to embed: check the embed URL',
@@ -1952,14 +1954,16 @@ Object.assign(ja, {
   'IFrame 地址': 'IFrame URL',
   '视频地址': '動画 URL',
   '音频地址': '音声 URL',
-  '仅支持 http/https 地址；目标网站需允许被嵌入，预览和分享页中可直接交互。':
-    'http/https の URL のみ対応しています。埋め込みを許可しているサイトが必要で、プレビューと共有ページで直接操作できます。',
+  '仅支持 https:// 且在允许列表内的 IFrame 地址；目标网站需允许被嵌入，预览和分享页中可直接交互。':
+    'https:// の許可リスト内 IFrame URL のみ対応しています。埋め込みを許可しているサイトが必要で、プレビューと共有ページで直接操作できます。',
   '支持 http/https 视频地址；上传的附件可在「附件」抽屉里点「嵌入播放」。':
     'http/https の動画 URL に対応しています。アップロードした添付ファイルは「添付ファイル」ドロワーの「埋め込んで再生」から挿入できます。',
   '支持 http/https 音频地址；上传的附件可在「附件」抽屉里点「嵌入播放」。':
     'http/https の音声 URL に対応しています。アップロードした添付ファイルは「添付ファイル」ドロワーの「埋め込んで再生」から挿入できます。',
   '请输入以 http:// 或 https:// 开头的 IFrame 地址':
     'http:// または https:// で始まる IFrame URL を入力してください',
+  '仅支持 https:// 且在允许列表内的 IFrame 地址':
+    'https:// の許可リスト内 IFrame URL のみ対応しています',
   '请输入以 http://、https:// 或 /files/ 开头的媒体地址':
     'http://、https:// または /files/ で始まるメディア URL を入力してください',
   '无法嵌入：请检查嵌入地址': '埋め込めません：URL を確認してください',

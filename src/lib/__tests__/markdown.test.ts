@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { renderMarkdown, sanitizeInlineHtml } from '../markdown';
+import {
+  renderMarkdown,
+  sanitizeEmbedHtml,
+  sanitizeInlineHtml,
+  sanitizeInlineStyle,
+  sanitizeSvg,
+} from '../markdown';
 
 describe('Markdown link sanitization', () => {
   it('adds noopener to target=_blank links and preserves existing rel tokens', () => {
@@ -36,5 +42,118 @@ describe('Markdown syntax without lookbehind regexes', () => {
     expect(html).not.toContain('<span class="hljs-emphasis">snake');
     expect(html).toContain('<span class="hljs-strong">**bold**</span>');
     expect(html).toContain('<span class="hljs-emphasis">_italic_</span>');
+  });
+});
+
+describe('Embed and style hardening', () => {
+  it('keeps only allowlisted https iframe hosts and overrides user allow permissions', () => {
+    const html = sanitizeEmbedHtml(
+      '<iframe src="https://www.youtube.com/embed/abc" allow="camera; microphone; geolocation" sandbox="allow-same-origin"></iframe>',
+    );
+    expect(html).toContain('src="https://www.youtube.com/embed/abc"');
+    expect(html).toContain(
+      'allow="autoplay; encrypted-media; picture-in-picture; fullscreen"',
+    );
+    expect(html).not.toContain('camera');
+    expect(html).not.toContain('microphone');
+    expect(html).not.toContain('geolocation');
+    expect(html).toContain('sandbox="allow-scripts allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms allow-same-origin"');
+    expect(html).toContain('allowfullscreen');
+  });
+
+  it('drops iframes with disallowed hosts, plain-http external URLs, and javascript URLs', () => {
+    const disallowed = [
+      '<iframe src="https://example.com/embed"></iframe>',
+      '<iframe src="https://youtube.com.evil.example/embed"></iframe>',
+      '<iframe src="http://www.youtube.com/embed/abc"></iframe>',
+      '<iframe src="javascript:alert(1)"></iframe>',
+      '<iframe src="//www.youtube.com/embed/abc"></iframe>',
+    ];
+    for (const source of disallowed) {
+      expect(sanitizeEmbedHtml(source)).not.toContain('<iframe');
+      expect(renderMarkdown(source)).not.toContain('<iframe');
+    }
+    expect(renderMarkdown('<iframe src="https://player.vimeo.com/video/1" allow="camera"></iframe>')).toContain(
+      'allow="autoplay; encrypted-media; picture-in-picture; fullscreen"',
+    );
+  });
+
+  it('keeps same-origin iframes sandboxed without allow-same-origin', () => {
+    const sameOrigin = `${window.location.origin}/web/embed/demo`;
+    const html = sanitizeEmbedHtml(`<iframe src="${sameOrigin}"></iframe>`);
+    expect(html).toContain(`src="${sameOrigin}"`);
+    expect(html).toContain(
+      'sandbox="allow-scripts allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms"',
+    );
+    expect(html).not.toContain('allow-same-origin');
+  });
+
+  it('strips unsafe CSS declarations while preserving safe layout styles', () => {
+    const html = renderMarkdown(
+      '<div style="position:fixed;top:0;left:0;z-index:9999;background-image:url(https://evil.example/x);width:100px;color:red;vertical-align:middle;opacity:0;transform:scale(2)">x</div>',
+    );
+    expect(html).toContain('width: 100px');
+    expect(html).toContain('color: red');
+    expect(html).toContain('vertical-align: middle');
+    expect(html).not.toContain('position');
+    expect(html).not.toContain('z-index');
+    expect(html).not.toContain('url(');
+    expect(html).not.toContain('background-image');
+    expect(html).not.toContain('opacity');
+    expect(html).not.toContain('transform');
+  });
+
+  it('allows only bounded relative offsets', () => {
+    expect(sanitizeInlineStyle('position:absolute;inset:0;color:red')).toBe('color: red');
+    expect(sanitizeInlineStyle('position:relative;top:-0.25em;left:0')).toBe(
+      'position: relative; top: -0.25em; left: 0',
+    );
+    expect(sanitizeInlineStyle('position:relative;top:9999em')).toBe('position: relative');
+    expect(sanitizeInlineStyle('color: expression(alert(1)); width: 10px')).toBe('width: 10px');
+    expect(sanitizeInlineStyle('color: red !important')).toBe('');
+  });
+
+  it('preserves KaTeX inline layout styles after sanitization', () => {
+    const html = renderMarkdown('$\\frac{1}{2}$');
+    expect(html).toContain('class="katex"');
+    expect(html).toContain('height:');
+    expect(html).toContain('vertical-align:');
+    expect(html).toContain('style="');
+  });
+
+  it('strips dangerous link/media/SVG URLs and unsafe data URIs', () => {
+    const link = renderMarkdown('[x](javascript:alert(1))');
+    expect(link).not.toContain('javascript:');
+    expect(link).not.toContain('href');
+
+    const video = sanitizeEmbedHtml(
+      '<video src="javascript:alert(1)" poster="javascript:alert(2)"></video>',
+    );
+    expect(video).not.toContain('javascript:');
+    expect(video).not.toContain('src=');
+    expect(video).not.toContain('poster=');
+
+    const safeImage = renderMarkdown('![x](data:image/png;base64,iVBORw0KGgo=)');
+    expect(safeImage).toContain('data:image/png;base64,iVBORw0KGgo=');
+    const unsafeImage = renderMarkdown(
+      '![x](data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==)',
+    );
+    expect(unsafeImage).not.toContain('data:text/html');
+    expect(unsafeImage).not.toContain('src=');
+    const svgImage = renderMarkdown(
+      '![x](data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+)',
+    );
+    expect(svgImage).not.toContain('data:image/svg+xml');
+
+    const dataLink = sanitizeInlineHtml(
+      '<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">x</a>',
+    );
+    expect(dataLink).not.toContain('data:text/html');
+
+    const svg = sanitizeSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><use href="https://evil.example/x"/><rect width="10" height="10" fill="url(https://evil.example/x)"/></svg>',
+    );
+    expect(svg).not.toContain('evil.example');
+    expect(svg).not.toContain('url(');
   });
 });

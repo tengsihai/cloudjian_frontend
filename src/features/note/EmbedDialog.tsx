@@ -8,6 +8,7 @@ import {
   buildAudioEmbed,
   buildIframeEmbed,
   buildVideoEmbed,
+  isHttpUrl,
   normalizeIframeUrl,
   normalizeMediaUrl,
   type EmbedKind,
@@ -18,8 +19,8 @@ const KIND_META: Record<EmbedKind, { icon: typeof Globe; title: string; label: s
     icon: Globe,
     title: '嵌入 IFrame',
     label: 'IFrame 地址',
-    placeholder: 'https://example.com/embed/...',
-    hint: '仅支持 http/https 地址；目标网站需允许被嵌入，预览和分享页中可直接交互。',
+    placeholder: 'https://www.youtube.com/embed/...',
+    hint: '仅支持 https:// 且在允许列表内的 IFrame 地址；目标网站需允许被嵌入，预览和分享页中可直接交互。',
   },
   video: {
     icon: Video,
@@ -66,7 +67,11 @@ export function EmbedDialog({
     if (kind === 'iframe') {
       const normalized = normalizeIframeUrl(url);
       if (!normalized) {
-        setError(t('请输入以 http:// 或 https:// 开头的 IFrame 地址'));
+        setError(
+          isHttpUrl(url)
+            ? t('仅支持 https:// 且在允许列表内的 IFrame 地址')
+            : t('请输入以 http:// 或 https:// 开头的 IFrame 地址'),
+        );
         return;
       }
       onInsert(buildIframeEmbed(normalized));
