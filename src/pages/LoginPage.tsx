@@ -4,7 +4,7 @@ import { useAuth } from '../app/AuthContext';
 import { useI18n } from '../app/useI18n';
 import { Input } from 'vitrea-ui/form';
 import { Button } from '../ui';
-import { DEMO_LOGIN_HINT } from '../lib/auth';
+import { DEMO_LOGIN_HINT, safeLoginRedirect } from '../lib/auth';
 
 export function LoginPage() {
   const { session, signIn } = useAuth();
@@ -17,7 +17,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   const params = new URLSearchParams(location.search);
-  const from = params.get('redirect') || '/notes';
+  const from = safeLoginRedirect(params.get('redirect'));
   const changed = params.get('changed') === '1';
   const accountChanged = params.get('notice') === 'account-changed';
   if (session) return <Navigate to={session.mustChangePassword ? '/change-password' : from} replace />;
