@@ -5246,6 +5246,23 @@ input[type="checkbox"] {
   outline: none;
 }
 
+.graph-layout-progress {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border: 1px solid var(--subtle);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-caption);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 .graph-settings-panel {
   position: absolute;
   top: 72px;

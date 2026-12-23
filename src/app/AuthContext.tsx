@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 其他标签页续期或退出时同步本页登录态。
     const onStorage = (event: StorageEvent) => {
       if (event.key !== authLib.AUTH_STORAGE_KEY) return;
-      replaceSession(authLib.getSession());
+      replaceSession(authLib.reloadSessionFromStorage());
     };
     window.addEventListener('cloudjian:session', onSession);
     window.addEventListener('storage', onStorage);

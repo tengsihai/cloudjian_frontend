@@ -209,6 +209,19 @@ export function getSession(): AuthSession | null {
   }
 }
 
+/**
+ * 其他标签页改写登录态（storage 事件）时强制重读存储：即使本标签页此前因写入失败
+ * 降级为内存会话，也要同步其他标签页的退出 / 续期。
+ */
+export function reloadSessionFromStorage(): AuthSession | null {
+  if (!memoryOnlySession) return getSession();
+  const read = storageRead(AUTH_KEY);
+  if (!read.ok) return memorySession;
+  // 其他标签页已成功写入存储，解除内存降级后再走统一解析逻辑。
+  memoryOnlySession = false;
+  return getSession();
+}
+
 let refreshInFlight: Promise<AuthSession | null> | null = null;
 
 function publishSession(session: AuthSession): AuthSession {
