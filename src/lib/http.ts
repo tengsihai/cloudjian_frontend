@@ -1,6 +1,6 @@
 import { API_BASE } from './config';
 import { getAccessTokenAsync, onAccountDisabled, onPasswordChangeRequired, onUnauthorized, recoverSession } from './auth';
-import { ApiError, isAccountDisabledError } from './errors';
+import { AUTH_SESSION_STALE_MESSAGE, ApiError, isAccountDisabledError } from './errors';
 import { localize, localizeVars } from './i18n';
 
 type Query = Record<string, string | number | boolean | undefined | null>;
@@ -140,7 +140,7 @@ export async function request<T>(
     const stale =
       serverCode === 'AUTH_TOKEN_STALE' ||
       serverCode === 'AUTH_WRONG_TOKEN_TYPE' ||
-      serverMessage === '会话无效或已过期，请重新登录';
+      serverMessage === AUTH_SESSION_STALE_MESSAGE;
     onUnauthorized(stale ? 'account-changed' : undefined);
   }
   if (response.status === 428) onPasswordChangeRequired();

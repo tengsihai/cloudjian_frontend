@@ -27,6 +27,13 @@ export class ApiError extends Error {
 }
 
 /**
+ * Lambda 返回的 401「会话失效」统一文案（后端 const.ERRORS 的 AUTH_TOKEN_STALE /
+ * AUTH_WRONG_TOKEN_TYPE）。04-接口文档规定响应不下发 error_code，http.ts 只能按
+ * error_message 精确匹配来识别账号状态变更；修改后端文案时必须同步此常量与 i18n 字典。
+ */
+export const AUTH_SESSION_STALE_MESSAGE = '会话无效或已过期，请重新登录';
+
+/**
  * 403 ACCOUNT_DISABLED（账号禁用 / 删除中）的识别。
  * 真实接口不随响应下发错误码，只能按错误文案识别；mock 构造的 ApiError 另带 code。
  */
