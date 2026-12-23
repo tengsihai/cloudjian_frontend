@@ -17,6 +17,11 @@ import {
   type GraphSettings,
   type RenderGraphNode,
 } from '../../lib/graph';
+import {
+  FORCE_LAYOUT_TICKS,
+  stepForceLayout,
+  type ForceLayoutLink,
+} from '../../lib/graphLayout';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
 import { EmptyState } from '../../components/EmptyState';
@@ -35,6 +40,9 @@ interface ContextMenuState {
   y: number;
   node: RenderGraphNode;
 }
+
+/** 每帧最多用于布局计算的时间预算（毫秒），其余时间留给输入与绘制。 */
+const LAYOUT_FRAME_BUDGET_MS = 8;
 
 function GraphCanvas({
   nodes: sourceNodes,
@@ -94,8 +102,9 @@ function GraphCanvas({
   }, []);
 
   // 布局：节点 / 边或力度设置变化时重新运行力导向模拟。
+  // 大规模图用 Barnes-Hut 近似，并按帧预算分片推进，避免同步长任务冻结主线程。
   useEffect(() => {
-    if (!size.width || !size.height) return;
+    if (!size.width || !size.height) return undefined;
     const nodes: LayoutNode[] = sourceNodesRef.current.map((node, index, list) => {
       const count = Math.max(list.length, 1);
       const radius = Math.min(260, 90 + count * 4);
@@ -108,94 +117,83 @@ function GraphCanvas({
         vy: 0,
       };
     });
-    const edgeList = edgesRef.current;
-    const byId = new Map(nodes.map((node) => [node.id, node]));
-
-    const repel = 1600 * (settings.repelForce / 100);
-    const attraction = 0.012 * (settings.linkForce / 100);
-    const center = 0.0015 * (settings.centerForce / 100);
-    const linkDistance = settings.linkDistance;
-
-    for (let tick = 0; tick < 260; tick += 1) {
-      for (let i = 0; i < nodes.length; i += 1) {
-        for (let j = i + 1; j < nodes.length; j += 1) {
-          const a = nodes[i];
-          const b = nodes[j];
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const dist2 = Math.max(dx * dx + dy * dy, 40);
-          const dist = Math.sqrt(dist2);
-          const force = repel / dist2;
-          const fx = (dx / dist) * force;
-          const fy = (dy / dist) * force;
-          a.vx -= fx;
-          a.vy -= fy;
-          b.vx += fx;
-          b.vy += fy;
-        }
-      }
-      if (attraction > 0) {
-        for (const edge of edgeList) {
-          const a = byId.get(edge.source);
-          const b = byId.get(edge.target);
-          if (!a || !b) continue;
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const dist = Math.max(Math.hypot(dx, dy), 1);
-          const force = (dist - linkDistance) * attraction;
-          const fx = (dx / dist) * force;
-          const fy = (dy / dist) * force;
-          a.vx += fx;
-          a.vy += fy;
-          b.vx -= fx;
-          b.vy -= fy;
-        }
-      }
-      for (const node of nodes) {
-        node.vx -= node.x * center;
-        node.vy -= node.y * center;
-        node.vx *= 0.82;
-        node.vy *= 0.82;
-        node.x += node.vx;
-        node.y += node.vy;
-      }
+    const indexById = new Map(nodes.map((node, index) => [node.id, index]));
+    const links: ForceLayoutLink[] = [];
+    for (const edge of edgesRef.current) {
+      const source = indexById.get(edge.source);
+      const target = indexById.get(edge.target);
+      if (source === undefined || target === undefined) continue;
+      links.push({ source, target });
     }
 
-    if (!nodes.length) {
-      nodesRef.current = [];
-    } else {
-      nodesRef.current = nodes;
-      const minX = Math.min(...nodes.map((node) => node.x));
-      const maxX = Math.max(...nodes.map((node) => node.x));
-      const minY = Math.min(...nodes.map((node) => node.y));
-      const maxY = Math.max(...nodes.map((node) => node.y));
-      const width = Math.max(size.width - 80, 120);
-      const height = Math.max(size.height - 80, 120);
-      const scale = Math.min(
-        width / Math.max(maxX - minX, 1),
-        height / Math.max(maxY - minY, 1),
-        1.4,
-      );
-      const sizeKey = `${size.width}x${size.height}`;
-      if (fitRef.current.structureKey !== structureKey || fitRef.current.sizeKey !== sizeKey) {
-        viewRef.current = {
-          scale,
-          x: size.width / 2 - ((minX + maxX) / 2) * scale,
-          y: size.height / 2 - ((minY + maxY) / 2) * scale,
-        };
-      }
-    }
-
+    const params = {
+      repel: 1600 * (settings.repelForce / 100),
+      attraction: 0.012 * (settings.linkForce / 100),
+      center: 0.0015 * (settings.centerForce / 100),
+      linkDistance: settings.linkDistance,
+    };
     const sizeKey = `${size.width}x${size.height}`;
-    if (fitRef.current.structureKey !== structureKey) {
-      if (animRef.current.raf) cancelAnimationFrame(animRef.current.raf);
-      animRef.current = { progress: 1, raf: 0 };
-      hoverIdRef.current = null;
-    }
-    fitRef.current = { ...fitRef.current, structureKey, sizeKey };
+    let cancelled = false;
+    let raf = 0;
+    let remaining = FORCE_LAYOUT_TICKS;
 
-    // 首次挂载 / 布局完成后立即重绘（drawRef 在当前提交后更新）。
-    window.requestAnimationFrame(() => drawRef.current());
+    const finish = () => {
+      if (cancelled) return;
+      if (!nodes.length) {
+        nodesRef.current = [];
+      } else {
+        nodesRef.current = nodes;
+        const minX = Math.min(...nodes.map((node) => node.x));
+        const maxX = Math.max(...nodes.map((node) => node.x));
+        const minY = Math.min(...nodes.map((node) => node.y));
+        const maxY = Math.max(...nodes.map((node) => node.y));
+        const width = Math.max(size.width - 80, 120);
+        const height = Math.max(size.height - 80, 120);
+        const scale = Math.min(
+          width / Math.max(maxX - minX, 1),
+          height / Math.max(maxY - minY, 1),
+          1.4,
+        );
+        if (fitRef.current.structureKey !== structureKey || fitRef.current.sizeKey !== sizeKey) {
+          viewRef.current = {
+            scale,
+            x: size.width / 2 - ((minX + maxX) / 2) * scale,
+            y: size.height / 2 - ((minY + maxY) / 2) * scale,
+          };
+        }
+      }
+
+      if (fitRef.current.structureKey !== structureKey) {
+        if (animRef.current.raf) cancelAnimationFrame(animRef.current.raf);
+        animRef.current = { progress: 1, raf: 0 };
+        hoverIdRef.current = null;
+      }
+      fitRef.current = { ...fitRef.current, structureKey, sizeKey };
+
+      // 首次挂载 / 布局完成后立即重绘（drawRef 在当前提交后更新）。
+      window.requestAnimationFrame(() => drawRef.current());
+    };
+
+    const runChunk = () => {
+      if (cancelled) return;
+      const start = performance.now();
+      // 至少推进 1 tick，超出帧预算后把剩余 tick 让给下一帧。
+      do {
+        stepForceLayout(nodes, links, params, 1);
+        remaining -= 1;
+      } while (remaining > 0 && performance.now() - start < LAYOUT_FRAME_BUDGET_MS);
+      if (remaining > 0) {
+        raf = window.requestAnimationFrame(runChunk);
+      } else {
+        finish();
+      }
+    };
+
+    runChunk();
+    return () => {
+      cancelled = true;
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, [
     structureKey,
     size.width,
