@@ -37,4 +37,8 @@ export default tseslint.config(
     files: ['src/types/**/*.d.ts'],
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },
+  {
+    files: ['e2e/**/*.ts', 'scripts/**/*.mjs', 'playwright.config.ts'],
+    languageOptions: { globals: globals.node },
+  },
 );
