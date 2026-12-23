@@ -44,7 +44,7 @@ export function ImageDrawer({
 
   const assetQuery = useQuery({
     queryKey: ['assets', noteId],
-    queryFn: () => api.listAssets({ note_id: noteId, page: 1, page_size: 50 }),
+    queryFn: ({ signal }) => api.listAssets({ note_id: noteId, page: 1, page_size: 50 }, { signal }),
     enabled: open,
   });
 

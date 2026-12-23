@@ -50,13 +50,17 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
 
   const recent = useQuery({
     queryKey: ['notes', 'home', 'recent'],
-    queryFn: () => api.getNotes({ all: true, include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
+    queryFn: ({ signal }) =>
+      api.getNotes({ all: true, include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }, { signal }),
     enabled: activeTab === 'recent',
   });
   const shared = useQuery({
     queryKey: ['notes', 'home', 'shared'],
-    queryFn: () =>
-      api.getNotes({ scope: 'shared', include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }),
+    queryFn: ({ signal }) =>
+      api.getNotes(
+        { scope: 'shared', include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 },
+        { signal },
+      ),
     enabled: activeTab === 'shared',
   });
 

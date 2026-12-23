@@ -93,15 +93,18 @@ export function NoteListPane({
   const locale = apiSortValue === 'title' ? uiLang : undefined;
   const notes = useInfiniteQuery({
     queryKey: ['notes', 'pane', 'mine', dir, sort, sortDir, uiLang],
-    queryFn: ({ pageParam }) =>
-      api.getNotes({
-        category_path: dir,
-        sort: apiSortValue,
-        sort_dir: sortDir,
-        locale,
-        page: pageParam,
-        page_size: 100,
-      }),
+    queryFn: ({ pageParam, signal }) =>
+      api.getNotes(
+        {
+          category_path: dir,
+          sort: apiSortValue,
+          sort_dir: sortDir,
+          locale,
+          page: pageParam,
+          page_size: 100,
+        },
+        { signal },
+      ),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.has_more && last.items.length > 0 ? last.page + 1 : undefined),
     enabled: scope === 'mine',
@@ -109,15 +112,18 @@ export function NoteListPane({
 
   const sharedDirs = useQuery({
     queryKey: ['dirs', 'pane', 'shared', shareId, dir, sort, sortDir],
-    queryFn: () =>
-      api.getDirs({
-        scope: 'shared',
-        share_id: shareId,
-        path: dir,
-        depth: 1,
-        sort,
-        sort_dir: sortDir,
-      }),
+    queryFn: ({ signal }) =>
+      api.getDirs(
+        {
+          scope: 'shared',
+          share_id: shareId,
+          path: dir,
+          depth: 1,
+          sort,
+          sort_dir: sortDir,
+        },
+        { signal },
+      ),
     enabled: scope === 'shared' && !!shareId && !!dir,
   });
 
@@ -166,7 +172,7 @@ export function NoteListPane({
 
   const shares = useQuery({
     queryKey: ['shares', 'incoming', 'all'],
-    queryFn: fetchAllIncomingShares,
+    queryFn: ({ signal }) => fetchAllIncomingShares({ signal }),
     enabled: scope === 'shared' && !!shareId,
   });
   const currentShare = shares.data?.find((item) => item.share_id === shareId);

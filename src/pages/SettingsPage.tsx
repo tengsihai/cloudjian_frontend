@@ -427,7 +427,10 @@ function SecuritySettings({ onPasswordDone }: { onPasswordDone: () => Promise<vo
 function AccessLogPanel() {
   const { t } = useI18n();
   const { uiLang } = usePreferences();
-  const logs = useQuery({ queryKey: ['access-logs'], queryFn: () => api.getAccessLogs() });
+  const logs = useQuery({
+    queryKey: ['access-logs'],
+    queryFn: ({ signal }) => api.getAccessLogs({ signal }),
+  });
   const current = logs.data?.current;
 
   const columns: TableColumnsType<AccessLogItem> = [

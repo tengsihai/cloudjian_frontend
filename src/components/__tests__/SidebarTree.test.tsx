@@ -93,7 +93,10 @@ describe('SharedTree lazy loading', () => {
     await waitFor(() => {
       expect(getDirs).toHaveBeenCalledTimes(1);
     });
-    expect(getDirs).toHaveBeenCalledWith({ scope: 'shared', share_id: 's1', path: '工作' });
+    expect(getDirs).toHaveBeenCalledWith(
+      { scope: 'shared', share_id: 's1', path: '工作' },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     await screen.findByText('子目录');
     expect(getDirs).toHaveBeenCalledTimes(1);
 
@@ -103,6 +106,7 @@ describe('SharedTree lazy loading', () => {
     });
     expect(getDirs).toHaveBeenLastCalledWith(
       expect.objectContaining({ scope: 'shared', share_id: 's1', path: '工作/子目录' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     await screen.findByText('更深');
     expect(getDirs).toHaveBeenCalledTimes(2);
@@ -132,11 +136,19 @@ describe('SharedTree lazy loading', () => {
     await waitFor(() => {
       expect(getDirs).toHaveBeenCalledTimes(2);
     });
-    expect(getDirs).toHaveBeenNthCalledWith(1, { scope: 'shared', share_id: 's1', path: '工作' });
-    expect(getDirs).toHaveBeenNthCalledWith(2, {
-      scope: 'shared',
-      share_id: 's1',
-      path: '工作/子目录',
-    });
+    expect(getDirs).toHaveBeenNthCalledWith(
+      1,
+      { scope: 'shared', share_id: 's1', path: '工作' },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(getDirs).toHaveBeenNthCalledWith(
+      2,
+      {
+        scope: 'shared',
+        share_id: 's1',
+        path: '工作/子目录',
+      },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 });

@@ -44,13 +44,13 @@ export function VersionDrawer({
 
   const versions = useQuery({
     queryKey: ['versions', noteId],
-    queryFn: () => api.getVersions(noteId),
+    queryFn: ({ signal }) => api.getVersions(noteId, { signal }),
     enabled: open,
   });
 
   const detail = useQuery({
     queryKey: ['version', noteId, compareTs],
-    queryFn: () => api.getVersion(noteId, compareTs!),
+    queryFn: ({ signal }) => api.getVersion(noteId, compareTs!, { signal }),
     enabled: open && compareTs !== null,
   });
 

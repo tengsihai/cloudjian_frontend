@@ -13,6 +13,8 @@ import { NOTEBOOK_SCOPE_JOB_TYPES, TRASH_JOB_TYPES, useTaskBusy, useTaskCenter }
 import { errorText, useToast } from '../app/ToastContext';
 import { isJobConflictError } from '../lib/jobs';
 import { fetchAllShares } from '../lib/queries';
+import { throwIfAborted } from '../lib/http';
+import type { ApiOptions } from '../lib/types';
 import { EmptyState } from '../components/EmptyState';
 import { TaskBusyOverlay, TaskInlineProgress } from '../components/TaskBusyOverlay';
 import { ConfirmDialog } from '../components/Overlays';
@@ -25,15 +27,16 @@ type TrashSortKey = 'name' | 'deleted_at';
 const ICON_PRESETS = ['📁', '📘', '📗', '📙', '🗂️', '📌', '⭐', '🧭', '💼', '🧪', '🎨', '🏷️'];
 
 /** 按当前 path 每层最多拉 3 层；更深且有子项的笔记本继续按自身 path 逐级加载。 */
-async function fetchTrashTree(rootPath: string): Promise<TrashPage> {
+async function fetchTrashTree(rootPath: string, options?: ApiOptions): Promise<TrashPage> {
   const collected = new Map<string, TrashItem>();
   const visited = new Set<string>();
   let total = 0;
 
   async function visit(path: string) {
     if (visited.has(path)) return;
+    throwIfAborted(options?.signal);
     visited.add(path);
-    const page = await api.getTrash({ path, depth: 3 });
+    const page = await api.getTrash({ path, depth: 3 }, options);
     total = Math.max(total, page.total);
     for (const item of page.items) {
       collected.set(`${item.type}:${item.path}`, item);
@@ -71,7 +74,7 @@ export function NotebookManagePage() {
 
   const dirs = useQuery({
     queryKey: ['dirs', 'mine', 'manage', ''],
-    queryFn: () => api.getDirs({ scope: 'mine', path: '', depth: 3 }),
+    queryFn: ({ signal }) => api.getDirs({ scope: 'mine', path: '', depth: 3 }, { signal }),
     enabled: !!path,
   });
   const dir: DirItem | null = useMemo(
@@ -92,14 +95,15 @@ export function NotebookManagePage() {
 
   const shares = useQuery({
     queryKey: ['shares', 'manage', path],
-    queryFn: () => fetchAllShares({ scope: 'outgoing', target_type: 'dir', target_dir: path }),
+    queryFn: ({ signal }) =>
+      fetchAllShares({ scope: 'outgoing', target_type: 'dir', target_dir: path }, { signal }),
     enabled: tab === 'share',
   });
   const dirShares: ShareItem[] = shares.data ?? [];
 
   const trash = useQuery({
     queryKey: ['trash', 'manage', path],
-    queryFn: () => fetchTrashTree(path),
+    queryFn: ({ signal }) => fetchTrashTree(path, { signal }),
     enabled: tab === 'trash',
   });
   const [purgeTarget, setPurgeTarget] = useState<TrashItem | null>(null);

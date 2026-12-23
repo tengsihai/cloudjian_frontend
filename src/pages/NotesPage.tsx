@@ -187,15 +187,18 @@ function NewNoteModal({
 
   const dirs = useQuery({
     queryKey: ['dirs', 'new-note', scope, shareId],
-    queryFn: () =>
-      api.getDirs({
-        scope,
-        share_id: shareId || undefined,
-        path: '',
-        depth: 1,
-        sort: 'name',
-        sort_dir: 'asc',
-      }),
+    queryFn: ({ signal }) =>
+      api.getDirs(
+        {
+          scope,
+          share_id: shareId || undefined,
+          path: '',
+          depth: 1,
+          sort: 'name',
+          sort_dir: 'asc',
+        },
+        { signal },
+      ),
     enabled: open,
     staleTime: 0,
   });
