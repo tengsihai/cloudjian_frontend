@@ -24,7 +24,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import type MindMap from 'simple-mind-map';
-import { nodeIconList } from 'simple-mind-map/src/svg/icons.js';
+import type { NodeIconGroup } from 'simple-mind-map/src/svg/icons.js';
 import { Button, Dropdown, SelectField, Tooltip, type MenuItem } from '../../ui';
 import { Modal } from '../../components/Overlays';
 import { Input } from 'vitrea-ui/form';
@@ -108,6 +108,18 @@ export function MindMapToolbar({
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkTitle, setLinkTitle] = useState('');
+  const [nodeIconList, setNodeIconList] = useState<NodeIconGroup[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    // 图标表单独动态加载，打开导图弹窗时不必连带打包 / 解析图标 SVG。
+    void import('simple-mind-map/src/svg/icons.js').then(({ nodeIconList: icons }) => {
+      if (alive) setNodeIconList(icons);
+    }).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!map) {

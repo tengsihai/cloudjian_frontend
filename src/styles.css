@@ -5400,3 +5400,17 @@ input[type="checkbox"] {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.route-loading {
+  display: grid;
+  place-items: center;
+  min-height: 50vh;
+  padding: 24px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.editor-loading {
+  height: 100%;
+  padding: 28px 34px;
+}

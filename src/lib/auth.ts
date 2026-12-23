@@ -1,11 +1,9 @@
-import {
-  AuthenticationDetails,
+import type {
   CognitoUser,
-  CognitoRefreshToken,
   CognitoUserPool,
-  type CognitoUserSession,
+  CognitoUserSession,
 } from 'amazon-cognito-identity-js';
-import { CLIENT_ID, USER_POOL_ID, useCognito } from './config';
+import { CLIENT_ID, USER_POOL_ID } from './config';
 import { AUTH_SESSION_STALE_MESSAGE } from './errors';
 import { storageRead, storageRemove, storageSet } from './storage';
 import type { SessionUser } from './types';
@@ -41,47 +39,30 @@ function clearSessionStorage(): void {
   if (!storageRemove(AUTH_KEY)) memoryOnlySession = true;
 }
 
-interface DemoAccount {
-  password: string;
-  user: SessionUser;
-  mustChangePassword?: boolean;
+// Cognito SDK 只在真正登录 / 续期时按需加载，避免把整套 SDK 塞进首屏主包。
+let cognitoPromise: Promise<typeof import('amazon-cognito-identity-js')> | null = null;
+
+function loadCognito() {
+  if (!cognitoPromise) {
+    cognitoPromise = import('amazon-cognito-identity-js').catch((err) => {
+      cognitoPromise = null;
+      throw err;
+    });
+  }
+  return cognitoPromise;
 }
 
-const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
-  'zhang.wei': {
-    password: 'demo',
-    user: { user_uuid: 'u-me', username: 'zhang.wei', role: 'admin' },
-  },
-  'li.na': {
-    password: 'demo',
-    user: { user_uuid: 'u-li', username: 'li.na', role: 'user' },
-  },
-  'wang.bo': {
-    password: 'demo',
-    user: { user_uuid: 'u-wang', username: 'wang.bo', role: 'user' },
-  },
-  newbie: {
-    password: 'demo',
-    user: { user_uuid: 'u-newbie', username: 'newbie', role: 'user' },
-    mustChangePassword: true,
-  },
-};
+let pool: CognitoUserPool | null = null;
 
-const pool = useCognito
-  ? new CognitoUserPool({ UserPoolId: USER_POOL_ID, ClientId: CLIENT_ID })
-  : null;
+async function getPool(): Promise<CognitoUserPool> {
+  if (!pool) {
+    const { CognitoUserPool: Pool } = await loadCognito();
+    pool = new Pool({ UserPoolId: USER_POOL_ID, ClientId: CLIENT_ID });
+  }
+  return pool;
+}
 
 let currentUser: CognitoUser | null = null;
-
-function encodeDemoToken(user: SessionUser) {
-  const payload = {
-    sub: user.user_uuid,
-    'cognito:username': user.username,
-    'cognito:groups': [user.role],
-    exp: Math.floor(Date.now() / 1000) + 20 * 60 * 60,
-  };
-  return btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
 
 function authErrorMessage(err: unknown): string {
   const rawMessage = (err as { message?: string } | null)?.message ?? '';
@@ -135,15 +116,16 @@ function sessionFromCognito(user: CognitoUser): AuthSession {
 }
 
 export async function signIn(username: string, password: string): Promise<AuthSession> {
-  if (!pool) {
+  if (!import.meta.env.VITE_USER_POOL_ID || !import.meta.env.VITE_CLIENT_ID) {
     await new Promise((resolve) => window.setTimeout(resolve, 260));
-    const account = DEMO_ACCOUNTS[username.trim()];
+    const demo = await import('./demoAuth');
+    const account = demo.findDemoAccount(username.trim());
     if (!account || account.password !== password) {
       throw new Error('用户名或密码错误');
     }
     const session: AuthSession = {
-      accessToken: encodeDemoToken(account.user),
-      idToken: encodeDemoToken(account.user),
+      accessToken: demo.encodeDemoToken(account.user),
+      idToken: demo.encodeDemoToken(account.user),
       refreshToken: `demo-refresh-${account.user.user_uuid}`,
       expiresAt: Date.now() + 20 * 60 * 60 * 1000,
       user: account.user,
@@ -153,7 +135,11 @@ export async function signIn(username: string, password: string): Promise<AuthSe
     return session;
   }
 
-  const cognitoUser = new CognitoUser({ Username: username.trim(), Pool: pool });
+  const [{ CognitoUser, AuthenticationDetails }, cognitoPool] = await Promise.all([
+    loadCognito(),
+    getPool(),
+  ]);
+  const cognitoUser = new CognitoUser({ Username: username.trim(), Pool: cognitoPool });
   const details = new AuthenticationDetails({ Username: username.trim(), Password: password });
 
   return new Promise<AuthSession>((resolve, reject) => {
@@ -253,20 +239,25 @@ export async function refreshSession(): Promise<AuthSession | null> {
     if (!stored?.refreshToken) return null;
     if (stored.accessToken !== base.accessToken && stored.expiresAt > Date.now()) return stored;
 
-    if (!pool) {
-      const account = DEMO_ACCOUNTS[stored.user.username];
+    if (!import.meta.env.VITE_USER_POOL_ID || !import.meta.env.VITE_CLIENT_ID) {
+      const demo = await import('./demoAuth');
+      const account = demo.findDemoAccount(stored.user.username);
       if (!account) return null;
       const next: AuthSession = {
         ...stored,
-        accessToken: encodeDemoToken(account.user),
-        idToken: encodeDemoToken(account.user),
+        accessToken: demo.encodeDemoToken(account.user),
+        idToken: demo.encodeDemoToken(account.user),
         expiresAt: Date.now() + 20 * 60 * 60 * 1000,
       };
       return publishSession(next);
     }
 
+    const [{ CognitoUser, CognitoRefreshToken }, cognitoPool] = await Promise.all([
+      loadCognito(),
+      getPool(),
+    ]);
     return new Promise<AuthSession | null>((resolve) => {
-      const user = new CognitoUser({ Username: stored.user.username, Pool: pool });
+      const user = new CognitoUser({ Username: stored.user.username, Pool: cognitoPool });
       const refreshToken = new CognitoRefreshToken({ RefreshToken: stored.refreshToken! });
       user.refreshSession(refreshToken, (err, session) => {
         if (err || !session) {
@@ -387,11 +378,9 @@ export function validatePassword(
 }
 
 /** mock 环境：改密成功后清掉演示账号的待改密标记（真实环境由后端注册表清除）。 */
-export function markDemoPasswordChanged(username: string): void {
-  const account = DEMO_ACCOUNTS[username.trim()];
-  if (account) account.mustChangePassword = false;
+export async function markDemoPasswordChanged(username: string): Promise<void> {
+  if (!import.meta.env.VITE_USER_POOL_ID || !import.meta.env.VITE_CLIENT_ID) {
+    const demo = await import('./demoAuth');
+    demo.markDemoPasswordChanged(username);
+  }
 }
-
-export const DEMO_LOGIN_HINT = useCognito
-  ? ''
-  : 'zhang.wei / demo；newbie / demo 可演示首登改密';

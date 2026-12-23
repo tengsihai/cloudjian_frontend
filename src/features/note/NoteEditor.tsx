@@ -569,7 +569,7 @@ export function NoteEditor({
       void hydrateAssetImages(container, noteIdRef.current);
       void hydrateFileMedia(container);
       hydrateCodeCopyButtons(container);
-      mountMindMaps(container);
+      void mountMindMaps(container);
       void hydrateMermaid(container, resolvedTheme);
       if (!canEdit) return;
       container.querySelectorAll<HTMLElement>('.md-mindmap-preview, .md-svg.md-mindmap-svg').forEach((node, index) => {

@@ -60,30 +60,39 @@ export function MindMapModal({
     if (!container || !initial) return undefined;
 
     let observer: ResizeObserver | null = null;
+    let cancelled = false;
     const frame = window.requestAnimationFrame(() => {
       if (!docRef.current) return;
-      const instance = createMindMap(container, docRef.current, {
+      void createMindMap(container, docRef.current, {
         insertText: { secondLevel: t('分支'), belowSecondLevel: t('子节点') },
-      });
-      mapRef.current = instance;
-      setMap(instance);
-      setLayout(docRef.current.layout);
-      setTheme(docRef.current.theme);
-      setReady(true);
-
-      instance.renderer.root?.active();
-
-      observer = new ResizeObserver(() => {
-        try {
-          instance.resize();
-        } catch {
-          // 弹窗关闭过程中 observer 可能比实例晚一步回调。
+      }).then((instance) => {
+        if (cancelled || !docRef.current) {
+          instance.destroy();
+          return;
         }
+        mapRef.current = instance;
+        setMap(instance);
+        setLayout(docRef.current.layout);
+        setTheme(docRef.current.theme);
+        setReady(true);
+
+        instance.renderer.root?.active();
+
+        observer = new ResizeObserver(() => {
+          try {
+            instance.resize();
+          } catch {
+            // 弹窗关闭过程中 observer 可能比实例晚一步回调。
+          }
+        });
+        observer.observe(container);
+      }).catch(() => {
+        if (!cancelled) setReady(false);
       });
-      observer.observe(container);
     });
 
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(frame);
       observer?.disconnect();
       const current = mapRef.current;

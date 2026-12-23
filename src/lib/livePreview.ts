@@ -344,12 +344,19 @@ class MindmapWidget extends WidgetType {
     }
     window.requestAnimationFrame(() => {
       if (this.disposed || !holder.isConnected) return;
-      try {
-        this.map = createMindMap(holder, sanitizeMindMapDoc(parsed), { readonly: true });
-      } catch {
-        wrap.textContent = localize('思维导图渲染失败');
-        wrap.classList.add('md-mindmap-invalid');
-      }
+      void createMindMap(holder, sanitizeMindMapDoc(parsed), { readonly: true })
+        .then((map) => {
+          if (this.disposed || !holder.isConnected) {
+            map.destroy();
+            return;
+          }
+          this.map = map;
+        })
+        .catch(() => {
+          if (this.disposed) return;
+          wrap.textContent = localize('思维导图渲染失败');
+          wrap.classList.add('md-mindmap-invalid');
+        });
     });
     return wrap;
   }

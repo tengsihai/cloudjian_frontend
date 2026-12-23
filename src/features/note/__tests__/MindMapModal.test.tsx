@@ -15,7 +15,7 @@ const mockState = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../lib/mindmapView', () => ({
-  createMindMap: (_el: HTMLElement, doc: MindMapDoc) => {
+  createMindMap: async (_el: HTMLElement, doc: MindMapDoc) => {
     mockState.docs.push(doc);
     return {
       renderer: { root: { active: vi.fn() } },

@@ -11,7 +11,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { api } from '../lib/api';
-import { useCognito, useRealApi } from '../lib/config';
+import { useRealApi } from '../lib/config';
 import { ApiError } from '../lib/errors';
 import * as authLib from '../lib/auth';
 import type { AuthSession } from '../lib/auth';
@@ -108,8 +108,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const changePassword = useCallback(
     async (previous: string, proposed: string) => {
       await api.changePassword(previous, proposed);
-      // mock 环境没有注册表，本地清待改密标记；真实环境由后端回写
-      if (!useCognito) authLib.markDemoPasswordChanged(session?.user.username ?? '');
+      // mock 环境没有注册表，本地清待改密标记；真实环境由后端回写。
+      await authLib.markDemoPasswordChanged(session?.user.username ?? '');
     },
     [session],
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Check } from 'lucide-react';
@@ -11,11 +11,13 @@ import { Modal } from '../components/Overlays';
 import { Button } from '../ui';
 import { Input } from 'vitrea-ui/form';
 import { EmptyState } from '../components/EmptyState';
-import { NoteEditor } from '../features/note/NoteEditor';
 import { NoteListPane } from '../features/note/NoteListPane';
 import { NotesHome } from '../features/note/NotesHome';
 import { createLocalNote, isLocalNoteId } from '../lib/localNotes';
 import { usePaneWidth } from '../lib/usePaneWidth';
+
+// CodeMirror / KaTeX / 实时预览体积较大，只在真正打开笔记时加载。
+const NoteEditor = lazy(() => import('../features/note/NoteEditor').then((m) => ({ default: m.NoteEditor })));
 
 interface NewNoteDraft {
   dir: string;
@@ -129,7 +131,17 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
       )}
       <section className={`editor-pane${noteId ? ' has-note' : ''}`}>
         {noteId ? (
-          <NoteEditor key={`${userUuid}:${editorKey}`} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
+          <Suspense
+            fallback={
+              <div className="editor-loading" role="status" aria-live="polite">
+                <div className="skeleton" style={{ width: '62%', height: 30 }} />
+                <div className="skeleton" style={{ width: '38%', height: 14, marginTop: 14 }} />
+                <div className="skeleton" style={{ width: '100%', height: 260, marginTop: 30 }} />
+              </div>
+            }
+          >
+            <NoteEditor key={`${userUuid}:${editorKey}`} noteId={noteId} onDirtyChange={setDirty} onDeleted={showCollection} />
+          </Suspense>
         ) : showList ? (
           <div style={{ display: 'grid', height: '100%', placeItems: 'center' }}>
             <EmptyState
