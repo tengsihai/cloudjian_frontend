@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  downloadBlob,
   formatBytes,
   formatDateTime,
   formatDocSize,
@@ -34,5 +35,37 @@ describe('format helpers', () => {
   it('returns a dash for missing timestamps', () => {
     expect(formatTime(null)).toBe('—');
     expect(formatDateTime(undefined)).toBe('—');
+  });
+
+  it('revokes blob download URLs asynchronously', () => {
+    vi.useFakeTimers();
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    const create = vi.fn(() => 'blob:mock');
+    const revoke = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: create });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: revoke });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    try {
+      downloadBlob(new Blob(['hello']), 'note.md');
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(revoke).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
+      expect(revoke).toHaveBeenCalledWith('blob:mock');
+    } finally {
+      click.mockRestore();
+      if (originalCreate) {
+        Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: originalCreate });
+      } else {
+        delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
+      }
+      if (originalRevoke) {
+        Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: originalRevoke });
+      } else {
+        delete (URL as unknown as { revokeObjectURL?: unknown }).revokeObjectURL;
+      }
+      vi.useRealTimers();
+    }
   });
 });
