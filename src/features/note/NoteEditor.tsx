@@ -2107,6 +2107,15 @@ export function NoteEditor({
         canEdit={canEdit}
         isOwner={isOwner}
         currentContent={content}
+        beforeRollback={async () => {
+          // 自动保存可能在途；先等它结束，再确认是否仍有脏内容需要补存。
+          if (savingRef.current) {
+            const pending = saveInFlightRef.current;
+            if (!pending || !(await pending)) return false;
+          }
+          if (!dirtyRef.current) return true;
+          return saveRef.current({ manual: true });
+        }}
         onRestored={(nextContent, nextEtag) => {
           setContent(nextContent);
           setEtag(nextEtag);
