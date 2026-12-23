@@ -156,8 +156,13 @@ export async function uploadImage(
     asset_id: registered.asset_id,
     preview_url: registered.preview_url,
     uploaded: true,
-    markdown: `![${prepared.file.name}](${registered.url})`,
+    markdown: `![${escapeMarkdownAlt(prepared.file.name)}](${registered.url})`,
   };
+}
+
+/** 转义 Markdown 图片 alt 中的反斜杠与方括号，避免文件名破坏 `![alt](url)` 语法。 */
+export function escapeMarkdownAlt(text: string) {
+  return text.replace(/[\\[\]]/g, '\\$&');
 }
 
 export async function hydrateAssetImages(
@@ -190,7 +195,7 @@ function escapeRegExp(value: string) {
 export function removeImageReference(content: string, src: string) {
   if (!src) return content;
   const pattern = new RegExp(
-    `!\\[[^\\]]*\\]\\(${escapeRegExp(src)}(?:#width=\\d+)?(?:\\s+"[^"]*")?\\)[ \\t]*\\n?`,
+    `!\\[(?:\\\\.|[^\\]\\\\])*\\]\\(${escapeRegExp(src)}(?:#width=\\d+)?(?:\\s+"[^"]*")?\\)[ \\t]*\\n?`,
     'g',
   );
   let next = content.replace(pattern, '');

@@ -47,6 +47,7 @@ export function AdminUsersPage() {
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -65,8 +66,15 @@ export function AdminUsersPage() {
   });
 
   const patch = useMutation({
-    mutationFn: ({ uuid, body }: { uuid: string; body: { status?: 'active' | 'disabled'; role?: 'admin' | 'user' } }) =>
-      api.updateUser(uuid, body),
+    mutationFn: ({
+      uuid,
+      username,
+      body,
+    }: {
+      uuid: string;
+      username: string;
+      body: { status?: 'active' | 'disabled'; role?: 'admin' | 'user' };
+    }) => api.updateUser(uuid, body, username),
     onSuccess: () => {
       toast(t('用户已更新'));
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
@@ -218,7 +226,7 @@ export function AdminUsersPage() {
             setDeleteTarget(row);
             setTyped('');
           }}
-          onPatch={(body) => patch.mutate({ uuid: row.user_uuid, body })}
+          onPatch={(body) => patch.mutate({ uuid: row.user_uuid, username: row.username, body })}
         />
       ),
     },
@@ -285,9 +293,13 @@ export function AdminUsersPage() {
 
       <CreateUserModal
         open={createOpen}
-        busy={false}
-        onClose={() => setCreateOpen(false)}
+        busy={creating}
+        onClose={() => {
+          if (!creating) setCreateOpen(false);
+        }}
         onSubmit={async (input) => {
+          if (creating) return;
+          setCreating(true);
           try {
             await api.createUser(input);
             toast(t('用户已创建，首次登录需设置新密码'));
@@ -295,6 +307,8 @@ export function AdminUsersPage() {
             await queryClient.invalidateQueries({ queryKey: ['admin-users'] });
           } catch (err) {
             toast(t('创建失败：{msg}', { msg: errorText(err) }), 'error');
+          } finally {
+            setCreating(false);
           }
         }}
       />
@@ -466,7 +480,7 @@ function CreateUserModal({
               })
             }
           >
-            {t('创建用户')}
+            {busy ? t('创建中…') : t('创建用户')}
           </Button>
         </>
       }

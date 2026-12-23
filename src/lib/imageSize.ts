@@ -25,7 +25,7 @@ export function withImageWidth(src: string, width: number): string {
   return `${base}#width=${clampImageWidth(width)}`;
 }
 
-const IMAGE_MARKDOWN_RE = /!\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g;
+const IMAGE_MARKDOWN_RE = /!\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g;
 
 /** 在正文中按图片地址与 alt 找到 Markdown 图片引用并替换其宽度片段。 */
 export function replaceImageWidthInMarkdown(
@@ -57,7 +57,7 @@ export function replaceImageWidthInMarkdown(
 
 /** 把一段完整的行内 Markdown 图片语法（`![alt](url "title")`）改写成指定宽度。 */
 export function rewriteImageMarkdownWidth(source: string, width: number): string | null {
-  const match = /^(!\[[^\]]*\]\()([^)\s]+)((?:\s+"[^"]*")?\))$/.exec(source);
+  const match = /^(!\[(?:\\.|[^\]\\])*\]\()([^)\s]+)((?:\s+"[^"]*")?\))$/.exec(source);
   if (!match) return null;
   return `${match[1]}${withImageWidth(match[2], width)}${match[3]}`;
 }

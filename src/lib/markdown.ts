@@ -775,7 +775,7 @@ export function extractOutlineHeadings(source: string): OutlineHeading[] {
         .trim();
       // 仅含图片的标题（如图片行紧跟 --- 被解析为 Setext 标题）不生成大纲项。
       const hasImage =
-        containsImageToken(token.tokens) || /!\[[^\]]*\]\(|<img\b/i.test(rawText);
+        containsImageToken(token.tokens) || /!\[(?:\\.|[^\]\\])*\]\(|<img\b/i.test(rawText);
       if (text || !hasImage) {
         headings.push({
           level: Math.min(6, Math.max(1, token.depth ?? 1)),
