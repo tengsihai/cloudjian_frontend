@@ -35,6 +35,17 @@ describe('wikiLinks', () => {
     expect(parseWikiLinks(many)).toHaveLength(200);
   });
 
+  it('normalizes targets to NFC and deduplicates with Python casefold semantics', () => {
+    expect(parseWikiLinks('[[e\u0301]] [[é]]')).toEqual(['é']);
+    expect(parseWikiLinks('[[ß]] [[ss]] [[ẞ]]')).toEqual(['ß']);
+    expect(parseWikiLinks('[[ς]] [[σ]] [[Σ]]')).toEqual(['ς']);
+    expect(parseWikiLinks('[[I]] [[ı]] [[i]]')).toEqual(['I', 'ı']);
+    expect(parseWikiLinks('[[İ]] [[i\u0307]]')).toEqual(['İ']);
+    expect(parseWikiLinks('[[ﬁ]] [[fi]]')).toEqual(['ﬁ']);
+    expect(parseWikiLinks('[[ꭰ]] [[Ꭰ]]')).toEqual(['ꭰ']);
+    expect(resolveWikiLink('ß', [note({ title: 'SS', slug: 'ss' })], '工作')?.title).toBe('SS');
+  });
+
   it('parses display labels and cleans anchors', () => {
     expect(cleanTarget(' 目标 # 标题 ')).toBe('目标');
     expect(parseWikiLink('目标#节|显示')).toEqual({ target: '目标', label: '显示' });
