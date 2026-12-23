@@ -53,10 +53,17 @@ function asSummary(detail: NoteDetail): NoteSummary {
 }
 
 async function findAdminUser(userUuid: string, username?: string): Promise<AdminUser | null> {
-  const page = await request<{ items: AdminUser[] }>('GET', '/admin/users', {
-    query: { page: 1, page_size: 100, ...(username ? { q: username } : {}) },
-  });
-  return page.data.items.find((user) => user.user_uuid === userUuid) ?? null;
+  // 按页查找，避免用户总数超过单页 100 时漏掉目标；最多翻 20 页防止异常数据死循环。
+  for (let pageNo = 1; pageNo <= 20; pageNo += 1) {
+    const page = await request<{ items: AdminUser[]; total?: number }>('GET', '/admin/users', {
+      query: { page: pageNo, page_size: 100, ...(username ? { q: username } : {}) },
+    });
+    const found = page.data.items.find((user) => user.user_uuid === userUuid);
+    if (found) return found;
+    const total = page.data.total ?? 0;
+    if (page.data.items.length < 100 || pageNo * 100 >= total) break;
+  }
+  return null;
 }
 
 export const realApi = {
@@ -399,7 +406,11 @@ export const realApi = {
       `/notes/${encodeURIComponent(noteId)}/versions/${ts}`,
       { signal: options?.signal },
     );
-    return { ts: res.data.ts, content: res.data.content, size: 0 };
+    return {
+      ts: res.data.ts,
+      content: res.data.content,
+      size: new TextEncoder().encode(res.data.content).length,
+    };
   },
 
   async rollbackVersion(noteId: string, ts: number): Promise<{ version: number; etag: string }> {

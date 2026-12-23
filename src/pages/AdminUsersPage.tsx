@@ -14,6 +14,8 @@ import { useI18n } from '../app/useI18n';
 import { useTaskCenter } from '../app/TaskCenter';
 import { errorText, useToast } from '../app/ToastContext';
 import { ConfirmDialog, Modal } from '../components/Overlays';
+import { copyText } from '../lib/codeCopy';
+import { evaluatePasswordRules, passwordPolicyOk } from '../lib/passwordRules';
 import { EmptyState } from '../components/EmptyState';
 
 const STATUS_LABEL: Record<AdminUser['status'], string> = {
@@ -258,7 +260,7 @@ export function AdminUsersPage() {
             onChange={(event) => setQ(event.target.value)}
           />
         </div>
-        <SelectField className="select" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+        <SelectField className="select" aria-label={t('筛选')} value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
           <option value="">{t('全部状态')}</option>
           <option value="active">{t('正常')}</option>
           <option value="disabled">{t('已禁用')}</option>
@@ -459,7 +461,7 @@ function CreateUserModal({
     }
   }, [open]);
 
-  const validPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,20}$/.test(password);
+  const validPassword = passwordPolicyOk(evaluatePasswordRules(password));
   const valid = !!username.trim() && validPassword;
 
   return (
@@ -518,7 +520,7 @@ function CreateUserModal({
         </div>
         <div>
           <span className="label">{t('角色')}</span>
-          <SelectField className="lq-field" value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'user')}>
+          <SelectField className="lq-field" aria-label={t('角色')} value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'user')}>
             <option value="user">{t('成员')}</option>
             <option value="admin">{t('管理员')}</option>
           </SelectField>
@@ -552,7 +554,7 @@ function ResetPasswordModal({
   }, [user]);
 
   const result = user?.new_password;
-  const customValid = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,20}$/.test(password);
+  const customValid = passwordPolicyOk(evaluatePasswordRules(password));
 
   return (
     <Modal
@@ -589,12 +591,9 @@ function ResetPasswordModal({
               type="button"
               variant="secondary"
               onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(result);
-                  toast(t('已复制'));
-                } catch {
-                  toast(t('复制失败，请手动选择复制'), 'error');
-                }
+                const ok = await copyText(result);
+                if (ok) toast(t('已复制'));
+                else toast(t('复制失败，请手动选择复制'), 'error');
               }}
             >
               {t('复制')}
@@ -604,11 +603,11 @@ function ResetPasswordModal({
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>
           <label className="row" style={{ gap: 8 }}>
-            <input type="radio" checked={mode === 'generate'} onChange={() => setMode('generate')} />
+            <input type="radio" name="reset-password-mode" checked={mode === 'generate'} onChange={() => setMode('generate')} />
             {t('由服务端生成随机密码')}
           </label>
           <label className="row" style={{ gap: 8 }}>
-            <input type="radio" checked={mode === 'custom'} onChange={() => setMode('custom')} />
+            <input type="radio" name="reset-password-mode" checked={mode === 'custom'} onChange={() => setMode('custom')} />
             {t('自定义新密码')}
           </label>
           {mode === 'custom' && (

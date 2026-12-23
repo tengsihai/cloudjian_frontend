@@ -41,14 +41,16 @@ export function usePaneWidth(
       const onMove = (move: PointerEvent) => {
         setWidth(clamp(startWidth + move.clientX - startX, min, limit));
       };
-      const onUp = () => {
+      const stop = () => {
         window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointerup', stop);
+        window.removeEventListener('pointercancel', stop);
         document.body.classList.remove('pane-resizing');
       };
       document.body.classList.add('pane-resizing');
       window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
     },
     [maxOf, min, width],
   );

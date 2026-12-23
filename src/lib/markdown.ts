@@ -9,6 +9,7 @@ import {
 } from 'marked';
 import DOMPurify from 'dompurify';
 import { parseImageSrc } from './imageSize';
+import { localize } from './i18n';
 import { fileIdFromEmbedSrc, IFRAME_ALLOW_POLICY, isAllowedIframeUrl, isHttpUrl } from './embeds';
 import { useRealApi } from './config';
 import { CALLOUT_META, calloutIconSvg, type CalloutType } from './callouts';
@@ -752,17 +753,18 @@ svgRenderer.code = ({ text, lang }) => {
   if (normalizedLanguage === 'svg' || normalizedLanguage === 'image/svg+xml') {
     const isMindmap = /data-mindmap="/i.test(text);
     const sanitized = DOMPurify.sanitize(text, SVG_SANITIZE_CONFIG);
+    const emptyLabel = escapeHtml(localize('SVG 内容无效或不包含可渲染图形'));
     if (isMindmap) {
       return [
         '<figure class="md-svg md-mindmap-svg">',
-        `<div class="md-svg-preview" role="img" aria-label="思维导图">${sanitized}</div>`,
+        `<div class="md-svg-preview" role="img" aria-label="思维导图" data-empty-label="${emptyLabel}">${sanitized}</div>`,
         '</figure>',
       ].join('');
     }
     return [
       '<figure class="md-svg">',
       `<pre><code class="language-svg">${escapeHtml(text)}</code></pre>`,
-      `<div class="md-svg-preview" role="img" aria-label="SVG 预览">${sanitized}</div>`,
+      `<div class="md-svg-preview" role="img" aria-label="SVG 预览" data-empty-label="${emptyLabel}">${sanitized}</div>`,
       '</figure>',
     ].join('');
   }

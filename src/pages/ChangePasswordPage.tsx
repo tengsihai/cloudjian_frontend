@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Check, Circle } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
 import { useI18n } from '../app/useI18n';
 import { Input } from 'vitrea-ui/form';
 import { Button } from '../ui';
+import { PasswordRules } from '../components/PasswordRules';
+import { evaluatePasswordRules, passwordPolicyOk } from '../lib/passwordRules';
+import { errorText } from '../app/ToastContext';
 
 /**
  * 首登 / 管理员重置密码后的强制改密页。
@@ -25,13 +27,8 @@ export function ChangePasswordPage() {
   if (done) return <Navigate to="/login?changed=1" replace />;
   if (!session) return <Navigate to="/login" replace />;
 
-  const rules = {
-    length: password.length >= 8 && password.length <= 20,
-    upper: /[A-Z]/.test(password),
-    lower: /[a-z]/.test(password),
-    digit: /\d/.test(password),
-  };
-  const policyOk = rules.length && rules.upper && rules.lower && rules.digit;
+  const rules = evaluatePasswordRules(password);
+  const policyOk = passwordPolicyOk(rules);
   const mismatch = confirm.length > 0 && confirm !== password;
   const canSubmit = !busy && !!previous && policyOk && !mismatch && password.length > 0 && confirm.length > 0;
 
@@ -46,7 +43,7 @@ export function ChangePasswordPage() {
       setDone(true);
       signOut();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('改密失败，请稍后重试'));
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -63,7 +60,7 @@ export function ChangePasswordPage() {
           <p className="sub">{t('账号：{name}', { name: session.user.username })}</p>
 
           {error && (
-            <div className="banner error" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 16 }}>
+            <div className="banner error" role="alert" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 16 }}>
               {error}
             </div>
           )}
@@ -97,12 +94,7 @@ export function ChangePasswordPage() {
               hidePasswordLabel={t('隐藏')}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <ul style={{ listStyle: 'none', marginTop: 8, display: 'grid', gap: 4 }}>
-              <Rule ok={rules.length}>{t('8–20 位')}</Rule>
-              <Rule ok={rules.upper}>{t('包含大写字母')}</Rule>
-              <Rule ok={rules.lower}>{t('包含小写字母')}</Rule>
-              <Rule ok={rules.digit}>{t('包含数字')}</Rule>
-            </ul>
+            <PasswordRules rules={rules} />
           </div>
 
           <div className="form-row" style={{ marginBottom: 22 }}>
@@ -133,11 +125,3 @@ export function ChangePasswordPage() {
   );
 }
 
-function Rule({ ok, children }: { ok: boolean; children: React.ReactNode }) {
-  return (
-    <li className="caption rule" style={{ color: ok ? 'var(--success-ink)' : 'var(--ink-3)' }}>
-      {ok ? <Check size={13} aria-hidden /> : <Circle size={13} aria-hidden />}
-      <span>{children}</span>
-    </li>
-  );
-}

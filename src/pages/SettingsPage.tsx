@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useBlocker, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button, SelectField, Table, Tooltip } from '../ui';
 import { Input } from 'vitrea-ui/form';
 import type { TableColumnsType } from '../ui';
-import { Check, Circle, Settings, LockKeyhole, CircleHelp, Type } from 'lucide-react';
+import { Settings, LockKeyhole, CircleHelp, Type } from 'lucide-react';
 import { api } from '../lib/api';
 import { ApiError } from '../lib/errors';
 import { formatDateTime } from '../lib/format';
@@ -16,6 +16,8 @@ import { errorText, useToast } from '../app/ToastContext';
 import { fileToAvatar } from '../lib/avatar';
 import { getSession } from '../lib/auth';
 import { ConfirmDialog } from '../components/Overlays';
+import { PasswordRules } from '../components/PasswordRules';
+import { evaluatePasswordRules, passwordPolicyOk } from '../lib/passwordRules';
 
 type Tab = 'general' | 'editor' | 'security';
 
@@ -274,9 +276,11 @@ export function SettingsPage() {
                       value={draft.tz}
                       onChange={(event) => setDraft({ ...draft, tz: event.target.value })}
                     >
-                      {TZ_OPTIONS.map((option) => (
-                        <option key={option} value={option}>{option}</option>
-                      ))}
+                      {(draft.tz && !TZ_OPTIONS.includes(draft.tz) ? [draft.tz, ...TZ_OPTIONS] : TZ_OPTIONS).map(
+                        (option) => (
+                          <option key={option} value={option}>{option}</option>
+                        ),
+                      )}
                     </SelectField>
                   </SettingRow>
                   <SettingRow label={t('主题')}>
@@ -380,10 +384,11 @@ function SettingRow({
   hint?: string;
   children: React.ReactNode;
 }) {
+  const labelId = useId();
   return (
-    <div className="setting-row">
+    <div className="setting-row" role="group" aria-labelledby={labelId}>
       <div className="setting-label">
-        <span>{label}</span>
+        <span id={labelId}>{label}</span>
         {hint && <small>{hint}</small>}
       </div>
       <div className="setting-control">{children}</div>
@@ -502,13 +507,8 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const rules = {
-    length: proposed.length >= 8 && proposed.length <= 20,
-    upper: /[A-Z]/.test(proposed),
-    lower: /[a-z]/.test(proposed),
-    digit: /\d/.test(proposed),
-  };
-  const valid = rules.length && rules.upper && rules.lower && rules.digit && proposed === confirm && !!previous;
+  const rules = evaluatePasswordRules(proposed);
+  const valid = passwordPolicyOk(rules) && proposed === confirm && !!previous;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -553,12 +553,7 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
             hidePasswordLabel={t('隐藏')}
             onChange={(event) => setProposed(event.target.value)}
           />
-          <ul style={{ listStyle: 'none', marginTop: 8, display: 'grid', gap: 4 }}>
-            <Rule ok={rules.length}>{t('8–20 位')}</Rule>
-            <Rule ok={rules.upper}>{t('包含大写字母')}</Rule>
-            <Rule ok={rules.lower}>{t('包含小写字母')}</Rule>
-            <Rule ok={rules.digit}>{t('包含数字')}</Rule>
-          </ul>
+          <PasswordRules rules={rules} />
         </div>
         <div>
           <label className="label" htmlFor="confirm-password">{t('确认新密码')}</label>
@@ -586,11 +581,3 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
   );
 }
 
-function Rule({ ok, children }: { ok: boolean; children: React.ReactNode }) {
-  return (
-    <li className="caption rule" style={{ color: ok ? 'var(--success-ink)' : 'var(--ink-3)' }}>
-      {ok ? <Check size={13} aria-hidden /> : <Circle size={13} aria-hidden />}
-      <span>{children}</span>
-    </li>
-  );
-}

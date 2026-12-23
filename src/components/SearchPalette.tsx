@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Clock, Search } from 'lucide-react';
@@ -50,6 +50,8 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
     public: t('分享'),
   };
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const [value, setValue] = useState('');
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
@@ -65,10 +67,15 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
       setRecentUser('');
       return undefined;
     }
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setRecent(loadRecentSearches(userUuid));
     setRecentUser(userUuid);
     const id = window.setTimeout(() => inputRef.current?.focus(), 30);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      previousFocusRef.current?.focus?.();
+      previousFocusRef.current = null;
+    };
   }, [open, userUuid]);
 
   useEffect(() => {
@@ -106,12 +113,59 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
     setActive(0);
   }, [q]);
 
+  const openHit = useCallback(
+    (hit: SearchHit) => {
+      if (!canNavigate()) return;
+      const term = q.trim();
+      if (term) setRecent(saveRecentSearch(userUuid, term));
+      onClose();
+      if (hit.origin === 'own') {
+        navigate(`/notes/${hit.note_id}?dir=${encodeURIComponent(hit.category_path)}`);
+      } else if (hit.origin === 'shared') {
+        navigate(`/shared/${hit.note_id}?share=${hit.share_id ?? ''}`);
+      } else if (hit.public_token) {
+        navigate(`/p/${hit.public_token}`);
+      }
+    },
+    [q, userUuid, onClose, navigate],
+  );
+
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
+        return;
+      }
+      if (event.key === 'Tab') {
+        const panel = panelRef.current;
+        if (!panel) return;
+        const focusables = Array.from(
+          panel.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.getClientRects().length > 0);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          panel.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const current = document.activeElement;
+        if (!panel.contains(current)) {
+          event.preventDefault();
+          first.focus();
+          return;
+        }
+        if (event.shiftKey && current === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && current === last) {
+          event.preventDefault();
+          first.focus();
+        }
         return;
       }
       if (event.key === 'ArrowDown') {
@@ -130,21 +184,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
-
-  function openHit(hit: SearchHit) {
-    if (!canNavigate()) return;
-    const term = q.trim();
-    if (term) setRecent(saveRecentSearch(userUuid, term));
-    onClose();
-    if (hit.origin === 'own') {
-      navigate(`/notes/${hit.note_id}?dir=${encodeURIComponent(hit.category_path)}`);
-    } else if (hit.origin === 'shared') {
-      navigate(`/shared/${hit.note_id}?share=${hit.share_id ?? ''}`);
-    } else if (hit.public_token) {
-      navigate(`/p/${hit.public_token}`);
-    }
-  }
+  }, [open, onClose, flat, active, openHit]);
 
   function pickRecent(term: string) {
     setValue(term);
@@ -159,7 +199,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <div className="palette" role="dialog" aria-modal="true">
+      <div className="palette" role="dialog" aria-modal="true" ref={panelRef} tabIndex={-1}>
         <div className="palette-input">
           <Search size={16} aria-hidden />
           <input

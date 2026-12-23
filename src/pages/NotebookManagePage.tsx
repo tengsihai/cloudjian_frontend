@@ -90,6 +90,7 @@ export function NotebookManagePage() {
   const [saving, setSaving] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [exportConfirming, setExportConfirming] = useState(false);
+  const [leaveConfirming, setLeaveConfirming] = useState(false);
 
   useEffect(() => {
     setDraftName(name);
@@ -159,7 +160,15 @@ export function NotebookManagePage() {
     return trashSort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />;
   }
 
+  function infoDirty() {
+    return draftName.trim() !== name || (icon ?? null) !== (dir?.icon ?? null);
+  }
+
   function goBack() {
+    if (tab === 'info' && infoDirty()) {
+      setLeaveConfirming(true);
+      return;
+    }
     navigate(`/notes?dir=${encodeURIComponent(path)}`);
   }
 
@@ -183,30 +192,41 @@ export function NotebookManagePage() {
       return;
     }
     setSaving(true);
+    let iconSaved = false;
     try {
       if ((icon ?? null) !== (dir?.icon ?? null)) {
         await api.updateDir({ path, icon });
+        iconSaved = true;
       }
       if (nextName !== name) {
         const target = path.includes('/')
           ? `${path.slice(0, path.lastIndexOf('/'))}/${nextName}`
           : nextName;
         const oldPath = path;
-        const { job_id } = await api.moveDir({ source_path: oldPath, target_path: target, mode: 'rename' });
-        track(job_id, {
-          type: 'move_dir',
-          target: name,
-          paths: [oldPath],
-          onFinish: (job) => {
+        try {
+          const { job_id } = await api.moveDir({ source_path: oldPath, target_path: target, mode: 'rename' });
+          track(job_id, {
+            type: 'move_dir',
+            target: name,
+            paths: [oldPath],
+            onFinish: (job) => {
+              refreshAll();
+              if (job.status !== 'done') return;
+              navigate(`/notebooks/manage?path=${encodeURIComponent(target)}`, { replace: true });
+            },
+            retry: async () => {
+              const retried = await api.moveDir({ source_path: oldPath, target_path: target, mode: 'rename' });
+              return retried.job_id;
+            },
+          });
+        } catch (err) {
+          if (iconSaved) {
             refreshAll();
-            if (job.status !== 'done') return;
-            navigate(`/notebooks/manage?path=${encodeURIComponent(target)}`, { replace: true });
-          },
-          retry: async () => {
-            const retried = await api.moveDir({ source_path: oldPath, target_path: target, mode: 'rename' });
-            return retried.job_id;
-          },
-        });
+            toast(t('图标已保存，但重命名失败：{msg}', { msg: errorText(err) }), 'error');
+            return;
+          }
+          throw err;
+        }
       }
       refreshAll();
       toast(t('已保存'));
@@ -562,6 +582,17 @@ export function NotebookManagePage() {
         busy={busy}
         onClose={() => setPurgeTarget(null)}
         onConfirm={() => purgeTarget && void purge(purgeTarget)}
+      />
+      <ConfirmDialog
+        open={leaveConfirming}
+        title={t('未保存的修改')}
+        body={t('当前页面有未保存的修改，离开后修改将丢失。确定离开吗？')}
+        confirmText={t('离开')}
+        onClose={() => setLeaveConfirming(false)}
+        onConfirm={() => {
+          setLeaveConfirming(false);
+          navigate(`/notes?dir=${encodeURIComponent(path)}`);
+        }}
       />
       <ConfirmDialog
         open={exportConfirming}
