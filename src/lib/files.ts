@@ -36,12 +36,14 @@ export async function uploadFile(file: File, options?: ApiOptions): Promise<File
       options,
     );
   }
+  const form = new FormData();
+  Object.entries(presign.fields).forEach(([key, value]) => form.append(key, value));
+  form.append('file', file);
   const upload = await fetchWithTimeout(
     presign.upload_url,
     {
       method: presign.method,
-      headers: presign.headers,
-      body: file,
+      body: form,
       signal: options?.signal,
     },
     UPLOAD_TIMEOUT_MS,

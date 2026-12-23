@@ -25,8 +25,8 @@ import type {
 
 interface PresignResult {
   upload_url: string;
-  method: 'PUT';
-  headers: Record<string, string>;
+  method: 'POST';
+  fields: Record<string, string>;
   key: string;
   asset_id: string;
   expires_in: number;
@@ -584,13 +584,15 @@ export const realApi = {
   ): Promise<{ preview_url: string; etag: string }> {
     const presign = pendingUploads.get(assetId);
     if (!presign) throw new Error('上传地址已失效，请重试');
+    const form = new FormData();
+    Object.entries(presign.fields).forEach(([key, value]) => form.append(key, value));
+    form.append('file', file);
     try {
       const res = await fetchWithTimeout(
         presign.upload_url,
         {
           method: presign.method,
-          headers: presign.headers,
-          body: file,
+          body: form,
           signal: options?.signal,
         },
         UPLOAD_TIMEOUT_MS,
@@ -686,8 +688,8 @@ export const realApi = {
     file_id: string;
     key: string;
     upload_url: string;
-    method: 'PUT';
-    headers: Record<string, string>;
+    method: 'POST';
+    fields: Record<string, string>;
     expires_in: number;
     expires_at: number;
   }> {
@@ -695,8 +697,8 @@ export const realApi = {
       file_id: string;
       key: string;
       upload_url: string;
-      method: 'PUT';
-      headers: Record<string, string>;
+      method: 'POST';
+      fields: Record<string, string>;
       expires_in: number;
       expires_at: number;
     }>('POST', '/files/presign', {
@@ -730,8 +732,21 @@ export const realApi = {
   },
 
   async listFiles(options?: ApiOptions): Promise<{ items: FileItem[] }> {
-    const res = await request<{ items: FileItem[] }>('GET', '/files', { signal: options?.signal });
-    return { items: res.data.items };
+    const items: FileItem[] = [];
+    for (let page = 1; ; page += 1) {
+      const res = await request<{
+        items: FileItem[];
+        page: number;
+        page_size: number;
+        has_more: boolean;
+      }>('GET', '/files', {
+        signal: options?.signal,
+        query: { page, page_size: 100 },
+      });
+      items.push(...res.data.items);
+      if (!res.data.has_more || res.data.items.length === 0) break;
+    }
+    return { items };
   },
 
   async deleteFile(fileId: string): Promise<void> {
