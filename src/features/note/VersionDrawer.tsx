@@ -15,6 +15,7 @@ export function VersionDrawer({
   canEdit,
   isOwner,
   currentContent,
+  beforeRollback,
   onRestored,
   onClose,
 }: {
@@ -23,6 +24,8 @@ export function VersionDrawer({
   canEdit: boolean;
   isOwner: boolean;
   currentContent: string;
+  /** 回滚前先保存编辑器里尚未保存的内容；返回 false 时中止回滚。 */
+  beforeRollback?: () => Promise<boolean>;
   onRestored: (content: string, etag: string) => void;
   onClose: () => void;
 }) {
@@ -56,10 +59,18 @@ export function VersionDrawer({
 
   const rollback = useMutation({
     mutationFn: async (target: { ts: number; content: string }) => {
+      // 回滚接口只会把服务端当前内容快照成版本；编辑器里未保存的脏内容必须先落库，
+      // 否则回滚会连同本地草稿一起被覆盖丢失。
+      if (beforeRollback && !(await beforeRollback())) return null;
       const result = await api.rollbackVersion(noteId, target.ts);
       return { ...result, content: target.content };
     },
     onSuccess: async (result) => {
+      if (!result) {
+        // 前置保存失败或触发冲突：收起确认框，由编辑器展示保存失败 / 冲突面板。
+        setRollbackTs(null);
+        return;
+      }
       toast(t('已回滚到所选版本，当前内容已先保存为新版本'));
       setRollbackTs(null);
       setCompareTs(null);
@@ -175,7 +186,7 @@ export function VersionDrawer({
         open={rollbackTs !== null}
         layer={60}
         title={t('回滚版本')}
-        body={t('回滚前会先自动保存当前内容为新版本。回滚后这篇笔记的版本号会继续增加。')}
+        body={t('回滚前会先保存当前修改为新版本。回滚后这篇笔记的版本号会继续增加。')}
         confirmText={t('回滚')}
         busy={rollback.isPending}
         onClose={() => setRollbackTs(null)}

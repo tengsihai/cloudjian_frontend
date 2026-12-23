@@ -55,7 +55,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderDrawer(onRestored: (content: string, etag: string) => void) {
+function renderDrawer(
+  onRestored: (content: string, etag: string) => void,
+  beforeRollback?: () => Promise<boolean>,
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -65,6 +68,7 @@ function renderDrawer(onRestored: (content: string, etag: string) => void) {
         canEdit
         isOwner
         currentContent="current content"
+        beforeRollback={beforeRollback}
         onRestored={onRestored}
         onClose={vi.fn()}
       />
@@ -112,5 +116,57 @@ describe('VersionDrawer rollback', () => {
     });
     expect(onRestored).toHaveBeenCalledWith('historical content', '"v2"');
     expect(onRestored).not.toHaveBeenCalledWith('current content', expect.anything());
+  });
+});
+
+describe('VersionDrawer rollback pre-save', () => {
+  it('saves dirty editor content before calling rollback', async () => {
+    vi.spyOn(api, 'getVersions').mockResolvedValue({
+      items: [{ ts: 100, size: 12, created_at: 100, version: 1 }],
+    });
+    vi.spyOn(api, 'getVersion').mockResolvedValue({ ts: 100, content: 'historical content', size: 12 });
+    const events: string[] = [];
+    vi.spyOn(api, 'rollbackVersion').mockImplementation(async () => {
+      events.push('rollback');
+      return { version: 2, etag: '"v2"' };
+    });
+    vi.spyOn(api, 'deleteVersion').mockResolvedValue(undefined);
+    const onRestored = vi.fn();
+
+    renderDrawer(onRestored, async () => {
+      events.push('save');
+      return true;
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: '并排对比' }));
+    const rollbackButton = await screen.findByRole('button', { name: '回滚到此版本' });
+    await waitFor(() => expect((rollbackButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(rollbackButton);
+    fireEvent.click(screen.getByRole('button', { name: '回滚' }));
+
+    await waitFor(() => expect(onRestored).toHaveBeenCalledWith('historical content', '"v2"'));
+    expect(events).toEqual(['save', 'rollback']);
+  });
+
+  it('aborts rollback without calling the API when pre-save fails', async () => {
+    vi.spyOn(api, 'getVersions').mockResolvedValue({
+      items: [{ ts: 100, size: 12, created_at: 100, version: 1 }],
+    });
+    vi.spyOn(api, 'getVersion').mockResolvedValue({ ts: 100, content: 'historical content', size: 12 });
+    const rollbackSpy = vi.spyOn(api, 'rollbackVersion').mockResolvedValue({ version: 2, etag: '"v2"' });
+    vi.spyOn(api, 'deleteVersion').mockResolvedValue(undefined);
+    const onRestored = vi.fn();
+
+    renderDrawer(onRestored, async () => false);
+
+    fireEvent.click(await screen.findByRole('button', { name: '并排对比' }));
+    const rollbackButton = await screen.findByRole('button', { name: '回滚到此版本' });
+    await waitFor(() => expect((rollbackButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(rollbackButton);
+    fireEvent.click(screen.getByRole('button', { name: '回滚' }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: '回滚' })).toBeNull());
+    expect(rollbackSpy).not.toHaveBeenCalled();
+    expect(onRestored).not.toHaveBeenCalled();
   });
 });

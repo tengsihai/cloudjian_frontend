@@ -794,8 +794,8 @@ const enExtra: Dict = {
   '加载版本内容…': 'Loading version content…',
   '历史版本': 'Historical version',
   '回滚版本': 'Roll back version',
-  '回滚前会先自动保存当前内容为新版本。回滚后这篇笔记的版本号会继续增加。':
-    'Current content is saved as a new version before rolling back. The version number keeps increasing.',
+  '回滚前会先保存当前修改为新版本。回滚后这篇笔记的版本号会继续增加。':
+    'Unsaved edits are saved as a new version before rolling back. The version number keeps increasing.',
   '回滚': 'Roll back',
   '删除版本': 'Delete version',
   '删除后这个历史版本无法恢复，当前正文不受影响。':
@@ -1379,8 +1379,8 @@ const jaExtra: Dict = {
   '加载版本内容…': 'バージョン内容を読み込み中…',
   '历史版本': '履歴バージョン',
   '回滚版本': 'バージョンを戻す',
-  '回滚前会先自动保存当前内容为新版本。回滚后这篇笔记的版本号会继续增加。':
-    '戻す前に現在の内容を新バージョンとして自動保存します。戻した後もバージョン番号は増え続けます。',
+  '回滚前会先保存当前修改为新版本。回滚后这篇笔记的版本号会继续增加。':
+    '戻す前に未保存の編集内容を新バージョンとして保存します。戻した後もバージョン番号は増え続けます。',
   '回滚': '戻す',
   '删除版本': 'バージョンを削除',
   '删除后这个历史版本无法恢复，当前正文不受影响。':
