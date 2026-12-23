@@ -714,7 +714,7 @@ function toDetail(db: MockDb, item: MockNote, share?: ShareItem | null): NoteDet
 function accessFor(db: MockDb, noteId: string): { item: MockNote; share: ShareItem | null } {
   const item = db.notes.find((entry) => entry.note_id === noteId);
   if (!item) {
-    throw new ApiError(404, '笔记不存在', 'NOTE_NOT_FOUND');
+    throw new ApiError(404, '笔记不存在或已删除', 'NOTE_NOT_FOUND');
   }
   if (item.owner_uuid === db.me.user_uuid) {
     return { item, share: null };
@@ -1324,7 +1324,7 @@ export const mockApi = {
     const db = loadDb();
     const item = db.notes.find((entry) => entry.note_id === input.note_id);
     if (!item || item.owner_uuid !== db.me.user_uuid) {
-      throw new ApiError(item ? 403 : 404, item ? '只有笔记所有者可移动' : '笔记不存在', item ? 'NOTE_FORBIDDEN' : 'NOTE_NOT_FOUND');
+      throw new ApiError(item ? 403 : 404, item ? '只有笔记所有者可移动' : '笔记不存在或已删除', item ? 'NOTE_FORBIDDEN' : 'NOTE_NOT_FOUND');
     }
     const target = input.category_path.trim().replace(/^\/+|\/+$/g, '');
     if (target && !ownDirPaths(db).has(target)) {
@@ -1357,7 +1357,7 @@ export const mockApi = {
     const db = loadDb();
     const source = db.notes.find((entry) => entry.note_id === input.note_id);
     if (!source || source.owner_uuid !== db.me.user_uuid) {
-      throw new ApiError(source ? 403 : 404, source ? '只有笔记所有者可复制' : '笔记不存在', source ? 'NOTE_FORBIDDEN' : 'NOTE_NOT_FOUND');
+      throw new ApiError(source ? 403 : 404, source ? '只有笔记所有者可复制' : '笔记不存在或已删除', source ? 'NOTE_FORBIDDEN' : 'NOTE_NOT_FOUND');
     }
     const target = input.category_path.trim().replace(/^\/+|\/+$/g, '');
     if (target && !ownDirPaths(db).has(target)) {
@@ -2174,7 +2174,7 @@ export const mockApi = {
       throw new ApiError(404, '图片不存在', 'ASSET_NOT_FOUND');
     }
     if (asset.ref_count > 0) {
-      throw new ApiError(409, '图片仍被笔记引用，请先解除引用', 'ASSET_IN_USE');
+      throw new ApiError(409, '图片仍被笔记引用，无法删除', 'ASSET_IN_USE');
     }
     const preview = objectUrls.get(assetId);
     if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);

@@ -6,6 +6,7 @@ import {
   type CognitoUserSession,
 } from 'amazon-cognito-identity-js';
 import { CLIENT_ID, USER_POOL_ID, useCognito } from './config';
+import { AUTH_SESSION_STALE_MESSAGE } from './errors';
 import { storageRead, storageRemove, storageSet } from './storage';
 import type { SessionUser } from './types';
 
@@ -111,7 +112,7 @@ function authErrorMessage(err: unknown): string {
 
 function sessionFromCognito(user: CognitoUser): AuthSession {
   const cognitoSession: CognitoUserSession | null = user.getSignInUserSession();
-  if (!cognitoSession) throw new Error('登录会话无效，请重新登录');
+  if (!cognitoSession) throw new Error(AUTH_SESSION_STALE_MESSAGE);
   const accessToken = cognitoSession.getAccessToken();
   const idToken = cognitoSession.getIdToken();
   const payload = idToken.decodePayload() as Record<string, unknown>;
