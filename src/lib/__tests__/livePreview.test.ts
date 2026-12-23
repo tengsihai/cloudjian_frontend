@@ -219,3 +219,51 @@ describe('livePreview syntax without lookbehind regexes', () => {
     expect(widgets).toEqual(['$x$', '[^1]', ':smile:', ':smile:', ':heart:']);
   });
 });
+
+describe('livePreview edge cases', () => {
+  it('toggles the live checkbox after an edit in the debounce window', () => {
+    vi.useFakeTimers();
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const extension = livePreview(handlers);
+    const state = EditorState.create({
+      doc: '- [ ] task',
+      selection: EditorSelection.cursor(10),
+      extensions: [extension],
+    });
+    const view = new EditorView({ state, parent });
+    try {
+      const checkbox = view.dom.querySelector<HTMLInputElement>('.cm-lp-task input');
+      expect(checkbox).not.toBeNull();
+      view.dispatch({ changes: { from: 0, insert: ' ' } });
+      const liveCheckbox = view.dom.querySelector<HTMLInputElement>('.cm-lp-task input');
+      liveCheckbox!.checked = true;
+      liveCheckbox!.dispatchEvent(new Event('change'));
+      expect(view.state.doc.toString()).toBe(' - [x] task');
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it('does not close a four-backtick fence on an inner three-backtick line', () => {
+    const doc = ['````md', '```', 'code', '```', '````'].join('\n');
+    const result = initialRanges(doc);
+    const fenceLines = result.filter((range) => range.cls === 'cm-lp-fence');
+    const codeLines = result.filter((range) => range.cls?.includes('cm-lp-codeblock'));
+    expect(fenceLines).toHaveLength(2);
+    expect(codeLines).toHaveLength(3);
+  });
+
+  it('renders inline math when the closing dollar is followed by a digit', () => {
+    const doc = '$x$1';
+    const widgets = initialRanges(doc)
+      .filter((range) => range.widget)
+      .map((range) => doc.slice(range.from, range.to));
+    expect(widgets).toEqual(['$x$']);
+  });
+
+  it('does not render wiki links longer than the backend 300-character limit', () => {
+    const doc = `[[${'a'.repeat(301)}]]`;
+    expect(initialRanges(doc).filter((range) => range.widget)).toHaveLength(0);
+  });
+});
