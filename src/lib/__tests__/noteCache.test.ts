@@ -163,6 +163,21 @@ describe('syncNoteCachesAfterSave', () => {
     expect(client.getQueryData<GraphData>(['graph'])?.notes[0].files).toEqual(['file-1']);
   });
 
+  it('keeps backend NFC/casefold links stable on save (no graph refetch loop)', () => {
+    const { client } = setupClient();
+    const graph = client.getQueryData<GraphData>(['graph'])!;
+    graph.notes[0] = { ...graph.notes[0], links: ['é', 'ß'] };
+    client.setQueryData(['graph'], graph);
+
+    const { graphLinksChanged } = syncNoteCachesAfterSave(
+      client,
+      'n1',
+      snapshot({ content: '引用 [[e\u0301]] [[ß]] [[ss]]' }),
+    );
+    expect(graphLinksChanged).toBe(false);
+    expect(client.getQueryData<GraphData>(['graph'])?.notes[0].links).toEqual(['é', 'ß']);
+  });
+
   it('handles missing graph cache gracefully', () => {
     const client = new QueryClient();
     expect(syncNoteCachesAfterSave(client, 'n1', snapshot()).graphLinksChanged).toBe(false);

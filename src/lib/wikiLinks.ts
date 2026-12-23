@@ -13,6 +13,26 @@ export interface ResolvedWikiLink {
 
 const WIKI_LINK_RE = /\[\[([^[\]\n]{1,300})\]\]/g;
 
+/**
+ * 与后端 `common.parse_wiki_links` 同一归一口径：目标先 NFC 归一，再按 Python `str.casefold()` 判重。
+ * JS 无内置 casefold，这里逐码点用 `toUpperCase().toLowerCase()` 近似（对 Unicode 15 已分配字符与
+ * Python casefold 一致），并单独处理 Cherokee（casefold 以大写为准）、ı（U+0131 不折为 i）、ẞ（U+1E9E → ss）。
+ */
+function casefoldChar(ch: string): string {
+  const cp = ch.codePointAt(0)!;
+  if ((cp >= 0x13a0 && cp <= 0x13f5) || cp === 0x0131) return ch;
+  if (cp >= 0xab70 && cp <= 0xabbf) return String.fromCodePoint(cp - 0x97d0);
+  if (cp >= 0x13f8 && cp <= 0x13fd) return String.fromCodePoint(cp - 8);
+  if (cp === 0x1e9e) return 'ss';
+  return ch.toUpperCase().toLowerCase();
+}
+
+function casefold(value: string): string {
+  let folded = '';
+  for (const ch of value.normalize('NFC')) folded += casefoldChar(ch);
+  return folded;
+}
+
 /** 从正文提取 [[目标]] / [[目标|显示]] 的目标；用于 mock 与前端兜底。 */
 export function parseWikiLinks(content: string): string[] {
   const result: string[] = [];
@@ -20,7 +40,7 @@ export function parseWikiLinks(content: string): string[] {
   for (const match of content.matchAll(WIKI_LINK_RE)) {
     const target = cleanTarget(match[1]);
     if (!target) continue;
-    const key = target.toLocaleLowerCase();
+    const key = casefold(target);
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(target);
@@ -30,7 +50,7 @@ export function parseWikiLinks(content: string): string[] {
 }
 
 export function cleanTarget(raw: string): string {
-  return raw.split('|', 1)[0].split('#', 1)[0].trim();
+  return raw.split('|', 1)[0].split('#', 1)[0].trim().normalize('NFC');
 }
 
 export function parseWikiLink(raw: string): ParsedWikiLink | null {
@@ -42,7 +62,7 @@ export function parseWikiLink(raw: string): ParsedWikiLink | null {
 }
 
 function fold(value: string): string {
-  return value.normalize('NFC').toLocaleLowerCase();
+  return casefold(value);
 }
 
 function pathKeys(note: GraphNote): string[] {
