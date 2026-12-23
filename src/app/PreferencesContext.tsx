@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { api } from '../lib/api';
 import { setActiveLang } from '../lib/i18n';
+import { setActiveTimeZone } from '../lib/format';
 import { storageGet, storageSet } from '../lib/storage';
 import type { Profile, ProfileDetail, Theme, UiLang } from '../lib/types';
 import { useAuth } from './AuthContext';
@@ -170,6 +171,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     setActiveLang(uiLang);
     document.documentElement.lang = uiLang;
   }, [uiLang]);
+
+  useEffect(() => {
+    setActiveTimeZone(profile.tz);
+  }, [profile.tz]);
 
   const value = useMemo<PreferencesContextValue>(
     () => ({

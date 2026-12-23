@@ -6,24 +6,67 @@ const LOCALE: Record<UiLang, string> = {
   ja: 'ja',
 };
 
-export function formatTime(ts: number | null | undefined, lang: UiLang = 'zh-CN') {
+let activeTimeZone: string | null = null;
+const validTimeZones = new Map<string, boolean>();
+
+/** 由 PreferencesProvider 同步个人设置里的时区；所有时间展示默认使用该时区。 */
+export function setActiveTimeZone(tz?: string | null) {
+  activeTimeZone = tz && isValidTimeZone(tz) ? tz : null;
+}
+
+function isValidTimeZone(tz: string): boolean {
+  const cached = validTimeZones.get(tz);
+  if (cached !== undefined) return cached;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(0);
+    validTimeZones.set(tz, true);
+    return true;
+  } catch {
+    validTimeZones.set(tz, false);
+    return false;
+  }
+}
+
+function zoneOption(tz?: string | null): { timeZone?: string } {
+  const zone = tz ?? activeTimeZone;
+  return zone && isValidTimeZone(zone) ? { timeZone: zone } : {};
+}
+
+export function formatTime(
+  ts: number | null | undefined,
+  lang: UiLang = 'zh-CN',
+  tz?: string | null,
+) {
   if (!ts) return '—';
   const date = new Date(ts);
   const now = new Date();
-  const sameDay = date.toDateString() === now.toDateString();
+  const options = zoneOption(tz);
+  const dayFormat = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    ...options,
+  });
+  const sameDay = dayFormat.format(date) === dayFormat.format(now);
   if (sameDay) {
     return new Intl.DateTimeFormat(LOCALE[lang], {
       hour: '2-digit',
       minute: '2-digit',
+      ...options,
     }).format(date);
   }
   return new Intl.DateTimeFormat(LOCALE[lang], {
     month: '2-digit',
     day: '2-digit',
+    ...options,
   }).format(date);
 }
 
-export function formatDateTime(ts: number | null | undefined, lang: UiLang = 'zh-CN') {
+export function formatDateTime(
+  ts: number | null | undefined,
+  lang: UiLang = 'zh-CN',
+  tz?: string | null,
+) {
   if (!ts) return '—';
   return new Intl.DateTimeFormat(LOCALE[lang], {
     year: 'numeric',
@@ -31,6 +74,7 @@ export function formatDateTime(ts: number | null | undefined, lang: UiLang = 'zh
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    ...zoneOption(tz),
   }).format(new Date(ts));
 }
 

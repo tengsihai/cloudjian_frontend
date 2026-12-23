@@ -156,6 +156,10 @@ export async function uploadImage(
     },
     options,
   );
+  // 防御性回收：若上传实现返回了临时 blob 预览但登记后改用服务端地址，释放其内存。
+  if (uploaded.preview_url.startsWith('blob:') && registered.preview_url !== uploaded.preview_url) {
+    URL.revokeObjectURL(uploaded.preview_url);
+  }
   cacheAssetPreview(registered.asset_id, registered.preview_url);
   rememberAssetUrl(registered.asset_id, registered.url);
   // 图片一律公开：正文直接写 CDN 的 http 地址，导出与公开页拿到的也是同一个地址。
