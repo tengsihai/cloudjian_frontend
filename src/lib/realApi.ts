@@ -573,22 +573,28 @@ export const realApi = {
   ): Promise<{ preview_url: string; etag: string }> {
     const presign = pendingUploads.get(assetId);
     if (!presign) throw new Error('上传地址已失效，请重试');
-    const res = await fetchWithTimeout(
-      presign.upload_url,
-      {
-        method: presign.method,
-        headers: presign.headers,
-        body: file,
-        signal: options?.signal,
-      },
-      UPLOAD_TIMEOUT_MS,
-      '上传超时，请稍后重试',
-    );
-    if (!res.ok) throw new Error(localizeVars('图片上传失败（{status}）', { status: res.status }));
-    return {
-      preview_url: URL.createObjectURL(file),
-      etag: (res.headers.get('etag') ?? '').replace(/"/g, ''),
-    };
+    try {
+      const res = await fetchWithTimeout(
+        presign.upload_url,
+        {
+          method: presign.method,
+          headers: presign.headers,
+          body: file,
+          signal: options?.signal,
+        },
+        UPLOAD_TIMEOUT_MS,
+        '上传超时，请稍后重试',
+      );
+      if (!res.ok) throw new Error(localizeVars('图片上传失败（{status}）', { status: res.status }));
+      return {
+        // 真实模式正文与缓存都使用 register 返回的 CDN 地址，这里不创建无人回收的 blob URL。
+        preview_url: '',
+        etag: (res.headers.get('etag') ?? '').replace(/"/g, ''),
+      };
+    } finally {
+      // 上传失败 / 取消后不残留 presign 记录；register 成功时再次删除是幂等的。
+      pendingUploads.delete(assetId);
+    }
   },
 
   async registerAsset(

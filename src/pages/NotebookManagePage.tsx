@@ -72,9 +72,12 @@ export function NotebookManagePage() {
   const trashLocked = Boolean(trashBusy);
   const exportLocked = Boolean(exportBusy);
 
+  // get-dirs 的 depth 只接受 1/2/3；深度 ≥4 的既有嵌套目录需从父目录按 depth=1 查回元数据，
+  // 否则图标回退默认值，保存时会覆盖真实图标。
+  const parentPath = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
   const dirs = useQuery({
-    queryKey: ['dirs', 'mine', 'manage', ''],
-    queryFn: ({ signal }) => api.getDirs({ scope: 'mine', path: '', depth: 3 }, { signal }),
+    queryKey: ['dirs', 'mine', 'manage', parentPath],
+    queryFn: ({ signal }) => api.getDirs({ scope: 'mine', path: parentPath, depth: 1 }, { signal }),
     enabled: !!path,
   });
   const dir: DirItem | null = useMemo(

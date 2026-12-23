@@ -7,6 +7,7 @@ import {
   formatTime,
   markdownSize,
   percent,
+  setActiveTimeZone,
   titleFromMarkdown,
 } from '../format';
 
@@ -35,6 +36,23 @@ describe('format helpers', () => {
   it('returns a dash for missing timestamps', () => {
     expect(formatTime(null)).toBe('—');
     expect(formatDateTime(undefined)).toBe('—');
+  });
+
+  it('formats timestamps in the configured time zone and ignores invalid zones', () => {
+    const ts = Date.UTC(2024, 0, 1, 0, 0);
+    try {
+      setActiveTimeZone('UTC');
+      const utc = formatDateTime(ts, 'en');
+      setActiveTimeZone('Asia/Tokyo');
+      const tokyo = formatDateTime(ts, 'en');
+      expect(utc).not.toBe(tokyo);
+      expect(tokyo).toMatch(/09:00/);
+      expect(formatDateTime(ts, 'en', 'America/New_York')).toMatch(/07:00 PM/);
+      setActiveTimeZone('Not/AZone');
+      expect(() => formatDateTime(ts, 'en')).not.toThrow();
+    } finally {
+      setActiveTimeZone('Asia/Shanghai');
+    }
   });
 
   it('revokes blob download URLs asynchronously', () => {
