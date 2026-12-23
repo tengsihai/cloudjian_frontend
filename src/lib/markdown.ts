@@ -113,7 +113,7 @@ const wikiLink = {
     return src.indexOf('[[');
   },
   tokenizer(src: string) {
-    const match = /^\[\[([^[\]\n]+?)\]\]/.exec(src);
+    const match = /^\[\[([^[\]\n]{1,300})\]\]/.exec(src);
     if (!match) return undefined;
     const [targetPart, ...labelParts] = match[1].split('|');
     const target = targetPart.split('#', 1)[0].trim();

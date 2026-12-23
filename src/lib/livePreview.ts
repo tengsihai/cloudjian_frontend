@@ -175,7 +175,7 @@ class TaskWidget extends WidgetType {
   constructor(
     private readonly checked: boolean,
     private readonly from: number,
-    private readonly to: number,
+    private readonly markerStart: number,
     private readonly view: EditorView,
   ) {
     super();
@@ -192,8 +192,20 @@ class TaskWidget extends WidgetType {
     input.type = 'checkbox';
     input.checked = this.checked;
     input.addEventListener('change', () => {
+      // 防抖重建前的 150ms 窗口内，装饰已随文档映射平移，但 widget 构造期偏移是旧的。
+      // 用 DOM 反查当前偏移，并校验切片确实是任务复选框，失配就放弃本次点击。
+      let from = this.from;
+      try {
+        const anchor = this.view.posAtDOM(label);
+        if (Number.isFinite(anchor)) from = anchor + (this.from - this.markerStart);
+      } catch {
+        // widget 已脱离编辑器 DOM，退回构造期偏移，由下方切片校验兜底。
+      }
+      const to = from + 3;
+      const slice = this.view.state.sliceDoc(from, to);
+      if (slice !== '[ ]' && slice !== '[x]' && slice !== '[X]') return;
       const insert = input.checked ? '[x]' : '[ ]';
-      this.view.dispatch({ changes: { from: this.from, to: this.to, insert } });
+      this.view.dispatch({ changes: { from, to, insert } });
     });
     label.appendChild(input);
     return label;
@@ -651,14 +663,10 @@ function collectTableBlocks(lines: LineInfo[]) {
 /** 提示块：> [!TYPE] 起始，后续连续 `>` 行属于同一块；按行号索引。 */
 function collectCallouts(lines: LineInfo[]) {
   const map = new Map<number, { type: CalloutType; start: number; end: number }>();
-  let inFence = false;
+  const fenced = fenceLineNumbers(collectFenceBlocks(lines), lines.length);
   for (let index = 0; index < lines.length; index += 1) {
     const text = lines[index].text;
-    if (/^\s*(```|~~~)/.test(text)) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
+    if (fenced.has(index + 1)) continue;
     const header = parseCalloutHeader(text);
     if (!header) continue;
     let end = index;
@@ -670,61 +678,118 @@ function collectCallouts(lines: LineInfo[]) {
   return map;
 }
 
-function collectFences(lines: LineInfo[]) {
-  const ranges: Array<[number, number]> = [];
-  let start: number | null = null;
-  for (const line of lines) {
-    if (!/^\s*(```|~~~)/.test(line.text)) continue;
-    if (start === null) start = line.from;
-    else {
-      ranges.push([start, line.to]);
-      start = null;
+interface FenceOpen {
+  char: '`' | '~';
+  length: number;
+  info: string;
+}
+
+interface FenceBlock {
+  /** 1-based 起始围栏行号。 */
+  start: number;
+  /** 1-based 结束围栏行号；未闭合时为 lines.length + 1（排他上界）。 */
+  end: number;
+  closed: boolean;
+  from: number;
+  to: number;
+  open: FenceOpen;
+}
+
+function parseFenceOpen(text: string): FenceOpen | null {
+  const match = /^\s*(`{3,}|~{3,})(.*)$/.exec(text);
+  if (!match) return null;
+  const marker = match[1];
+  // CommonMark：反引号围栏的 info 字符串不能再含反引号。
+  if (marker[0] === '`' && match[2].includes('`')) return null;
+  return { char: marker[0] as '`' | '~', length: marker.length, info: match[2].trim() };
+}
+
+function isFenceClose(text: string, open: FenceOpen): boolean {
+  const match = /^\s*(`{3,}|~{3,})\s*$/.exec(text);
+  return !!match && match[1][0] === open.char && match[1].length >= open.length;
+}
+
+/** 按 CommonMark 围栏长度配对，支持 ```` 内嵌 ``` 与未闭合围栏。 */
+function collectFenceBlocks(lines: LineInfo[]): FenceBlock[] {
+  const blocks: FenceBlock[] = [];
+  let openIndex = -1;
+  let open: FenceOpen | null = null;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (openIndex < 0) {
+      const parsed = parseFenceOpen(lines[index].text);
+      if (parsed) {
+        openIndex = index;
+        open = parsed;
+      }
+      continue;
+    }
+    if (isFenceClose(lines[index].text, open!)) {
+      blocks.push({
+        start: openIndex + 1,
+        end: index + 1,
+        closed: true,
+        from: lines[openIndex].from,
+        to: lines[index].to,
+        open: open!,
+      });
+      openIndex = -1;
+      open = null;
     }
   }
-  return ranges;
+  if (openIndex >= 0) {
+    blocks.push({
+      start: openIndex + 1,
+      end: lines.length + 1,
+      closed: false,
+      from: lines[openIndex].from,
+      to: lines[lines.length - 1].to,
+      open: open!,
+    });
+  }
+  return blocks;
+}
+
+/** 1-based 行号集合：围栏起止行与内容行。 */
+function fenceLineNumbers(blocks: FenceBlock[], lineCount: number): Set<number> {
+  const result = new Set<number>();
+  for (const block of blocks) {
+    const last = Math.min(block.end, lineCount);
+    for (let row = block.start; row <= last; row += 1) result.add(row);
+  }
+  return result;
+}
+
+function collectFences(lines: LineInfo[]) {
+  return collectFenceBlocks(lines).map((block) => [block.from, block.to] as [number, number]);
 }
 
 /** 代码围栏内容（按起始行号索引），供所见即所得复制按钮使用。 */
 function collectCodeFences(lines: LineInfo[]) {
   const blocks = new Map<number, { code: string; endLine: number }>();
-  let openIndex = -1;
-  const pushBlock = (fromIndex: number, toIndex: number) => {
-    const openLine = lines[fromIndex];
+  for (const block of collectFenceBlocks(lines)) {
+    const openLine = lines[block.start - 1];
     const indent = /^\s*/.exec(openLine.text)?.[0].length ?? 0;
-    const content = lines.slice(fromIndex + 1, toIndex).map((line) => {
+    const contentEnd = block.closed ? block.end - 1 : block.end - 1;
+    const content = lines.slice(block.start, contentEnd).map((line) => {
       let removed = 0;
       while (removed < indent && line.text[removed] === ' ') removed += 1;
       return line.text.slice(removed);
     });
     // endLine 为结束围栏的 1-based 行号；未闭合围栏为 0。
-    blocks.set(fromIndex + 1, {
+    blocks.set(block.start, {
       code: content.join('\n'),
-      endLine: toIndex < lines.length ? toIndex + 1 : 0,
+      endLine: block.closed ? block.end : 0,
     });
-  };
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!/^\s*(```|~~~)/.test(lines[index].text)) continue;
-    if (openIndex < 0) {
-      openIndex = index;
-    } else {
-      pushBlock(openIndex, index);
-      openIndex = -1;
-    }
   }
-  if (openIndex >= 0) pushBlock(openIndex, lines.length);
   return blocks;
 }
 
 function collectEmbedBlocks(lines: LineInfo[]) {
   const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
-  let inFence = false;
+  const fenced = fenceLineNumbers(collectFenceBlocks(lines), lines.length);
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    if (/^\s*(```|~~~)/.test(line.text)) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
+    if (fenced.has(index + 1)) continue;
     const opening = /^\s*<(iframe|video|audio)\b/i.exec(line.text);
     if (!opening) continue;
     const tag = opening[1].toLowerCase();
@@ -733,7 +798,7 @@ function collectEmbedBlocks(lines: LineInfo[]) {
     let closeMatch = closeRe.exec(line.text);
     while (!closeMatch && end < lines.length - 1) {
       end += 1;
-      if (/^\s*(```|~~~)/.test(lines[end].text)) {
+      if (fenced.has(end + 1)) {
         end = -1;
         break;
       }
@@ -755,22 +820,16 @@ function collectEmbedBlocks(lines: LineInfo[]) {
 
 function collectMindmaps(lines: LineInfo[]) {
   const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const open = lines[index];
-    const fence = open.text.match(/^\s*(```|~~~)\s*(mindmap|svg)\b/i);
-    if (!fence) continue;
-    let end = index + 1;
-    while (end < lines.length && !/^\s*(```|~~~)\s*$/.test(lines[end].text)) end += 1;
-    if (end >= lines.length) continue;
-    const parts: string[] = [];
-    for (let row = index + 1; row < end; row += 1) parts.push(lines[row].text);
-    const source = parts.join('\n');
-    if (fence[2].toLowerCase() === 'svg' && !/data-mindmap="/i.test(source)) {
-      index = end;
-      continue;
-    }
-    blocks.push({ start: index + 1, end: end + 1, from: open.from, to: lines[end].to, source });
-    index = end;
+  for (const block of collectFenceBlocks(lines)) {
+    if (!block.closed) continue;
+    const language = block.open.info.split(/\s+/, 1)[0]?.toLowerCase() ?? '';
+    if (language !== 'mindmap' && language !== 'svg') continue;
+    const source = lines
+      .slice(block.start, block.end - 1)
+      .map((line) => line.text)
+      .join('\n');
+    if (language === 'svg' && !/data-mindmap="/i.test(source)) continue;
+    blocks.push({ start: block.start, end: block.end, from: block.from, to: block.to, source });
   }
   return blocks;
 }
@@ -780,23 +839,21 @@ function collectTaggedFences(
   languages: Set<string>,
 ): Array<{ start: number; end: number; from: number; to: number; source: string }> {
   const blocks: Array<{ start: number; end: number; from: number; to: number; source: string }> = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const open = lines[index];
-    const fence = open.text.match(/^\s*(```|~~~)\s*([^\s]+)/);
-    if (!fence || !languages.has(fence[2].toLowerCase())) continue;
-    let end = index + 1;
-    while (end < lines.length && !/^\s*(```|~~~)\s*$/.test(lines[end].text)) end += 1;
-    if (end >= lines.length) continue;
-    const parts: string[] = [];
-    for (let row = index + 1; row < end; row += 1) parts.push(lines[row].text);
+  for (const block of collectFenceBlocks(lines)) {
+    if (!block.closed) continue;
+    const language = block.open.info.split(/\s+/, 1)[0]?.toLowerCase() ?? '';
+    if (!languages.has(language)) continue;
+    const source = lines
+      .slice(block.start, block.end - 1)
+      .map((line) => line.text)
+      .join('\n');
     blocks.push({
-      start: index + 1,
-      end: end + 1,
-      from: open.from,
-      to: lines[end].to,
-      source: parts.join('\n'),
+      start: block.start,
+      end: block.end,
+      from: block.from,
+      to: block.to,
+      source,
     });
-    index = end;
   }
   return blocks;
 }
@@ -817,18 +874,14 @@ function collectMermaidFences(lines: LineInfo[]) {
 
 function collectMathBlocks(lines: LineInfo[]): MathBlock[] {
   const blocks: MathBlock[] = [];
-  let inFence = false;
+  const fenced = fenceLineNumbers(collectFenceBlocks(lines), lines.length);
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    if (/^\s*(```|~~~)/.test(line.text)) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
+    if (fenced.has(index + 1)) continue;
     if (line.text.trim() !== '$$') continue;
     let end = index + 1;
-    while (end < lines.length && lines[end].text.trim() !== '$$') end += 1;
-    if (end >= lines.length) continue;
+    while (end < lines.length && lines[end].text.trim() !== '$$' && !fenced.has(end + 1)) end += 1;
+    if (end >= lines.length || lines[end].text.trim() !== '$$') continue;
     const parts: string[] = [];
     for (let row = index + 1; row < end; row += 1) parts.push(lines[row].text);
     blocks.push({
@@ -921,6 +974,11 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
   const fences = collectFences(lineInfos);
   const codeFences = collectCodeFences(lineInfos);
+  const fenceBlocks = collectFenceBlocks(lineInfos);
+  const fenceByStart = new Map(fenceBlocks.map((block) => [block.start, block]));
+  const fenceByClose = new Map(
+    fenceBlocks.filter((block) => block.closed).map((block) => [block.end, block]),
+  );
   const tables = collectTableBlocks(lineInfos);
   const mathBlocks = [...collectMathBlocks(lineInfos), ...collectMathFences(lineInfos)];
   const mindmaps = collectMindmaps(lineInfos);
@@ -939,7 +997,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
   // 双链：[[目标]] / [[目标|显示]]；光标进入片段时显示源码便于编辑。
   const wikiRanges: Array<[number, number]> = [];
-  const wikiRegex = /\[\[([^[\]\n]+?)\]\]/g;
+  const wikiRegex = /\[\[([^[\]\n]{1,300})\]\]/g;
   let wikiMatch: RegExpExecArray | null;
   while (fullText.includes('[[') && (wikiMatch = wikiRegex.exec(fullText))) {
     const start = wikiMatch.index;
@@ -1002,7 +1060,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     }
   }
 
-  let inFence = false;
+  let activeFenceEnd = 0;
   let codeCopyPending = false;
   for (let index = 1; index <= lineInfos.length; index += 1) {
     const line = lineInfos[index - 1];
@@ -1083,32 +1141,36 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     }
 
     // 代码围栏：光标不在围栏行时才隐藏；光标在行内要保留字号和行高，否则光标会「消失」。
-    if (/^\s*(```|~~~)/.test(text)) {
+    const openingFence = fenceByStart.get(index);
+    const closingFence = fenceByClose.get(index);
+    if (openingFence || closingFence) {
       if (!cursorIn(line.from, line.to)) {
         addLine(line.from, 'cm-lp-fence');
         addReplace(line.from, line.to);
-        const fenceBlock = codeFences.get(index);
-        const closeLine = fenceBlock?.endLine ? lineInfos[fenceBlock.endLine - 1] : null;
-        if (fenceBlock && (!closeLine || !cursorIn(closeLine.from, closeLine.to))) {
-          entries.push({
-            from: line.to,
-            to: line.to,
-            decoration: Decoration.widget({
-              widget: new CodeCopyWidget(fenceBlock.code),
-              side: 1,
-            }),
-          });
-          codeCopyPending = true;
-        } else {
-          codeCopyPending = false;
+        if (openingFence) {
+          const fenceBlock = codeFences.get(index);
+          const closeLine = fenceBlock?.endLine ? lineInfos[fenceBlock.endLine - 1] : null;
+          if (fenceBlock && (!closeLine || !cursorIn(closeLine.from, closeLine.to))) {
+            entries.push({
+              from: line.to,
+              to: line.to,
+              decoration: Decoration.widget({
+                widget: new CodeCopyWidget(fenceBlock.code),
+                side: 1,
+              }),
+            });
+            codeCopyPending = true;
+          } else {
+            codeCopyPending = false;
+          }
         }
       } else {
         codeCopyPending = false;
       }
-      inFence = !inFence;
+      activeFenceEnd = openingFence ? (openingFence.closed ? openingFence.end : lineInfos.length + 1) : 0;
       continue;
     }
-    if (inFence) {
+    if (activeFenceEnd > 0) {
       addLine(line.from, codeCopyPending ? 'cm-lp-codeblock cm-lp-codeblock-first' : 'cm-lp-codeblock');
       codeCopyPending = false;
       continue;
@@ -1234,13 +1296,12 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
       const markerEnd = line.from + list[0].length;
       if (task) {
         const checkFrom = markerStart + task[2].length + 1;
-        const checkTo = checkFrom + 3;
         if (!cursorInside(markerStart, markerEnd)) {
           entries.push({
             from: markerStart,
             to: markerEnd,
             decoration: Decoration.replace({
-              widget: new TaskWidget(task[3].toLowerCase() === 'x', checkFrom, checkTo, view),
+              widget: new TaskWidget(task[3].toLowerCase() === 'x', checkFrom, markerStart, view),
             }),
           });
         }
@@ -1414,7 +1475,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
     // 行内公式
     if (text.includes('$')) {
-    const inlineMath = /\$(?!\s)([^$\n]*?[^\s$])\$(?!\d)/g;
+    const inlineMath = /\$(?!\s)([^$\n]*?[^\s$])\$(?!\$)/g;
     while ((match = inlineMath.exec(text))) {
       if (match.index > 0 && text[match.index - 1] === '\\') {
         inlineMath.lastIndex = match.index + 1;
