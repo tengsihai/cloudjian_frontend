@@ -30,11 +30,12 @@ export function PublicNotePage() {
     if (!query.data?.content || !container) return undefined;
     const id = window.setTimeout(() => {
       if (previewRef.current) {
-        mountMindMaps(previewRef.current);
+        const container = previewRef.current;
+        void mountMindMaps(container);
         // 公开页不调用登录态换签接口；用户上传的音视频附件由服务端在响应正文时解析。
-        void hydrateFileMedia(previewRef.current, { skipFetch: true });
-        hydrateCodeCopyButtons(previewRef.current);
-        void hydrateMermaid(previewRef.current, resolvedTheme);
+        void hydrateFileMedia(container, { skipFetch: true });
+        hydrateCodeCopyButtons(container);
+        void hydrateMermaid(container, resolvedTheme);
       }
     }, 0);
     return () => {

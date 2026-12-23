@@ -32,8 +32,14 @@ import type {
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const T = Date.now();
-const DB_KEY = ['cloudjian', 'mock', 'v1'].join('.');
+// 顶层不执行 Date.now() / new Map() / join 等副作用，生产构建才能整块剔除 mock 模块。
+let seedNow: number | null = null;
+function seedT() {
+  return (seedNow ??= Date.now());
+}
+function dbKey() {
+  return ['cloudjian', 'mock', 'v1'].join('.');
+}
 /** mock 模式下的占位 PDF，用于走通任务中心与自动下载。 */
 const MOCK_PDF_URL =
   'data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL01lZGlhQm94WzAgMCAzMDAgMjAwXS9Db250ZW50cyA0IDAgUi9SZXNvdXJjZXM8PC9Gb250PDwvRjEgNSAwIFI+Pj4+Pj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDQ5Pj5zdHJlYW0KQlQgL0YxIDE0IFRmIDQwIDEwMCBUZCAoQ2xvdWRKaWFuIFBERiBtb2NrKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU0IDAwMDAwIG4gCjAwMDAwMDAxMDUgMDAwMDAgbiAKMDAwMDAwMDIxNyAwMDAwMCBuIAowMDAwMDAwMzEzIDAwMDAwIG4gCnRyYWlsZXIKPDwvU2l6ZSA2L1Jvb3QgMSAwIFI+PgpzdGFydHhyZWYKMzc2CiUlRU9GCg==';
@@ -107,7 +113,10 @@ interface MockFileEntry {
   url: string;
 }
 
-const mockFiles = new Map<string, MockFileEntry>();
+let mockFileStore: Map<string, MockFileEntry> | null = null;
+function mockFiles() {
+  return (mockFileStore ??= new Map());
+}
 let mockFileSeq = 0;
 
 function etagOf(version: number) {
@@ -148,8 +157,8 @@ function seed(): MockDb {
       tags: ['客户拜访', 'Q4', '纪要'],
       lang: 'zh-CN',
       public_token: null,
-      created_at: T - 9 * DAY,
-      updated_at: T - 2 * HOUR,
+      created_at: seedT() - 9 * DAY,
+      updated_at: seedT() - 2 * HOUR,
       version: 12,
       owner_uuid: me.user_uuid,
       owner_name: me.username,
@@ -164,8 +173,8 @@ function seed(): MockDb {
       tags: ['架构', 'S3'],
       lang: 'zh-CN',
       public_token: null,
-      created_at: T - 12 * DAY,
-      updated_at: T - DAY,
+      created_at: seedT() - 12 * DAY,
+      updated_at: seedT() - DAY,
       version: 5,
       owner_uuid: me.user_uuid,
       owner_name: me.username,
@@ -180,8 +189,8 @@ function seed(): MockDb {
       tags: ['周会'],
       lang: 'zh-CN',
       public_token: null,
-      created_at: T - 4 * DAY,
-      updated_at: T - 2 * DAY,
+      created_at: seedT() - 4 * DAY,
+      updated_at: seedT() - 2 * DAY,
       version: 3,
       owner_uuid: me.user_uuid,
       owner_name: me.username,
@@ -195,8 +204,8 @@ function seed(): MockDb {
       tags: ['阅读'],
       lang: 'zh-CN',
       public_token: null,
-      created_at: T - 20 * DAY,
-      updated_at: T - 8 * DAY,
+      created_at: seedT() - 20 * DAY,
+      updated_at: seedT() - 8 * DAY,
       version: 2,
       owner_uuid: me.user_uuid,
       owner_name: me.username,
@@ -210,8 +219,8 @@ function seed(): MockDb {
       tags: ['PRD', '版本'],
       lang: 'zh-CN',
       public_token: null,
-      created_at: T - 15 * DAY,
-      updated_at: T - 6 * DAY,
+      created_at: seedT() - 15 * DAY,
+      updated_at: seedT() - 6 * DAY,
       version: 7,
       owner_uuid: me.user_uuid,
       owner_name: me.username,
@@ -226,8 +235,8 @@ function seed(): MockDb {
       tags: ['行政'],
       lang: 'zh-CN',
       public_token: null,
-      created_at: T - 30 * DAY,
-      updated_at: T - 10 * DAY,
+      created_at: seedT() - 30 * DAY,
+      updated_at: seedT() - 10 * DAY,
       version: 1,
       owner_uuid: me.user_uuid,
       owner_name: me.username,
@@ -241,8 +250,8 @@ function seed(): MockDb {
       tags: ['security'],
       lang: 'en',
       public_token: null,
-      created_at: T - 7 * DAY,
-      updated_at: T - 3 * DAY,
+      created_at: seedT() - 7 * DAY,
+      updated_at: seedT() - 3 * DAY,
       version: 4,
       owner_uuid: me.user_uuid,
       owner_name: me.username,
@@ -257,8 +266,8 @@ function seed(): MockDb {
       tags: ['安全', '评审'],
       lang: 'zh-CN',
       public_token: null,
-      created_at: T - 6 * DAY,
-      updated_at: T - 5 * HOUR,
+      created_at: seedT() - 6 * DAY,
+      updated_at: seedT() - 5 * HOUR,
       version: 3,
       owner_uuid: 'u-li',
       owner_name: 'li.na',
@@ -272,8 +281,8 @@ function seed(): MockDb {
       tags: ['项目A'],
       lang: 'zh-CN',
       public_token: null,
-      created_at: T - 5 * DAY,
-      updated_at: T - 4 * HOUR,
+      created_at: seedT() - 5 * DAY,
+      updated_at: seedT() - 4 * HOUR,
       version: 2,
       owner_uuid: 'u-li',
       owner_name: 'li.na',
@@ -287,8 +296,8 @@ function seed(): MockDb {
       tags: ['复盘', '公开'],
       lang: 'zh-CN',
       public_token: ['pub', 'demo', '2026'].join('_'),
-      created_at: T - 11 * DAY,
-      updated_at: T - 9 * DAY,
+      created_at: seedT() - 11 * DAY,
+      updated_at: seedT() - 9 * DAY,
       version: 2,
       owner_uuid: 'u-li',
       owner_name: 'li.na',
@@ -308,7 +317,7 @@ function seed(): MockDb {
       target_note_id: 'n-1',
       target_dir: null,
       level: 'edit',
-      created_at: T - 2 * DAY,
+      created_at: seedT() - 2 * DAY,
     },
     {
       share_id: 's-2',
@@ -320,7 +329,7 @@ function seed(): MockDb {
       target_note_id: null,
       target_dir: '协作/项目A',
       level: 'edit',
-      created_at: T - 3 * DAY,
+      created_at: seedT() - 3 * DAY,
     },
     {
       share_id: 's-3',
@@ -332,7 +341,7 @@ function seed(): MockDb {
       target_note_id: 'n-s1',
       target_dir: null,
       level: 'read',
-      created_at: T - 4 * DAY,
+      created_at: seedT() - 4 * DAY,
     },
     {
       share_id: 's-4',
@@ -344,14 +353,14 @@ function seed(): MockDb {
       target_note_id: null,
       target_dir: '工作/技术调研',
       level: 'read',
-      created_at: T - 1 * DAY,
+      created_at: seedT() - 1 * DAY,
     },
   ];
 
   const versions: Record<string, VersionDetail[]> = {
     'n-1': [
       {
-        ts: T - 2 * HOUR,
+        ts: seedT() - 2 * HOUR,
         version: 12,
         size: 460,
         author: 'zhang.wei',
@@ -359,7 +368,7 @@ function seed(): MockDb {
           '# 2026 Q4 华东区客户拜访纪要\n\n## 结论\n\n- 先做最小闭环，再补自动化。\n- 客户最关心的是权限边界与审计记录。',
       },
       {
-        ts: T - 3 * DAY,
+        ts: seedT() - 3 * DAY,
         version: 11,
         size: 380,
         author: 'zhang.wei',
@@ -368,7 +377,7 @@ function seed(): MockDb {
     ],
     'n-2': [
       {
-        ts: T - DAY,
+        ts: seedT() - DAY,
         version: 5,
         size: 320,
         author: 'zhang.wei',
@@ -377,7 +386,7 @@ function seed(): MockDb {
     ],
     'n-s2': [
       {
-        ts: T - 4 * HOUR,
+        ts: seedT() - 4 * HOUR,
         version: 2,
         size: 220,
         author: 'li.na',
@@ -406,8 +415,8 @@ function seed(): MockDb {
         email: 'zhang.wei@example.com',
         role: 'admin',
         status: 'active',
-        created_at: T - 120 * DAY,
-        last_login_at: T - HOUR,
+        created_at: seedT() - 120 * DAY,
+        last_login_at: seedT() - HOUR,
         last_login_ip: '203.0.113.10',
         last_login_region: '日本 · 东京',
       },
@@ -417,8 +426,8 @@ function seed(): MockDb {
         email: 'li.na@example.com',
         role: 'user',
         status: 'active',
-        created_at: T - 90 * DAY,
-        last_login_at: T - 3 * HOUR,
+        created_at: seedT() - 90 * DAY,
+        last_login_at: seedT() - 3 * HOUR,
         last_login_ip: '198.51.100.24',
         last_login_region: '中国 · 上海',
       },
@@ -428,8 +437,8 @@ function seed(): MockDb {
         email: 'wang.bo@example.com',
         role: 'user',
         status: 'active',
-        created_at: T - 60 * DAY,
-        last_login_at: T - DAY,
+        created_at: seedT() - 60 * DAY,
+        last_login_at: seedT() - DAY,
         last_login_ip: '192.0.2.33',
         last_login_region: '中国 · 北京',
       },
@@ -439,8 +448,8 @@ function seed(): MockDb {
         email: 'chen.yu@example.com',
         role: 'user',
         status: 'disabled',
-        created_at: T - 45 * DAY,
-        last_login_at: T - 20 * DAY,
+        created_at: seedT() - 45 * DAY,
+        last_login_at: seedT() - 20 * DAY,
         last_login_ip: '198.51.100.77',
         last_login_region: '中国 · 上海',
       },
@@ -450,8 +459,8 @@ function seed(): MockDb {
         email: 'zhao.min@example.com',
         role: 'user',
         status: 'deleting',
-        created_at: T - 30 * DAY,
-        last_login_at: T - 6 * DAY,
+        created_at: seedT() - 30 * DAY,
+        last_login_at: seedT() - 6 * DAY,
         last_login_ip: '203.0.113.88',
         last_login_region: '日本 · 东京',
         progress: { done: 3, total: 8 },
@@ -467,15 +476,15 @@ function seed(): MockDb {
         tags: ['发布'],
         lang: 'zh-CN',
         public_token: null,
-        created_at: T - 40 * DAY,
-        updated_at: T - 20 * DAY,
+        created_at: seedT() - 40 * DAY,
+        updated_at: seedT() - 20 * DAY,
         version: 2,
         owner_uuid: me.user_uuid,
         owner_name: me.username,
         content: '# 旧版发布检查清单\n\n- [x] 回归\n- [ ] 灰度',
       }),
     ],
-    trashedDirs: [{ path: '工作/旧项目/归档', name: '归档', deleted_at: T - 5 * DAY }],
+    trashedDirs: [{ path: '工作/旧项目/归档', name: '归档', deleted_at: seedT() - 5 * DAY }],
     dirs: [],
     shares,
     versions,
@@ -500,7 +509,7 @@ function hydrateDb(db: MockDb): MockDb {
   db.profileVersion ??= 1;
   for (const asset of Object.values(db.assets ?? {})) {
     if (asset.preview_url.startsWith('data:')) {
-      objectUrls.set(asset.asset_id, asset.preview_url);
+      objectUrls().set(asset.asset_id, asset.preview_url);
     }
   }
   return db;
@@ -512,7 +521,7 @@ function freshDb(): MockDb {
 
 function loadDb(): MockDb {
   if (!memoryOnlyDb) {
-    const read = storageRead(DB_KEY);
+    const read = storageRead(dbKey());
     if (read.ok) {
       if (read.value) {
         try {
@@ -538,7 +547,7 @@ function loadDb(): MockDb {
 function saveDb(db: MockDb) {
   memoryDb = db;
   if (memoryOnlyDb) return;
-  if (!storageSet(DB_KEY, JSON.stringify(db))) memoryOnlyDb = true;
+  if (!storageSet(dbKey(), JSON.stringify(db))) memoryOnlyDb = true;
 }
 
 function delay(ms = 160) {
@@ -578,10 +587,13 @@ function assetIdsInContent(content: string) {
   return Array.from(ids);
 }
 
-const objectUrls = new Map<string, string>();
+let objectUrlStore: Map<string, string> | null = null;
+function objectUrls() {
+  return (objectUrlStore ??= new Map());
+}
 
 function assetUrl(asset: MockAsset) {
-  return objectUrls.get(asset.asset_id) ?? (asset.preview_url || null);
+  return objectUrls().get(asset.asset_id) ?? (asset.preview_url || null);
 }
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -625,7 +637,7 @@ function resolveMockMediaFileSrcs(content: string) {
   return content.replace(
     /(<(?:video|audio|source)\b[^>]*?\bsrc\s*=\s*["'])\/files\/([^"']+)(["'])/gi,
     (match, before: string, fileId: string, after: string) => {
-      const entry = mockFiles.get(fileId);
+      const entry = mockFiles().get(fileId);
       const contentType = entry?.item.content_type.toLowerCase() ?? '';
       const isMedia = contentType.startsWith('video/') || contentType.startsWith('audio/');
       return entry?.url && isMedia ? `${before}${entry.url}${after}` : match;
@@ -917,7 +929,7 @@ export const mockApi = {
         const dirNotes = own.filter((item) => under(item.category_path, dir));
         items.push({
           path: dir,
-          created_at: Math.min(...dirNotes.map((item) => item.created_at), T),
+          created_at: Math.min(...dirNotes.map((item) => item.created_at), seedT()),
           relative_path: dir,
           share_root_name: null,
           share_id: null,
@@ -927,7 +939,7 @@ export const mockApi = {
           icon: db.dirIcons?.[dir] ?? null,
           type: 'dir',
           note_id: null,
-          updated_at: dirNotes.reduce((latest, item) => Math.max(latest, item.updated_at), T),
+          updated_at: dirNotes.reduce((latest, item) => Math.max(latest, item.updated_at), seedT()),
           has_children:
             [...allDirs].some((candidate) => candidate.startsWith(`${dir}/`)) ||
             own.some((item) => item.category_path.startsWith(`${dir}/`)),
@@ -1221,7 +1233,7 @@ export const mockApi = {
     const dirNotes = db.notes.filter(
       (item) => item.owner_uuid === db.me.user_uuid && under(item.category_path, input.path),
     );
-    const created_at = dirNotes.length ? Math.min(...dirNotes.map((item) => item.created_at)) : T;
+    const created_at = dirNotes.length ? Math.min(...dirNotes.map((item) => item.created_at)) : seedT();
     saveDb(db);
     return { path: input.path, icon, description, created_at };
   },
@@ -2086,7 +2098,7 @@ export const mockApi = {
   ): Promise<{ preview_url: string; etag: string }> {
     await delay(220);
     const preview = file.size <= 300_000 ? await blobToDataUrl(file) : URL.createObjectURL(file);
-    objectUrls.set(assetId, preview);
+    objectUrls().set(assetId, preview);
     return { preview_url: preview, etag: 'mock-upload' };
   },
 
@@ -2212,9 +2224,9 @@ export const mockApi = {
     if (asset.ref_count > 0) {
       throw new ApiError(409, '图片仍被笔记引用，无法删除', 'ASSET_IN_USE');
     }
-    const preview = objectUrls.get(assetId);
+    const preview = objectUrls().get(assetId);
     if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
-    objectUrls.delete(assetId);
+    objectUrls().delete(assetId);
     delete db.assets[assetId];
     saveDb(db);
   },
@@ -2302,23 +2314,23 @@ export const mockApi = {
       content_type: input.content_type,
       created_at: Date.now(),
     };
-    mockFiles.set(input.file_id, { item, url: input.local_url ?? '' });
+    mockFiles().set(input.file_id, { item, url: input.local_url ?? '' });
     return item;
   },
 
   async listFiles(_options?: ApiOptions): Promise<{ items: FileItem[] }> {
     await delay(60);
-    const items = [...mockFiles.values()].map((entry) => entry.item);
+    const items = [...mockFiles().values()].map((entry) => entry.item);
     items.sort((a, b) => b.created_at - a.created_at);
     return { items };
   },
 
   async deleteFile(fileId: string): Promise<void> {
     await delay(60);
-    const entry = mockFiles.get(fileId);
+    const entry = mockFiles().get(fileId);
     if (!entry) throw new ApiError(404, '文件不存在', 'FILE_NOT_FOUND');
     if (entry.url.startsWith('blob:')) URL.revokeObjectURL(entry.url);
-    mockFiles.delete(fileId);
+    mockFiles().delete(fileId);
   },
 
   async getFileUrl(fileId: string, options?: { inline?: boolean }): Promise<{
@@ -2330,7 +2342,7 @@ export const mockApi = {
     expires_at: number;
   }> {
     await delay(60);
-    const entry = mockFiles.get(fileId);
+    const entry = mockFiles().get(fileId);
     if (!entry || !entry.url) throw new ApiError(404, '文件不存在或仅在当前会话可用', 'FILE_NOT_FOUND');
     const contentType = entry.item.content_type.toLowerCase();
     const isMedia = contentType.startsWith('video/') || contentType.startsWith('audio/');

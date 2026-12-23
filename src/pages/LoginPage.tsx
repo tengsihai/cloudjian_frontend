@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../app/AuthContext';
 import { useI18n } from '../app/useI18n';
 import { Input } from 'vitrea-ui/form';
 import { Button } from '../ui';
-import { DEMO_LOGIN_HINT, safeLoginRedirect } from '../lib/auth';
+import { safeLoginRedirect } from '../lib/auth';
 
 export function LoginPage() {
   const { session, signIn } = useAuth();
@@ -15,6 +15,20 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [demoHint, setDemoHint] = useState('');
+
+  useEffect(() => {
+    if (!import.meta.env.VITE_USER_POOL_ID || !import.meta.env.VITE_CLIENT_ID) {
+      let alive = true;
+      void import('../lib/demoAuth').then(({ DEMO_LOGIN_HINT }) => {
+        if (alive) setDemoHint(DEMO_LOGIN_HINT);
+      }).catch(() => {});
+      return () => {
+        alive = false;
+      };
+    }
+    return undefined;
+  }, []);
 
   const params = new URLSearchParams(location.search);
   const from = safeLoginRedirect(params.get('redirect'));
@@ -95,8 +109,8 @@ export function LoginPage() {
           {busy ? t('登录中…') : t('登录')}
         </Button>
 
-        {DEMO_LOGIN_HINT && (
-          <div className="login-hint">{t('演示账号：{hint}', { hint: DEMO_LOGIN_HINT })}</div>
+        {demoHint && (
+          <div className="login-hint">{t('演示账号：{hint}', { hint: demoHint })}</div>
         )}
       </form>
     </div>

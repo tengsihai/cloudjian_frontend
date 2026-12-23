@@ -1,7 +1,4 @@
-import MindMap from 'simple-mind-map';
-import Drag from 'simple-mind-map/src/plugins/Drag.js';
-import KeyboardNavigation from 'simple-mind-map/src/plugins/KeyboardNavigation.js';
-import Search from 'simple-mind-map/src/plugins/Search.js';
+import type MindMap from 'simple-mind-map';
 import { localize } from './i18n';
 import {
   normalizeTheme,
@@ -10,8 +7,7 @@ import {
   type MindMapDoc,
 } from './mindmap';
 
-// eslint-disable-next-line react-hooks/rules-of-hooks -- simple-mind-map 的插件注册 API，不是 React Hook
-MindMap.usePlugin(Drag).usePlugin(KeyboardNavigation).usePlugin(Search);
+type MindMapConstructor = typeof MindMap;
 
 /** 与云笺视觉一致的内置风格；只覆盖差异字段，其余继承 simple-mind-map 默认主题。 */
 const APP_THEMES: Record<string, Record<string, unknown>> = {
@@ -38,9 +34,34 @@ const APP_THEMES: Record<string, Record<string, unknown>> = {
   },
 };
 
-Object.entries(APP_THEMES).forEach(([name, config]) => {
-  MindMap.defineTheme(name, config);
-});
+let mindMapModulePromise: Promise<MindMapConstructor> | null = null;
+
+/**
+ * simple-mind-map 及插件只在页面真正需要渲染 / 编辑导图时按需加载，
+ * 避免把整套导图引擎塞进首屏主包和其它页面 chunk。
+ */
+function loadMindMapConstructor(): Promise<MindMapConstructor> {
+  if (!mindMapModulePromise) {
+    mindMapModulePromise = Promise.all([
+      import('simple-mind-map'),
+      import('simple-mind-map/src/plugins/Drag.js'),
+      import('simple-mind-map/src/plugins/KeyboardNavigation.js'),
+      import('simple-mind-map/src/plugins/Search.js'),
+    ]).then(([core, drag, keyboard, search]) => {
+      const MindMapCtor = core.default;
+      MindMapCtor.usePlugin(drag.default).usePlugin(keyboard.default).usePlugin(search.default);
+      Object.entries(APP_THEMES).forEach(([name, config]) => {
+        MindMapCtor.defineTheme(name, config);
+      });
+      return MindMapCtor;
+    }).catch((err) => {
+      // 加载失败（如网络抖动）时允许下次挂载重试。
+      mindMapModulePromise = null;
+      throw err;
+    });
+  }
+  return mindMapModulePromise;
+}
 
 interface CreateMindMapOptions {
   readonly?: boolean;
@@ -50,9 +71,14 @@ interface CreateMindMapOptions {
   };
 }
 
-export function createMindMap(el: HTMLElement, doc: MindMapDoc, options: CreateMindMapOptions = {}) {
+function createMindMapWith(
+  MindMapCtor: MindMapConstructor,
+  el: HTMLElement,
+  doc: MindMapDoc,
+  options: CreateMindMapOptions = {},
+): MindMap {
   const readonly = options.readonly ?? false;
-  return new MindMap({
+  return new MindMapCtor({
     el,
     data: doc.root,
     layout: doc.layout,
@@ -68,6 +94,15 @@ export function createMindMap(el: HTMLElement, doc: MindMapDoc, options: CreateM
   });
 }
 
+export async function createMindMap(
+  el: HTMLElement,
+  doc: MindMapDoc,
+  options: CreateMindMapOptions = {},
+): Promise<MindMap> {
+  const MindMapCtor = await loadMindMapConstructor();
+  return createMindMapWith(MindMapCtor, el, doc, options);
+}
+
 interface MountedMap {
   map: MindMap;
   holder: HTMLElement;
@@ -80,6 +115,8 @@ interface MountedState {
 }
 
 const mounts = new WeakMap<HTMLElement, MountedState>();
+// 异步加载 simple-mind-map 期间容器可能被卸载 / 切走，用 epoch 取消过期的挂载。
+const mountEpochs = new WeakMap<HTMLElement, number>();
 
 function destroyItem(item: MountedMap) {
   try {
@@ -93,6 +130,7 @@ function destroyItem(item: MountedMap) {
 
 /** 销毁某个预览容器里挂载的全部导图实例。 */
 export function destroyMindMaps(container: HTMLElement) {
+  mountEpochs.set(container, (mountEpochs.get(container) ?? 0) + 1);
   const mounted = mounts.get(container);
   if (!mounted) return;
   mounted.observer.disconnect();
@@ -104,7 +142,24 @@ export function destroyMindMaps(container: HTMLElement) {
  * 把渲染结果里的占位节点逐个挂载成 simple-mind-map。
  * 可重复调用：已挂载且仍留在容器里的占位节点保持实例不动，只补挂新增的占位节点。
  */
-export function mountMindMaps(container: HTMLElement) {
+export async function mountMindMaps(container: HTMLElement): Promise<void> {
+  const epoch = mountEpochs.get(container) ?? 0;
+  let MindMapCtor: MindMapConstructor;
+  try {
+    MindMapCtor = await loadMindMapConstructor();
+  } catch {
+    if ((mountEpochs.get(container) ?? 0) !== epoch) return;
+    container
+      .querySelectorAll<HTMLElement>('div[data-mindmap]:not([data-mindmap-ready]):not([data-mindmap-invalid])')
+      .forEach((node) => {
+        node.textContent = localize('思维导图渲染失败');
+        node.classList.add('md-mindmap-invalid');
+        node.removeAttribute('data-mindmap');
+      });
+    return;
+  }
+  if ((mountEpochs.get(container) ?? 0) !== epoch) return;
+
   let state = mounts.get(container);
   if (!state) {
     const created: MountedState = { items: [], observer: null as unknown as ResizeObserver };
@@ -145,9 +200,13 @@ export function mountMindMaps(container: HTMLElement) {
     }
     const holder = document.createElement('div');
     holder.className = 'md-mindmap-canvas';
-    node.replaceChildren(holder);
+    // 挂载是异步的，期间编辑器已追加的「编辑」按钮需要保留。
+    const editButtons = Array.from(node.children).filter(
+      (child): child is HTMLElement => child instanceof HTMLElement && child.classList.contains('md-mindmap-edit'),
+    );
+    node.replaceChildren(holder, ...editButtons);
     try {
-      const map = createMindMap(holder, sanitizeMindMapDoc(parsed), { readonly: true });
+      const map = createMindMapWith(MindMapCtor, holder, sanitizeMindMapDoc(parsed), { readonly: true });
       node.dataset.mindmapReady = '1';
       state!.items.push({ map, holder, placeholder: node });
       state!.observer.observe(holder);
