@@ -4,6 +4,7 @@ import { Image, Upload } from 'lucide-react';
 import { api } from '../../lib/api';
 import {
   MAX_IMAGE_BATCH,
+  escapeMarkdownAlt,
   imageAccept,
   resolveAssetPreview,
   uploadImage,
@@ -261,7 +262,7 @@ export function ImageDrawer({
                 size="sm"
                 disabled={!canEdit || !item.url}
                 onClick={() => {
-                  if (item.url) onInsert(`![${item.filename}](${item.url})`);
+                  if (item.url) onInsert(`![${escapeMarkdownAlt(item.filename)}](${item.url})`);
                 }}
               >
                 {t('插入')}

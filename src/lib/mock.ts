@@ -1932,7 +1932,11 @@ export const mockApi = {
     return user;
   },
 
-  async updateUser(userUuid: string, patch: { status?: 'active' | 'disabled'; role?: 'admin' | 'user' }): Promise<AdminUser> {
+  async updateUser(
+    userUuid: string,
+    patch: { status?: 'active' | 'disabled'; role?: 'admin' | 'user' },
+    _username?: string,
+  ): Promise<AdminUser> {
     await delay();
     const db = loadDb();
     const user = db.users.find((entry) => entry.user_uuid === userUuid);

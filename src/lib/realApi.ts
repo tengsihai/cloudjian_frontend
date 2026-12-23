@@ -51,9 +51,9 @@ function asSummary(detail: NoteDetail): NoteSummary {
   };
 }
 
-async function findAdminUser(userUuid: string): Promise<AdminUser | null> {
+async function findAdminUser(userUuid: string, username?: string): Promise<AdminUser | null> {
   const page = await request<{ items: AdminUser[] }>('GET', '/admin/users', {
-    query: { page: 1, page_size: 100 },
+    query: { page: 1, page_size: 100, ...(username ? { q: username } : {}) },
   });
   return page.data.items.find((user) => user.user_uuid === userUuid) ?? null;
 }
@@ -475,13 +475,14 @@ export const realApi = {
   async updateUser(
     userUuid: string,
     patch: { status?: 'active' | 'disabled'; role?: 'admin' | 'user' },
+    username?: string,
   ): Promise<AdminUser> {
     const res = await request<{ user_uuid: string; status: AdminUser['status']; role: AdminUser['role'] }>(
       'PATCH',
       `/admin/users/${encodeURIComponent(userUuid)}`,
       { body: patch },
     );
-    const existing = await findAdminUser(userUuid);
+    const existing = await findAdminUser(userUuid, username);
     return {
       user_uuid: res.data.user_uuid,
       username: existing?.username ?? '',

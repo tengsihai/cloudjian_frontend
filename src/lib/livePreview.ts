@@ -1263,7 +1263,7 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
     // 图片（行内与引用式）
     if (text.includes('![')) {
-    const imageInline = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g;
+    const imageInline = /!\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g;
     while ((match = imageInline.exec(text))) {
       const from = line.from + match.index;
       const to = from + match[0].length;

@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { mediaKindForFile } from '../../lib/embeds';
 import { forgetFileUrl } from '../../lib/fileMedia';
 import { MAX_FILE_SIZE, uploadFile } from '../../lib/files';
-import { formatBytes, formatDateTime } from '../../lib/format';
+import { downloadUrl, formatBytes, formatDateTime } from '../../lib/format';
 import type { FileItem } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
@@ -68,7 +68,7 @@ export function FileDrawer({
     try {
       const result = await api.getFileUrl(file.file_id);
       if (!result.url) throw new Error(t('文件不存在'));
-      window.location.assign(result.url);
+      downloadUrl(result.url, file.filename);
     } catch (err) {
       toast(t('下载失败：{msg}', { msg: errorText(err) }), 'error');
     }
