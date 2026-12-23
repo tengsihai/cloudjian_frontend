@@ -2,6 +2,8 @@ import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
 import { appRoutes } from './App';
 import { AuthProvider } from './app/AuthContext';
 import { PreferencesProvider, usePreferences } from './app/PreferencesContext';
@@ -14,6 +16,19 @@ import './index.css';
 import './styles.css';
 import 'vitrea-ui/theme.css';
 import './vitrea-overrides.css';
+
+// vitrea-ui 的 Dialog / Sheet 等组件内部调用 react-i18next 的 useTranslation；
+// 应用自身文案由 PreferencesContext + lib/i18n 管理，这里只注册一个空资源实例，
+// 避免「You will need to pass in an i18next instance」警告（组件内文案按 key 原样回退）。
+if (!i18n.isInitialized) {
+  void i18n.use(initReactI18next).init({
+    initAsync: false,
+    lng: 'en',
+    fallbackLng: 'en',
+    resources: { en: { translation: {} } },
+    interpolation: { escapeValue: false },
+  });
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
