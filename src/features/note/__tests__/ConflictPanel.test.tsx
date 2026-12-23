@@ -77,3 +77,61 @@ describe('ConflictPanel interaction', () => {
     ).toBe(false);
   });
 });
+
+describe('ConflictPanel modal isolation', () => {
+  it('keeps merge decisions and manual edits when the background mine content changes', () => {
+    const onApply = vi.fn();
+    const { rerender } = render(
+      <ConflictPanel
+        open
+        server={server}
+        mine={{ title: '笔记', content: 'a\nb\nc' }}
+        busy={false}
+        onApply={onApply}
+        onOverwrite={vi.fn()}
+        onDiscard={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '采用服务端' }));
+    const textarea = screen.getByLabelText('合并结果（可编辑）') as HTMLTextAreaElement;
+    expect(textarea.value).toBe('a\nB\nc');
+
+    rerender(
+      <ConflictPanel
+        open
+        server={server}
+        mine={{ title: '笔记', content: 'a\nb\nc\n后台输入' }}
+        busy={false}
+        onApply={onApply}
+        onOverwrite={vi.fn()}
+        onDiscard={vi.fn()}
+      />,
+    );
+
+    expect(textarea.value).toBe('a\nB\nc');
+    expect(
+      (screen.getByRole('button', { name: '应用合并结果' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it('wraps keyboard focus inside the dialog', () => {
+    render(
+      <ConflictPanel
+        open
+        server={server}
+        mine={{ title: '笔记', content: 'a\nb\nc' }}
+        busy={false}
+        onApply={vi.fn()}
+        onOverwrite={vi.fn()}
+        onDiscard={vi.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const apply = screen.getByRole('button', { name: '应用合并结果' }) as HTMLButtonElement;
+    apply.focus();
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '全部采用服务端' }));
+  });
+});

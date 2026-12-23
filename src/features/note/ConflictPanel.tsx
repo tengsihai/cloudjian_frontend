@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type UIEvent } from 'react';
 import type { NoteDetail } from '../../lib/types';
 import { ConfirmDialog } from '../../components/Overlays';
 import { Button } from '../../ui';
@@ -219,19 +219,23 @@ export function ConflictPanel({
 }) {
   const { t } = useI18n();
   const [merged, setMerged] = useState(mine.content);
+  // 打开冲突面板时快照「我的版本」：即使背后编辑器仍收到输入，也不能重置用户已做的合并决策。
+  const [mineSnapshot, setMineSnapshot] = useState(mine.content);
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const [confirm, setConfirm] = useState<'overwrite' | 'discard' | null>(null);
   const highlightRef = useRef<HTMLPreElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const conflictKeyRef = useRef<string | null>(null);
 
   const serverText = server?.content ?? '';
-  const diff = useMemo(() => computeLineDiff(mine.content, serverText), [mine.content, serverText]);
+  const diff = useMemo(() => computeLineDiff(mineSnapshot, serverText), [mineSnapshot, serverText]);
   const hunks = diff.hunks;
   const resolvedDecisions = useMemo(
     () => hunks.map((_, index) => decisions[index] ?? 'pending'),
     [hunks, decisions],
   );
   const pendingCount = resolvedDecisions.filter((decision) => decision === 'pending').length;
-  const mineLines = useMemo(() => mine.content.split('\n'), [mine.content]);
+  const mineLines = useMemo(() => mineSnapshot.split('\n'), [mineSnapshot]);
   const serverLines = useMemo(() => serverText.split('\n'), [serverText]);
   const mergedLines = useMemo(() => merged.split('\n'), [merged]);
   const mergedLineClasses = useMemo(() => {
@@ -252,14 +256,58 @@ export function ConflictPanel({
   }, [mergedLines, hunks, resolvedDecisions]);
 
   useEffect(() => {
-    if (open) {
-      setMerged(mine.content);
-      setDecisions(hunks.map(() => 'pending'));
-      setConfirm(null);
+    if (!open || !server) {
+      conflictKeyRef.current = null;
+      return;
     }
-  }, [open, mine.content, serverText, hunks]);
+    const key = `${server.note_id}:${server.etag || server.version}`;
+    if (conflictKeyRef.current === key) return;
+    conflictKeyRef.current = key;
+    setMineSnapshot(mine.content);
+    setMerged(mine.content);
+    setDecisions([]);
+    setConfirm(null);
+  }, [open, server, mine.content]);
+
+  useEffect(() => {
+    if (!open || !server) return undefined;
+    // 初始焦点移入面板，关闭后归还给触发元素。
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panelRef.current?.focus();
+    return () => {
+      previous?.focus?.();
+    };
+  }, [open, server]);
 
   if (!open || !server) return null;
+
+  function trapFocus(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Tab') return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const focusable = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((node) => !node.hasAttribute('aria-hidden'));
+    if (focusable.length === 0) {
+      event.preventDefault();
+      panel.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || active === panel || !panel.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last || active === panel || !panel.contains(active)) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   function decide(index: number, next: Decision) {
     const base = resolvedDecisions.slice();
@@ -291,9 +339,18 @@ export function ConflictPanel({
 
   return (
     <>
-      <div className="conflict" role="dialog" aria-modal="true">
+      <div className="conflict-scrim" aria-hidden="true" />
+      <div
+        ref={panelRef}
+        className="conflict"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="conflict-title"
+        tabIndex={-1}
+        onKeyDown={trapFocus}
+      >
         <div className="modal-head">
-          <h2>{t('这篇笔记已在其他窗口更新，请选择保留方式')}</h2>
+          <h2 id="conflict-title">{t('这篇笔记已在其他窗口更新，请选择保留方式')}</h2>
           <span className="sp" />
           <span className="caption">{t('服务端 v{version}', { version: server.version })}</span>
         </div>
@@ -316,7 +373,7 @@ export function ConflictPanel({
           <section className="conflict-col">
             <header>{t('我的版本')}</header>
             <pre>
-              {mine.content
+              {mineSnapshot
                 ? mineLines.map((line, index) => (
                     <span
                       key={index}
