@@ -350,6 +350,23 @@ export function onUnauthorized(notice?: 'account-changed') {
   window.location.assign(target);
 }
 
+/**
+ * 校验登录回跳地址：只允许站内绝对路径，拒绝 //host、/\host、协议 URL 与控制字符，
+ * 避免 `//evil.com` 使 history.pushState 抛 SecurityError 或跳向外部站点。
+ */
+export function safeLoginRedirect(raw: string | null | undefined, fallback = '/notes'): string {
+  if (!raw || !raw.startsWith('/')) return fallback;
+  try {
+    const url = new URL(raw, window.location.origin);
+    if (url.origin !== window.location.origin) return fallback;
+    // 点段归一后可能变成 //host（如 /..//evil.com），仍按非法处理。
+    if (url.pathname.startsWith('//')) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
 /** 后端 428 PASSWORD_CHANGE_REQUIRED：会话保留，跳强制改密页。 */
 export function onPasswordChangeRequired() {
   if (window.location.pathname !== '/change-password') {

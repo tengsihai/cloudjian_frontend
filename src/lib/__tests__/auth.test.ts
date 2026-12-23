@@ -20,6 +20,29 @@ function failWrites() {
   });
 }
 
+describe('safeLoginRedirect', () => {
+  it('only allows same-origin absolute paths', async () => {
+    const { safeLoginRedirect } = await loadAuth();
+    expect(safeLoginRedirect('/notes?x=1#h')).toBe('/notes?x=1#h');
+    expect(safeLoginRedirect('/')).toBe('/');
+    for (const bad of [
+      null,
+      '',
+      'notes',
+      '//evil.com',
+      '/\\evil.com',
+      '/..//evil.com',
+      '/a/%2e%2e//evil.com',
+      'https://evil.com',
+      'javascript:alert(1)',
+      '/\t/evil.com',
+      '/\n/evil.com',
+    ]) {
+      expect(safeLoginRedirect(bad)).toBe('/notes');
+    }
+  });
+});
+
 describe('reloadSessionFromStorage', () => {
   afterEach(() => {
     window.localStorage.clear();
