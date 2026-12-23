@@ -244,7 +244,10 @@ export function AppShell() {
 
   return (
     // 账号变化时整棵工作台重挂载：清掉任务中心等组件内存态，避免跨账号残留。
-    <TaskCenterProvider key={session?.user.user_uuid ?? 'guest'}>
+    <TaskCenterProvider
+      key={session?.user.user_uuid ?? 'guest'}
+      scope={session?.user.user_uuid ?? 'guest'}
+    >
       <div
         className="app-shell"
         style={{ '--side': `${sideWidth.width}px` } as CSSProperties}

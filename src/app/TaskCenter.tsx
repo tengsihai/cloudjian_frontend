@@ -77,6 +77,10 @@ interface TaskCenterValue {
 const TaskCenterContext = createContext<TaskCenterValue | null>(null);
 const ACTIVE_JOBS_KEY = 'cloudjian.tasks.active';
 
+function taskStorageKey(scope: string): string {
+  return `${ACTIVE_JOBS_KEY}:${encodeURIComponent(scope || 'default')}`;
+}
+
 interface PersistedTask {
   jobId: string;
   type: string;
@@ -89,8 +93,8 @@ interface PersistedTask {
   createdAt: number;
 }
 
-function loadPersistedTasks(): PersistedTask[] {
-  const raw = storageGet(ACTIVE_JOBS_KEY, 'session');
+function loadPersistedTasks(storageKey: string): PersistedTask[] {
+  const raw = storageGet(storageKey, 'session');
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -168,8 +172,9 @@ export const NOTEBOOK_SCOPE_JOB_TYPES = ['move_dir', 'delete_dir'];
 export const TRASH_JOB_TYPES = ['restore_dir', 'purge_note', 'purge_notes', 'purge_dir'];
 export const EXPORT_JOB_TYPES = ['export_dir', 'export_pdf'];
 
-export function TaskCenterProvider({ children }: { children: ReactNode }) {
-  const [jobs, setJobs] = useState<TrackedJob[]>(() => loadPersistedTasks().map(persistedToTracked));
+export function TaskCenterProvider({ children, scope = 'default' }: { children: ReactNode; scope?: string }) {
+  const storageKey = taskStorageKey(scope);
+  const [jobs, setJobs] = useState<TrackedJob[]>(() => loadPersistedTasks(storageKey).map(persistedToTracked));
   const [open, setOpen] = useState(false);
   const [doneFlash, setDoneFlash] = useState(false);
   const { toast } = useToast();
@@ -235,9 +240,9 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
         total: job.total,
         createdAt: job.createdAt,
       }));
-    if (active.length === 0) storageRemove(ACTIVE_JOBS_KEY, 'session');
-    else storageSet(ACTIVE_JOBS_KEY, JSON.stringify(active), 'session');
-  }, [jobs]);
+    if (active.length === 0) storageRemove(storageKey, 'session');
+    else storageSet(storageKey, JSON.stringify(active), 'session');
+  }, [jobs, storageKey]);
 
   const tickRef = useRef<(jobId: string) => Promise<void>>(async () => undefined);
 
@@ -354,7 +359,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
 
   // 恢复刷新前仍在运行的任务：补齐元数据并立即重新开始轮询。
   useEffect(() => {
-    for (const item of loadPersistedTasks()) {
+    for (const item of loadPersistedTasks(storageKey)) {
       if (!metaRef.current.has(item.jobId)) {
         metaRef.current.set(item.jobId, {
           type: item.type,
@@ -371,7 +376,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
         }, 0),
       );
     }
-  }, []);
+  }, [storageKey]);
 
   const track = useCallback((jobId: string, options: TrackJobOptions = {}) => {
     clearTimer(jobId);
@@ -457,9 +462,9 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       doneTimer.current = null;
     }
     setDoneFlash(false);
-    storageRemove(ACTIVE_JOBS_KEY, 'session');
+    storageRemove(storageKey, 'session');
     setJobs([]);
-  }, []);
+  }, [storageKey]);
 
   const toggleExpanded = useCallback((jobId: string) => {
     setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, expanded: !item.expanded } : item)));
