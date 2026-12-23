@@ -1304,19 +1304,27 @@ export function NoteEditor({
   }
 
   function insertImages(blocks: string) {
-    const selection = viewRef.current?.state.selection.main;
-    const start = selection?.from ?? content.length;
-    const end = selection?.to ?? start;
-    const result = insertImageBlocks(content, blocks.split('\n\n'), start, end);
-    setContent(result.next);
+    const markdownBlocks = blocks.split('\n\n');
+    const view = viewRef.current;
+    if (view?.dom.isConnected) {
+      // 上传可能耗时数秒，期间用户可能继续输入；始终从活文档与当前选区计算插入位置，
+      // 不能使用发起上传那次渲染的 content 快照，否则会覆盖新输入并让选区错位。
+      const doc = view.state.doc.toString();
+      const selection = view.state.selection.main;
+      const result = insertImageBlocks(doc, markdownBlocks, selection.from, selection.to);
+      view.dispatch({
+        changes: { from: result.from, to: result.to, insert: result.insert },
+        selection: { anchor: result.caret },
+      });
+      view.focus();
+    } else {
+      // 预览模式没有 CodeMirror 实例；用函数式更新基于最新正文追加，避免旧闭包覆盖输入。
+      setContent((prev) =>
+        insertImageBlocks(prev, markdownBlocks, prev.length, prev.length).next,
+      );
+    }
     setDirty(true);
     setImageOpen(false);
-    window.requestAnimationFrame(() => {
-      const view = viewRef.current;
-      if (!view) return;
-      view.focus();
-      view.dispatch({ selection: { anchor: result.caret } });
-    });
   }
 
   /** 打开导图弹窗；带 source 时按内容匹配，带 index 时按预览里的第 N 张导图定位。 */
