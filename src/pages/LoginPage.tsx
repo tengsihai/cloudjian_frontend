@@ -66,7 +66,7 @@ export function LoginPage() {
         )}
 
         {error && (
-          <div className="banner error" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 14 }}>
+          <div className="banner error" role="alert" style={{ border: 0, borderRadius: 'var(--r-sm)', marginBottom: 14 }}>
             {error}
           </div>
         )}

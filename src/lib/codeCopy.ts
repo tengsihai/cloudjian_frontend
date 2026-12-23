@@ -2,7 +2,8 @@ import { localize } from './i18n';
 
 const copiedTimers = new WeakMap<HTMLButtonElement, number>();
 
-async function copyText(text: string): Promise<boolean> {
+/** 复制文本到剪贴板；优先 Clipboard API，失败时回退到 execCommand。 */
+export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);

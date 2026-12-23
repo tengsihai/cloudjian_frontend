@@ -2001,7 +2001,7 @@ body.pane-resizing {
 }
 
 .md-preview .md-svg-preview:empty::before {
-  content: "SVG 内容无效或不包含可渲染图形";
+  content: attr(data-empty-label);
   color: var(--ink-3);
   font-size: 12px;
 }
@@ -3004,7 +3004,7 @@ body.pane-resizing {
   z-index: 1;
   background: var(--surface);
   color: var(--ink-2);
-  font-size: var(--text-footnote);
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 
@@ -3022,7 +3022,7 @@ body.pane-resizing {
 }
 
 .trash-sort:hover {
-  color: var(--ink);
+  color: var(--ink-1);
 }
 
 .sort-mark {
@@ -3078,7 +3078,7 @@ body.pane-resizing {
   border: 0;
   border-radius: var(--r-sm);
   background: transparent;
-  color: var(--ink);
+  color: var(--ink-1);
   text-align: left;
 }
 
@@ -3115,7 +3115,7 @@ body.pane-resizing {
 .manage-section {
   padding: 14px 10px 2px;
   color: var(--ink-3);
-  font-size: var(--text-footnote);
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 
@@ -3810,13 +3810,6 @@ input[type="checkbox"] {
   }
   to {
     background-position: -200% 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
   }
 }
 
@@ -4734,7 +4727,7 @@ input[type="checkbox"] {
 }
 
 /* ── 预览图片操作条 ── */
-.md-preview img {
+.editor-body .md-preview img {
   cursor: pointer;
 }
 

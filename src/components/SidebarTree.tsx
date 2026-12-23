@@ -196,8 +196,9 @@ export function MineTree() {
         </Tooltip>
       </div>
       {open &&
-        root.data?.items.filter((item) => item.type === 'dir').map((item) =>
-          item.type === 'dir' ? (
+        root.data?.items
+          .filter((item) => item.type === 'dir')
+          .map((item) => (
             <MineDirNode
               key={item.path}
               item={item}
@@ -207,10 +208,7 @@ export function MineTree() {
               sort={sort}
               sortDir={sortDir}
             />
-          ) : (
-            <MineNoteNode key={item.path} item={item} depth={0} activeNote={match?.params.noteId ?? null} />
-          ),
-        )}
+          ))}
       {open && root.data?.items.length === 0 && (
         <p className="caption" style={{ padding: '8px 10px' }}>{t('还没有笔记本')}</p>
       )}
@@ -251,6 +249,7 @@ function MineDirNode({
   const [shareOpen, setShareOpen] = useState(false);
   const [exportConfirming, setExportConfirming] = useState(false);
   const uploadInputRef = useRef<HTMLInputElement>(null);
+  const renameInFlightRef = useRef(false);
   const [uploading, setUploading] = useState(false);
   const children = useQuery({
     queryKey: ['dirs', 'mine', userUuid, item.path, sort, sortDir],
@@ -305,6 +304,8 @@ function MineDirNode({
       toast(t('笔记本名不能为空，不能含 / 或 \\，也不能以 . 开头'), 'error');
       return;
     }
+    if (renameInFlightRef.current) return;
+    renameInFlightRef.current = true;
     const oldPath = item.path;
     const targetPath = joinPath(dirName(oldPath), name);
     try {
@@ -331,6 +332,8 @@ function MineDirNode({
       toast(t('已开始重命名笔记本'));
     } catch (err) {
       toast(t('重命名失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      renameInFlightRef.current = false;
     }
   }
 
@@ -464,7 +467,7 @@ function MineDirNode({
           return retried.job_id;
         },
       });
-      toast(t('笔记本已删除'));
+      toast(t('已提交删除任务，进度见任务中心'));
     } catch (err) {
       toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
     } finally {
@@ -481,6 +484,7 @@ function MineDirNode({
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
+        aria-expanded={open}
         onClick={selectDir}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
@@ -544,8 +548,9 @@ function MineDirNode({
           {draft || item.name}
         </div>
       )}
-      {children.data?.items.filter((child) => child.type === 'dir').map((child) =>
-        child.type === 'dir' ? (
+      {children.data?.items
+        .filter((child) => child.type === 'dir')
+        .map((child) => (
           <MineDirNode
             key={child.path}
             item={child}
@@ -555,10 +560,7 @@ function MineDirNode({
             sort={sort}
             sortDir={sortDir}
           />
-        ) : (
-          <MineNoteNode key={child.path} item={child} depth={depth + 1} activeNote={activeNote} />
-        ),
-      )}
+        ))}
         <ConfirmDialog
           open={confirming}
           title={t('删除笔记本')}
@@ -592,25 +594,6 @@ function MineDirNode({
         onClose={() => setExportConfirming(false)}
       />
     </>
-  );
-}
-
-function MineNoteNode({ item, depth, activeNote }: { item: DirItem; depth: number; activeNote: string | null }) {
-  const go = useTreeNavigate();
-  return (
-    <button
-      type="button"
-      className={`tree-node lq-interactive${activeNote === item.note_id ? ' on' : ''}`}
-      style={{ paddingLeft: 8 + depth * 16 }}
-      onClick={() => {
-        if (activeNote === item.note_id) return;
-        go(`/notes/${item.note_id}?dir=${encodeURIComponent(dirName(item.path))}`);
-      }}
-    >
-      <span className="tree-caret" />
-      <FileText size={14} />
-      <span className="tree-label">{item.title?.trim() || item.name.replace(/\.md$/, '')}</span>
-    </button>
   );
 }
 
@@ -651,7 +634,7 @@ export function SharedTree() {
         <Inbox size={14} />
         <span className="tree-label">{t('共享收件箱')}</span>
       </button>
-      {items.filter((share) => share.target_type === 'dir').map((share) =>
+      {items.map((share) =>
         share.target_type === 'dir' ? (
           <SharedDirNode
             key={share.share_id}
@@ -732,6 +715,7 @@ function SharedDirNode({
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
+        aria-expanded={open}
         title={t('{owner} 共享的笔记本', { owner: share.owner_name })}
         onClick={selectDir}
         onKeyDown={(event) => {
@@ -839,6 +823,7 @@ function SharedChildDir({
         style={{ paddingLeft: 8 + depth * 16 }}
         role="button"
         tabIndex={0}
+        aria-expanded={open}
         onClick={selectDir}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {

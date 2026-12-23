@@ -12,8 +12,12 @@ async function collectNotebooks(path = '', depth = 0): Promise<string[]> {
   if (depth > 8) return [];
   const { items } = await api.getDirs({ scope: 'mine', path, depth: 1 });
   const children = items.filter((item) => item.type === 'dir').map((item) => item.path);
-  const nested = await Promise.all(children.map((child) => collectNotebooks(child, depth + 1)));
-  return [...children, ...nested.flat()];
+  // 逐个子笔记本递归，避免宽目录树同时发起大量请求。
+  const nested: string[] = [];
+  for (const child of children) {
+    nested.push(...(await collectNotebooks(child, depth + 1)));
+  }
+  return [...children, ...nested];
 }
 
 export function TransferNoteModal({

@@ -14,7 +14,7 @@ import { storageRead, storageSet } from '../../lib/storage';
 import type { AssetItem } from '../../lib/types';
 import { useI18n } from '../../app/useI18n';
 import { errorText, useToast } from '../../app/ToastContext';
-import { Drawer } from '../../components/Overlays';
+import { ConfirmDialog, Drawer } from '../../components/Overlays';
 import { Button, Tooltip } from '../../ui';
 
 export function ImageDrawer({
@@ -40,6 +40,7 @@ export function ImageDrawer({
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [dragging, setDragging] = useState(false);
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [deleteTarget, setDeleteTarget] = useState<AssetItem | null>(null);
   const uploadFilesRef = useRef<(files: FileList | File[]) => Promise<void>>(async () => undefined);
 
   const assetQuery = useQuery({
@@ -51,21 +52,28 @@ export function ImageDrawer({
   useEffect(() => {
     if (!open || !assetQuery.data) return undefined;
     let active = true;
-    void Promise.all(
-      assetQuery.data.items.map(async (item) => {
-        const url = await resolveAssetPreview(item.asset_id, noteId);
-        return { id: item.asset_id, url };
-      }),
-    ).then((entries) => {
-      if (!active) return;
-      setUrls((current) => {
-        const next = { ...current };
-        for (const entry of entries) {
-          if (entry.url) next[entry.id] = entry.url;
-        }
-        return next;
-      });
-    });
+    const items = assetQuery.data.items;
+    void (async () => {
+      // 控制并发数，避免一次打开抽屉就打出几十个签名请求。
+      const concurrency = 4;
+      for (let start = 0; start < items.length; start += concurrency) {
+        const batch = items.slice(start, start + concurrency);
+        const entries = await Promise.all(
+          batch.map(async (item) => ({
+            id: item.asset_id,
+            url: await resolveAssetPreview(item.asset_id, noteId),
+          })),
+        );
+        if (!active) return;
+        setUrls((current) => {
+          const next = { ...current };
+          for (const entry of entries) {
+            if (entry.url) next[entry.id] = entry.url;
+          }
+          return next;
+        });
+      }
+    })();
     return () => {
       active = false;
     };
@@ -162,6 +170,7 @@ export function ImageDrawer({
 
   async function removeAsset(item: AssetItem) {
     if (!isOwner || item.ref_count > 0) return;
+    setDeleteTarget(null);
     try {
       await api.deleteAsset(item.asset_id);
       await queryClient.invalidateQueries({ queryKey: ['assets', noteId] });
@@ -174,6 +183,7 @@ export function ImageDrawer({
   const items = assetQuery.data?.items ?? [];
 
   return (
+    <>
     <Drawer
       open={open}
       size="wide"
@@ -275,7 +285,7 @@ export function ImageDrawer({
                       variant="ghost"
                       size="sm"
                       disabled={item.ref_count > 0}
-                      onClick={() => void removeAsset(item)}
+                      onClick={() => setDeleteTarget(item)}
                     >
                       {t('删除')}
                     </Button>
@@ -293,5 +303,15 @@ export function ImageDrawer({
         </div>
       )}
     </Drawer>
+    <ConfirmDialog
+      open={!!deleteTarget}
+      title={t('删除图片')}
+      body={t('「{name}」会被永久删除，正文中的引用将失效。', { name: deleteTarget?.filename ?? '' })}
+      confirmText={t('删除')}
+      danger
+      onClose={() => setDeleteTarget(null)}
+      onConfirm={() => deleteTarget && void removeAsset(deleteTarget)}
+    />
+    </>
   );
 }

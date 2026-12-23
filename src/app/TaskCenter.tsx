@@ -21,6 +21,7 @@ import { JOB_TYPE_LABELS } from '../lib/jobLabels';
 import { errorText, useToast } from './ToastContext';
 import { useI18n } from './useI18n';
 import { Button, Tooltip } from '../ui';
+import { storageGet, storageRemove, storageSet } from '../lib/storage';
 
 export interface TrackJobOptions {
   /** 任务类型；用于展示类型文案与 delete_user 404 语义。 */
@@ -74,10 +75,61 @@ interface TaskCenterValue {
 }
 
 const TaskCenterContext = createContext<TaskCenterValue | null>(null);
+const ACTIVE_JOBS_KEY = 'cloudjian.tasks.active';
+
+interface PersistedTask {
+  jobId: string;
+  type: string;
+  target?: string;
+  paths?: string[];
+  noteIds?: string[];
+  userUuid?: string;
+  progress: number;
+  total: number;
+  createdAt: number;
+}
+
+function loadPersistedTasks(): PersistedTask[] {
+  const raw = storageGet(ACTIVE_JOBS_KEY, 'session');
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is PersistedTask => {
+      if (!item || typeof item !== 'object') return false;
+      const record = item as Record<string, unknown>;
+      return typeof record.jobId === 'string' && record.jobId.length > 0;
+    });
+  } catch {
+    return [];
+  }
+}
 
 function labelFor(type: string, t: (zh: string, vars?: Record<string, string | number>) => string): string {
   const key = JOB_TYPE_LABELS[type] ?? type;
   return key ? t(key) : '';
+}
+
+function persistedToTracked(item: PersistedTask): TrackedJob {
+  return {
+    jobId: item.jobId,
+    type: item.type ?? '',
+    target: item.target,
+    paths: item.paths,
+    noteIds: item.noteIds,
+    userUuid: item.userUuid,
+    canRetry: false,
+    status: 'running',
+    progress: item.progress ?? 0,
+    total: item.total ?? 0,
+    error: null,
+    result: null,
+    pollError: null,
+    retrying: false,
+    retryError: null,
+    expanded: false,
+    createdAt: item.createdAt ?? Date.now(),
+  };
 }
 
 function taskAffectsPath(job: TrackedJob, path: string): boolean {
@@ -117,7 +169,7 @@ export const TRASH_JOB_TYPES = ['restore_dir', 'purge_note', 'purge_notes', 'pur
 export const EXPORT_JOB_TYPES = ['export_dir', 'export_pdf'];
 
 export function TaskCenterProvider({ children }: { children: ReactNode }) {
-  const [jobs, setJobs] = useState<TrackedJob[]>([]);
+  const [jobs, setJobs] = useState<TrackedJob[]>(() => loadPersistedTasks().map(persistedToTracked));
   const [open, setOpen] = useState(false);
   const [doneFlash, setDoneFlash] = useState(false);
   const { toast } = useToast();
@@ -129,6 +181,9 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
   const timers = useRef<Map<string, number>>(new Map());
   const metaRef = useRef<Map<string, TrackJobOptions>>(new Map());
   const genRef = useRef<Map<string, number>>(new Map());
+  const pollAttemptsRef = useRef<Map<string, number>>(new Map());
+  const runningRef = useRef(false);
+  runningRef.current = jobs.some((job) => job.status === 'running');
   const mountedRef = useRef(true);
   const doneTimer = useRef<number | null>(null);
 
@@ -152,16 +207,37 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     mountedRef.current = true;
+    const timerMap = timers.current;
+    const doneTimerRef = doneTimer;
     return () => {
       mountedRef.current = false;
-      timers.current.forEach((id) => window.clearTimeout(id));
-      timers.current.clear();
-      if (doneTimer.current !== null) {
-        window.clearTimeout(doneTimer.current);
-        doneTimer.current = null;
+      timerMap.forEach((id) => window.clearTimeout(id));
+      timerMap.clear();
+      if (doneTimerRef.current !== null) {
+        window.clearTimeout(doneTimerRef.current);
+        doneTimerRef.current = null;
       }
     };
   }, []);
+
+  // 仅把运行中的任务写入 sessionStorage，刷新后恢复并继续轮询；终态任务不恢复。
+  useEffect(() => {
+    const active: PersistedTask[] = jobs
+      .filter((job) => job.status === 'running')
+      .map((job) => ({
+        jobId: job.jobId,
+        type: job.type,
+        target: job.target,
+        paths: job.paths,
+        noteIds: job.noteIds,
+        userUuid: job.userUuid,
+        progress: job.progress,
+        total: job.total,
+        createdAt: job.createdAt,
+      }));
+    if (active.length === 0) storageRemove(ACTIVE_JOBS_KEY, 'session');
+    else storageSet(ACTIVE_JOBS_KEY, JSON.stringify(active), 'session');
+  }, [jobs]);
 
   const tickRef = useRef<(jobId: string) => Promise<void>>(async () => undefined);
 
@@ -190,15 +266,20 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       );
       if (job.status === 'running') {
         clearTimer(jobId);
+        // 渐进退避：首次 650ms，随后 1.3s、2.6s，最长 5s，避免长任务持续高频轮询。
+        const attempt = (pollAttemptsRef.current.get(jobId) ?? 0) + 1;
+        pollAttemptsRef.current.set(jobId, attempt);
+        const delay = Math.min(650 * 2 ** (attempt - 1), 5000);
         timers.current.set(
           jobId,
           window.setTimeout(() => {
             void tickRef.current(jobId);
-          }, 650),
+          }, delay),
         );
         return;
       }
       clearTimer(jobId);
+      pollAttemptsRef.current.delete(jobId);
       const type = job.type || meta.type || '';
       const label = labelFor(type, tRef.current);
       if (job.status === 'done') {
@@ -227,6 +308,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       // delete_user 成功完成后任务记录会被删除，GET 再查返回 404；按完成处理。
       if (err instanceof ApiError && err.status === 404 && type === 'delete_user') {
         clearTimer(jobId);
+        pollAttemptsRef.current.delete(jobId);
         flashDone();
         setJobs((prev) =>
           prev.map((item) =>
@@ -270,8 +352,30 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
 
   tickRef.current = tick;
 
+  // 恢复刷新前仍在运行的任务：补齐元数据并立即重新开始轮询。
+  useEffect(() => {
+    for (const item of loadPersistedTasks()) {
+      if (!metaRef.current.has(item.jobId)) {
+        metaRef.current.set(item.jobId, {
+          type: item.type,
+          target: item.target,
+          paths: item.paths,
+          noteIds: item.noteIds,
+          userUuid: item.userUuid,
+        });
+      }
+      timers.current.set(
+        item.jobId,
+        window.setTimeout(() => {
+          void tickRef.current(item.jobId);
+        }, 0),
+      );
+    }
+  }, []);
+
   const track = useCallback((jobId: string, options: TrackJobOptions = {}) => {
     clearTimer(jobId);
+    pollAttemptsRef.current.delete(jobId);
     genRef.current.set(jobId, (genRef.current.get(jobId) ?? 0) + 1);
     metaRef.current.set(jobId, options);
     const type = options.type ?? '';
@@ -297,7 +401,8 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
       },
       ...prev.filter((job) => job.jobId !== jobId),
     ]);
-    setOpen(true);
+    // 已有运行中的任务时不强制弹开面板，避免用户手动收起后被反复打断。
+    if (!runningRef.current) setOpen(true);
     timers.current.set(
       jobId,
       window.setTimeout(() => {
@@ -309,6 +414,7 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
   const resumeJob = useCallback((jobId: string) => {
     if (!metaRef.current.has(jobId)) return;
     clearTimer(jobId);
+    pollAttemptsRef.current.delete(jobId);
     genRef.current.set(jobId, (genRef.current.get(jobId) ?? 0) + 1);
     setJobs((prev) => prev.map((item) => (item.jobId === jobId ? { ...item, pollError: null } : item)));
     timers.current.set(
@@ -345,11 +451,13 @@ export function TaskCenterProvider({ children }: { children: ReactNode }) {
     timers.current.clear();
     metaRef.current.clear();
     genRef.current.clear();
+    pollAttemptsRef.current.clear();
     if (doneTimer.current !== null) {
       window.clearTimeout(doneTimer.current);
       doneTimer.current = null;
     }
     setDoneFlash(false);
+    storageRemove(ACTIVE_JOBS_KEY, 'session');
     setJobs([]);
   }, []);
 

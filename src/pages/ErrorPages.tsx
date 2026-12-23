@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, isRouteErrorResponse, useLocation, useRouteError } from 'react-router-dom';
 import { useI18n } from '../app/useI18n';
 import { reportError } from '../lib/errorReporting';
+import { copyText } from '../lib/codeCopy';
 import { Button } from '../ui';
 
 export function NotFoundPage() {
@@ -47,25 +48,6 @@ function errorDiagnostics(error: unknown): string {
   return lines.join('\n');
 }
 
-async function copyText(text: string): Promise<void> {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const area = document.createElement('textarea');
-  area.value = text;
-  area.setAttribute('readonly', '');
-  area.style.position = 'fixed';
-  area.style.opacity = '0';
-  document.body.appendChild(area);
-  area.select();
-  try {
-    if (!document.execCommand('copy')) throw new Error('copy failed');
-  } finally {
-    area.remove();
-  }
-}
-
 /** 根路由错误边界：页面渲染异常时展示可恢复的错误页，不白屏。 */
 export function RouteErrorPage() {
   const error = useRouteError();
@@ -78,12 +60,8 @@ export function RouteErrorPage() {
   const summary = errorSummary(error);
 
   async function handleCopy() {
-    try {
-      await copyText(errorDiagnostics(error));
-      setCopyState('copied');
-    } catch {
-      setCopyState('failed');
-    }
+    const ok = await copyText(errorDiagnostics(error));
+    setCopyState(ok ? 'copied' : 'failed');
   }
 
   return (

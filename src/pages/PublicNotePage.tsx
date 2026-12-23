@@ -19,11 +19,20 @@ export function PublicNotePage() {
   const { t } = useI18n();
   const { toast } = useToast();
   const previewRef = useRef<HTMLDivElement>(null);
+  const appName = uiLang === 'zh-CN' ? '云笺' : 'CloudJian';
   const query = useQuery({
     queryKey: ['public-note', token],
     queryFn: ({ signal }) => api.getPublicNote(token, { signal }),
     retry: false,
   });
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    if (query.data?.title) document.title = `${query.data.title} · ${appName}`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [query.data?.title, appName]);
 
   useEffect(() => {
     const container = previewRef.current;

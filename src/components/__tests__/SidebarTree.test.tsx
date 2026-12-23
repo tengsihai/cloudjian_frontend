@@ -115,6 +115,27 @@ describe('SharedTree lazy loading', () => {
     expect(screen.queryByText('子目录')).toBeNull();
   });
 
+  it('keeps single-note shares visible in the shared tree', async () => {
+    vi.spyOn(api, 'getShares').mockResolvedValue({
+      items: [
+        {
+          ...share(),
+          share_id: 's-note',
+          target_type: 'note',
+          target_note_id: 'note-1',
+          target_dir: null,
+        },
+      ],
+      page: 1,
+      page_size: 100,
+      has_more: false,
+    });
+
+    renderSharedTree();
+
+    await screen.findByText('zhang.wei · 共享笔记');
+  });
+
   it('auto-expands the active shared path and only requests that branch', async () => {
     vi.spyOn(api, 'getShares').mockResolvedValue({
       items: [share()],

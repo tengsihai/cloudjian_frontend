@@ -57,7 +57,16 @@ export function FileDrawer({
       await queryClient.invalidateQueries({ queryKey: ['files'] });
       toast(t('已上传 {count} 个附件', { count: done }));
     } catch (err) {
-      toast(t('上传失败：{msg}', { msg: errorText(err) }), 'error');
+      if (done > 0) {
+        // 已成功的附件仍在服务端，刷新列表并说明部分成功，避免用户重复上传。
+        await queryClient.invalidateQueries({ queryKey: ['files'] });
+        toast(
+          t('已上传 {done} 个附件，其余上传失败：{msg}', { done, msg: errorText(err) }),
+          'error',
+        );
+      } else {
+        toast(t('上传失败：{msg}', { msg: errorText(err) }), 'error');
+      }
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = '';

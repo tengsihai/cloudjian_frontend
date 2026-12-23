@@ -1,12 +1,16 @@
 import {
   cloneElement,
   isValidElement,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -52,6 +56,15 @@ export function Dropdown({
   // 悬浮触发：进入触发器即展开；离开后留一点时间给指针移进菜单。
   const hoverEnabled = trigger?.includes('hover') ?? false;
   const closeTimer = useRef<number | null>(null);
+  const focusFirstOnOpen = useRef(false);
+  const setOpen = useCallback(
+    (next: boolean) => {
+      onOpenChange?.(next);
+      if (open === undefined) setInternalOpen(next);
+      if (!next) setPosition(null);
+    },
+    [onOpenChange, open],
+  );
   const clearCloseTimer = () => {
     if (closeTimer.current !== null) {
       window.clearTimeout(closeTimer.current);
@@ -65,12 +78,6 @@ export function Dropdown({
   };
   useEffect(() => () => clearCloseTimer(), []);
 
-  function setOpen(next: boolean) {
-    onOpenChange?.(next);
-    if (open === undefined) setInternalOpen(next);
-    if (!next) setPosition(null);
-  }
-
   useEffect(() => {
     if (!isOpen) return undefined;
     const onPointerDown = (event: MouseEvent) => {
@@ -79,7 +86,26 @@ export function Dropdown({
       setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') {
+        return;
+      }
+      const items = Array.from(
+        menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? [],
+      );
+      if (items.length === 0) return;
+      event.preventDefault();
+      const current = items.indexOf(document.activeElement as HTMLButtonElement);
+      let next: number;
+      if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = items.length - 1;
+      else if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length;
+      else next = current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length;
+      items[next]?.focus();
     };
     const close = () => setOpen(false);
     // 滚动菜单自身（如图标选择器）不应关闭菜单，只有页面其他区域滚动时才收起。
@@ -107,69 +133,89 @@ export function Dropdown({
       window.removeEventListener('resize', close);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [isOpen, open]);
+  }, [isOpen, setOpen]);
 
   useLayoutEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     const trigger = triggerRef.current;
     const menuEl = menuRef.current;
-    if (!trigger || !menuEl) return;
-    const rect = trigger.getBoundingClientRect();
-    const menuRect = menuEl.getBoundingClientRect();
-    const margin = 8;
-    const offset = 6;
-    const preferredTop = placement.startsWith('top')
-      ? rect.top - menuRect.height - offset
-      : rect.bottom + offset;
-    const top = Math.min(
-      Math.max(margin, preferredTop),
-      window.innerHeight - menuRect.height - margin,
-    );
-    const preferredLeft = placement.endsWith('Left')
-      ? rect.left
-      : rect.right - menuRect.width;
-    const left = Math.min(
-      Math.max(margin, preferredLeft),
-      window.innerWidth - menuRect.width - margin,
-    );
-    setPosition({ top, left });
+    if (!trigger || !menuEl) return undefined;
+    const updatePosition = () => {
+      const rect = trigger.getBoundingClientRect();
+      const menuRect = menuEl.getBoundingClientRect();
+      const margin = 8;
+      const offset = 6;
+      const preferredTop = placement.startsWith('top')
+        ? rect.top - menuRect.height - offset
+        : rect.bottom + offset;
+      const top = Math.min(
+        Math.max(margin, preferredTop),
+        window.innerHeight - menuRect.height - margin,
+      );
+      const preferredLeft = placement.endsWith('Left')
+        ? rect.left
+        : rect.right - menuRect.width;
+      const left = Math.min(
+        Math.max(margin, preferredLeft),
+        window.innerWidth - menuRect.width - margin,
+      );
+      setPosition({ top, left });
+    };
+    updatePosition();
+    if (focusFirstOnOpen.current) {
+      focusFirstOnOpen.current = false;
+      const first = menuEl.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])');
+      first?.focus();
+    }
+    // 菜单内容变化（例如图标选择器换行）或窗口尺寸变化时重新定位。
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updatePosition) : null;
+    observer?.observe(menuEl);
+    return () => observer?.disconnect();
   }, [isOpen, placement]);
 
   function toggle() {
     setOpen(!isOpen);
   }
 
+  type TriggerProps = {
+    ref?: Ref<HTMLElement>;
+    onClick?: (event: ReactMouseEvent) => void;
+    onKeyDown?: (event: ReactKeyboardEvent) => void;
+    onMouseEnter?: (event: ReactMouseEvent) => void;
+    onMouseLeave?: (event: ReactMouseEvent) => void;
+  };
+  const triggerElement = children as ReactElement<TriggerProps>;
   const triggerNode = isValidElement(children)
-    ? cloneElement(
-        children as ReactElement<{
-          onClick?: (event: React.MouseEvent) => void;
-          onMouseEnter?: (event: React.MouseEvent) => void;
-          onMouseLeave?: (event: React.MouseEvent) => void;
-        }>,
-        {
-          ref: (node: HTMLElement | null) => {
-            triggerRef.current = node;
-          },
-          onClick: (event: React.MouseEvent) => {
-            (children as ReactElement<{ onClick?: (event: React.MouseEvent) => void }>).props.onClick?.(event);
-            if (event.defaultPrevented) return;
-            clearCloseTimer();
-            // 悬浮触发时点击只负责展开，避免鼠标还停在按钮上就被 toggle 关掉。
-            if (hoverEnabled) setOpen(true);
-            else toggle();
-          },
-          onMouseEnter: (event: React.MouseEvent) => {
-            (children as ReactElement<{ onMouseEnter?: (event: React.MouseEvent) => void }>).props.onMouseEnter?.(event);
-            if (!hoverEnabled) return;
-            clearCloseTimer();
-            setOpen(true);
-          },
-          onMouseLeave: (event: React.MouseEvent) => {
-            (children as ReactElement<{ onMouseLeave?: (event: React.MouseEvent) => void }>).props.onMouseLeave?.(event);
-            scheduleClose();
-          },
-        } as never,
-      )
+    ? cloneElement(triggerElement, {
+        ref: (node: HTMLElement | null) => {
+          triggerRef.current = node;
+        },
+        onClick: (event: ReactMouseEvent) => {
+          triggerElement.props.onClick?.(event);
+          if (event.defaultPrevented) return;
+          clearCloseTimer();
+          // 悬浮触发时点击只负责展开，避免鼠标还停在按钮上就被 toggle 关掉。
+          if (hoverEnabled) setOpen(true);
+          else toggle();
+        },
+        onKeyDown: (event: ReactKeyboardEvent) => {
+          triggerElement.props.onKeyDown?.(event);
+          if (event.defaultPrevented || event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          focusFirstOnOpen.current = true;
+          setOpen(true);
+        },
+        onMouseEnter: (event: ReactMouseEvent) => {
+          triggerElement.props.onMouseEnter?.(event);
+          if (!hoverEnabled) return;
+          clearCloseTimer();
+          setOpen(true);
+        },
+        onMouseLeave: (event: ReactMouseEvent) => {
+          triggerElement.props.onMouseLeave?.(event);
+          scheduleClose();
+        },
+      } satisfies TriggerProps)
     : children;
 
   return (

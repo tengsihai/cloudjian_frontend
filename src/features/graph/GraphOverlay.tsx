@@ -655,6 +655,7 @@ export function GraphOverlay({
   const [mode, setMode] = useState<GraphMode>(initialMode);
   const [localRootId, setLocalRootId] = useState(noteId);
   const [settings, setSettings] = useState<GraphSettings>(() => loadGraphSettings());
+  const [searchFilter, setSearchFilter] = useState(settings.search);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [playKey, setPlayKey] = useState(0);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -662,6 +663,16 @@ export function GraphOverlay({
   useEffect(() => {
     saveGraphSettings(settings);
   }, [settings]);
+
+  // 逐键过滤会触发整张图谱重新布局，输入停顿后再应用搜索词。
+  useEffect(() => {
+    if (!settings.search.trim()) {
+      setSearchFilter('');
+      return undefined;
+    }
+    const id = window.setTimeout(() => setSearchFilter(settings.search), 150);
+    return () => window.clearTimeout(id);
+  }, [settings.search]);
 
   useEffect(() => {
     if (!contextMenu) return undefined;
@@ -699,7 +710,7 @@ export function GraphOverlay({
     queryFn: ({ signal }) => api.getGraph({ signal }),
     staleTime: 30_000,
   });
-  const notes = graphQuery.data?.notes ?? [];
+  const notes = useMemo(() => graphQuery.data?.notes ?? [], [graphQuery.data]);
 
   const filesQuery = useQuery({
     queryKey: ['files'],
@@ -750,7 +761,7 @@ export function GraphOverlay({
       if (!settings.showOrphans && !isRoot && (neighborCount.get(note.note_id) ?? 0) === 0) {
         return false;
       }
-      return matchesGraphQuery(note, settings.search);
+      return matchesGraphQuery(note, searchFilter);
     });
   }, [
     notebookNotes,
@@ -758,7 +769,7 @@ export function GraphOverlay({
     noteLinkEdges,
     settings.localDepth,
     settings.showOrphans,
-    settings.search,
+    searchFilter,
     neighborCount,
   ]);
 

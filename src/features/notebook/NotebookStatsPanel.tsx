@@ -14,18 +14,22 @@ async function collectSubnotebooks(root: string, options?: ApiOptions): Promise<
   const seen = new Set<string>([root]);
   const paths: string[] = [];
   let frontier = [root];
+  const concurrency = 4;
   while (frontier.length) {
-    throwIfAborted(options?.signal);
-    const pages = await Promise.all(
-      frontier.map((parent) => api.getDirs({ scope: 'mine', path: parent, depth: 1 }, options)),
-    );
     const next: string[] = [];
-    for (const page of pages) {
-      for (const item of page.items) {
-        if (item.type !== 'dir' || seen.has(item.path)) continue;
-        seen.add(item.path);
-        paths.push(item.path);
-        next.push(item.path);
+    for (let start = 0; start < frontier.length; start += concurrency) {
+      throwIfAborted(options?.signal);
+      const batch = frontier.slice(start, start + concurrency);
+      const pages = await Promise.all(
+        batch.map((parent) => api.getDirs({ scope: 'mine', path: parent, depth: 1 }, options)),
+      );
+      for (const page of pages) {
+        for (const item of page.items) {
+          if (item.type !== 'dir' || seen.has(item.path)) continue;
+          seen.add(item.path);
+          paths.push(item.path);
+          next.push(item.path);
+        }
       }
     }
     frontier = next;
