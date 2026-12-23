@@ -1011,6 +1011,24 @@ export function GraphOverlay({
           <div className="graph-empty">
             <p className="caption">{t('加载中…')}</p>
           </div>
+        ) : graphQuery.isError && !graphQuery.data ? (
+          <div className="graph-empty">
+            <EmptyState
+              title={t('加载失败')}
+              hint={errorText(graphQuery.error)}
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={graphQuery.isFetching}
+                  onClick={() => void graphQuery.refetch()}
+                >
+                  {t('重试')}
+                </Button>
+              }
+            />
+          </div>
         ) : notebookNotes.length === 0 ? (
           <div className="graph-empty">
             <EmptyState title={t('还没有笔记')} hint={t('在当前笔记本内用 [[标题]] 建立双链。')} />
