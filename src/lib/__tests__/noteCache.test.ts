@@ -167,6 +167,88 @@ describe('syncNoteCachesAfterSave', () => {
     const client = new QueryClient();
     expect(syncNoteCachesAfterSave(client, 'n1', snapshot()).graphLinksChanged).toBe(false);
   });
+
+  it('moves a saved note to the top of updated-desc lists', () => {
+    const { client, paneQueryKey } = setupClient();
+    syncNoteCachesAfterSave(client, 'n2', snapshot({ title: '其他笔记', updated_at: 200 }));
+
+    const pane = client.getQueryData<{ pages: NotePage[] }>(paneQueryKey);
+    expect(pane?.pages[0].items.map((item) => item.note_id)).toEqual(['n2', 'n1']);
+    expect(pane?.pages[0].items[0].updated_at).toBe(200);
+
+    const recent = client.getQueryData<NotePage>(['notes', 'home', 'recent']);
+    expect(recent?.items.map((item) => item.note_id)).toEqual(['n2', 'n1']);
+  });
+
+  it('reorders across pages while preserving page sizes', () => {
+    const client = new QueryClient();
+    const key = ['notes', 'pane', 'mine', '工作', 'updated', 'desc', 'zh-CN'];
+    client.setQueryData(key, {
+      pages: [
+        {
+          items: [summary('a', { updated_at: 300 }), summary('b', { updated_at: 200 })],
+          page: 1,
+          page_size: 2,
+          has_more: true,
+        },
+        { items: [summary('c', { updated_at: 100 })], page: 2, page_size: 2, has_more: false },
+      ],
+      pageParams: [1, 2],
+    });
+
+    syncNoteCachesAfterSave(client, 'c', snapshot({ updated_at: 400 }));
+
+    const pane = client.getQueryData<{ pages: NotePage[] }>(key);
+    expect(pane?.pages[0].items.map((item) => item.note_id)).toEqual(['c', 'a']);
+    expect(pane?.pages[1].items.map((item) => item.note_id)).toEqual(['b']);
+  });
+
+  it('keeps non-updated sorts in place', () => {
+    const client = new QueryClient();
+    const key = ['notes', 'pane', 'mine', '工作', 'name', 'asc', 'zh-CN'];
+    client.setQueryData(key, {
+      pages: [
+        {
+          items: [summary('n1'), summary('n2', { title: '其他笔记' })],
+          page: 1,
+          page_size: 100,
+          has_more: false,
+        },
+      ],
+      pageParams: [1],
+    });
+
+    syncNoteCachesAfterSave(client, 'n2', snapshot());
+
+    const pane = client.getQueryData<{ pages: NotePage[] }>(key);
+    expect(pane?.pages[0].items.map((item) => item.note_id)).toEqual(['n1', 'n2']);
+    expect(pane?.pages[0].items[1].updated_at).toBe(200);
+  });
+
+  it('reorders the shared middle-pane dirs list by updated_at', () => {
+    const client = new QueryClient();
+    const key = ['dirs', 'pane', 'shared', 's1', '工作', 'updated', 'desc'];
+    const noteItem = (noteId: string, updatedAt: number): DirItem => ({
+      path: `工作/${noteId}.md`,
+      relative_path: `工作/${noteId}.md`,
+      share_root_name: null,
+      share_id: 's1',
+      owner_name: 'owner',
+      level: 'edit',
+      name: `${noteId}.md`,
+      title: noteId,
+      type: 'note',
+      note_id: noteId,
+      updated_at: updatedAt,
+      has_children: false,
+    });
+    client.setQueryData(key, { items: [noteItem('n1', 1), noteItem('n2', 2)] });
+
+    syncNoteCachesAfterSave(client, 'n1', snapshot({ updated_at: 500 }));
+
+    const data = client.getQueryData<{ items: DirItem[] }>(key);
+    expect(data?.items.map((item) => item.note_id)).toEqual(['n1', 'n2']);
+  });
 });
 
 describe('snippetFromContent', () => {

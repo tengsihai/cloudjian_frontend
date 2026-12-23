@@ -46,17 +46,71 @@ function updateSummary(
   };
 }
 
+type SortDir = 'asc' | 'desc';
+
+/** 按 updated_at 排序；顺序未变时返回 null，避免无谓替换缓存引用。 */
+function sortByUpdated<T extends { updated_at: number }>(
+  items: T[],
+  dir: SortDir,
+): T[] | null {
+  if (items.length < 2) return null;
+  const sign = dir === 'asc' ? 1 : -1;
+  const sorted = [...items].sort((a, b) => (a.updated_at - b.updated_at) * sign);
+  for (let index = 0; index < items.length; index += 1) {
+    if (sorted[index] !== items[index]) return sorted;
+  }
+  return null;
+}
+
+/** 分页列表跨页重排后按原页大小重新切分，保持 InfiniteData 结构不变。 */
+function reorderPages(pages: unknown[], dir: SortDir): unknown[] | null {
+  const all: NoteSummary[] = [];
+  for (const page of pages) {
+    if (!isRecord(page) || !Array.isArray(page.items)) return null;
+    all.push(...(page.items as NoteSummary[]));
+  }
+  const sorted = sortByUpdated(all, dir);
+  if (!sorted) return null;
+  let offset = 0;
+  return pages.map((page) => {
+    const record = page as { items: NoteSummary[] };
+    const size = record.items.length;
+    const items = sorted.slice(offset, offset + size);
+    offset += size;
+    return { ...record, items };
+  });
+}
+
+/**
+ * 从查询键识别「按 updated_at 排序」的列表及其方向：
+ * 中栏 ['notes','pane','mine',dir,sort,sortDir,lang]、首页 ['notes','home',*]（固定 updated desc）、
+ * 共享中栏 ['dirs','pane','shared',shareId,dir,sort,sortDir]。
+ */
+function updatedSortDir(queryKey: readonly unknown[]): SortDir | null {
+  if (queryKey[0] === 'notes') {
+    if (queryKey[1] === 'pane' && queryKey[4] === 'updated') {
+      return queryKey[5] === 'asc' ? 'asc' : 'desc';
+    }
+    if (queryKey[1] === 'home') return 'desc';
+  }
+  if (queryKey[0] === 'dirs' && queryKey[1] === 'pane' && queryKey[5] === 'updated') {
+    return queryKey[6] === 'asc' ? 'asc' : 'desc';
+  }
+  return null;
+}
+
 function updateNoteListData(
   data: unknown,
   noteId: string,
   snapshot: SavedNoteSnapshot,
+  sortDir: SortDir | null,
 ): unknown {
   if (!isRecord(data)) return data;
 
   // 中栏自己笔记本使用分页缓存 InfiniteData<NotePage>
   if (Array.isArray(data.pages)) {
     let changed = false;
-    const pages = data.pages.map((page) => {
+    let pages = data.pages.map((page) => {
       if (!isRecord(page) || !Array.isArray(page.items)) return page;
       let pageChanged = false;
       const items = (page.items as NoteSummary[]).map((item) => {
@@ -68,17 +122,31 @@ function updateNoteListData(
       changed = true;
       return { ...page, items };
     });
+    if (sortDir) {
+      const nextPages = reorderPages(pages, sortDir);
+      if (nextPages) {
+        pages = nextPages;
+        changed = true;
+      }
+    }
     return changed ? { ...data, pages } : data;
   }
 
   // 首页最近 / 共享列表使用单页 NotePage
   if (Array.isArray(data.items)) {
     let changed = false;
-    const items = (data.items as NoteSummary[]).map((item) => {
+    let items = (data.items as NoteSummary[]).map((item) => {
       const next = updateSummary(item, noteId, snapshot);
       if (next !== item) changed = true;
       return next;
     });
+    if (sortDir) {
+      const nextItems = sortByUpdated(items, sortDir);
+      if (nextItems) {
+        items = nextItems;
+        changed = true;
+      }
+    }
     return changed ? { ...data, items } : data;
   }
   return data;
@@ -88,10 +156,11 @@ function updateDirListData(
   data: unknown,
   noteId: string,
   snapshot: SavedNoteSnapshot,
+  sortDir: SortDir | null,
 ): unknown {
   if (!isRecord(data) || !Array.isArray(data.items)) return data;
   let changed = false;
-  const items = (data.items as DirItem[]).map((item) => {
+  let items = (data.items as DirItem[]).map((item) => {
     if (item.type !== 'note' || item.note_id !== noteId) return item;
     changed = true;
     return {
@@ -100,6 +169,13 @@ function updateDirListData(
       updated_at: snapshot.updated_at,
     };
   });
+  if (sortDir) {
+    const nextItems = sortByUpdated(items, sortDir);
+    if (nextItems) {
+      items = nextItems;
+      changed = true;
+    }
+  }
   return changed ? { ...data, items } : data;
 }
 
@@ -157,12 +233,19 @@ export function syncNoteCachesAfterSave(
   noteId: string,
   snapshot: SavedNoteSnapshot,
 ): { graphLinksChanged: boolean } {
-  queryClient.setQueriesData({ queryKey: ['notes'] }, (data) =>
-    updateNoteListData(data, noteId, snapshot),
-  );
-  queryClient.setQueriesData({ queryKey: ['dirs'] }, (data) =>
-    updateDirListData(data, noteId, snapshot),
-  );
+  // 遍历缓存以读取 queryKey 里的排序信息：按 updated_at 排序的列表在保存后页内重排。
+  for (const prefix of [['notes'], ['dirs']] as const) {
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: prefix })) {
+      const data = query.state.data;
+      if (data === undefined) continue;
+      const sortDir = updatedSortDir(query.queryKey);
+      const next =
+        prefix[0] === 'notes'
+          ? updateNoteListData(data, noteId, snapshot, sortDir)
+          : updateDirListData(data, noteId, snapshot, sortDir);
+      if (next !== data) queryClient.setQueryData(query.queryKey, next);
+    }
+  }
   const graphLinksChanged = updateGraphData(queryClient, noteId, snapshot);
   return { graphLinksChanged };
 }

@@ -75,6 +75,8 @@ function GraphCanvas({
   const onOpenNodeRef = useRef(onOpenNode);
   const onContextMenuRef = useRef(onContextMenuNode);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  /** 力导向模拟进度 0–1；完成或空闲时为 null。 */
+  const [layoutProgress, setLayoutProgress] = useState<number | null>(null);
 
   sourceNodesRef.current = sourceNodes;
   edgesRef.current = edges;
@@ -136,9 +138,11 @@ function GraphCanvas({
     let cancelled = false;
     let raf = 0;
     let remaining = FORCE_LAYOUT_TICKS;
+    setLayoutProgress(0);
 
     const finish = () => {
       if (cancelled) return;
+      setLayoutProgress(null);
       if (!nodes.length) {
         nodesRef.current = [];
       } else {
@@ -183,6 +187,7 @@ function GraphCanvas({
         remaining -= 1;
       } while (remaining > 0 && performance.now() - start < LAYOUT_FRAME_BUDGET_MS);
       if (remaining > 0) {
+        setLayoutProgress(1 - remaining / FORCE_LAYOUT_TICKS);
         raf = window.requestAnimationFrame(runChunk);
       } else {
         finish();
@@ -193,6 +198,7 @@ function GraphCanvas({
     return () => {
       cancelled = true;
       if (raf) cancelAnimationFrame(raf);
+      setLayoutProgress(null);
     };
   }, [
     structureKey,
@@ -607,9 +613,24 @@ function GraphCanvas({
     };
   }, [settings.nodeSize]);
 
+  const layoutPercent = layoutProgress === null ? 0 : Math.round(layoutProgress * 100);
+  const layoutLabel = t('正在布局… {percent}%', { percent: layoutPercent });
+
   return (
     <div className="graph-canvas-wrap" ref={wrapRef}>
       <canvas ref={canvasRef} className="graph-canvas" tabIndex={0} aria-label={t('双链图谱')} />
+      {layoutProgress !== null && (
+        <div
+          className="graph-layout-progress"
+          role="progressbar"
+          aria-label={layoutLabel}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={layoutPercent}
+        >
+          {layoutLabel}
+        </div>
+      )}
     </div>
   );
 }
