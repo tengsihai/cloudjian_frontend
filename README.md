@@ -27,7 +27,7 @@
 - Markdown 渲染：marked、highlight.js、KaTeX、Mermaid、simple-mind-map、DOMPurify
 - 认证：amazon-cognito-identity-js（SRP）
 - UI：`src/ui/` 原语封装 `vitrea-ui`，图标 `lucide-react`
-- 测试与静态检查：Vitest + Testing Library（jsdom）、ESLint + typescript-eslint + react-hooks
+- 测试与静态检查：Vitest + Testing Library（jsdom）、Playwright 核心链路 E2E、ESLint + typescript-eslint + react-hooks
 - 构建环境：Node.js 24（CI 与发布流水线）
 
 ## 浏览器支持
@@ -50,9 +50,12 @@ cloudjian_frontend/
 │   ├── types/        # 共享类型
 │   └── App.tsx       # 路由表
 ├── public/           # favicon 等静态资源
+├── e2e/              # Playwright 核心链路 E2E（登录 → 新建笔记 → 编辑保存 → 刷新仍存在）
+├── scripts/          # E2E 静态服务器（模拟 CloudFront 路径规则）
 ├── .env.example      # 本地连真实环境的环境变量示例
 ├── .github/workflows/# ci.yml（PR 校验）、deploy.yml（发布）
 ├── eslint.config.js  # ESLint flat config（含 react-hooks）
+├── playwright.config.ts # Playwright 配置
 ├── vitest.config.ts  # Vitest（jsdom）
 ├── vite.config.ts    # base: '/web/'（硬要求）
 └── package.json
@@ -97,9 +100,15 @@ npm ci
 npm run dev        # http://localhost:5173
 npm run lint       # eslint .
 npm run test       # vitest run
+npm run test:e2e   # Playwright 核心链路 E2E（先构建，再用本地静态服务器启动）
 npm run typecheck  # tsc --noEmit
 npm run build      # tsc --noEmit && vite build
 ```
+
+首次跑 E2E 需要安装 Chromium：`npx playwright install chromium`；如果本机已有 Chromium，
+可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chromium npm run test:e2e` 直接复用。
+E2E 启动的 `scripts/e2e-server.mjs` 模拟 CloudFront：无扩展名路径回退 `/web/index.html`，
+静态资源从 `/web/*` 读取，因此可以用根路径验证真实路由行为。
 
 不配置任何 `VITE_*` 时走 mock API + 演示账号，不依赖后端。连接真实环境时复制 `.env.example` 为 `.env.local` 并填写：
 
@@ -117,7 +126,7 @@ API Stage 固定为 `dev`（接口基址的一部分，与分支/环境名无关
 
 | 工作流 | 触发 | 做什么 | 凭证 |
 |-|-|-|-|
-| `ci.yml` | PR → `release`、push `release` | Node 24：`npm ci` + `npm run lint` + `npm run test` + `npm run typecheck` + `npm run build` | 无 |
+| `ci.yml` | PR → `release`、push `release` | Node 24：`npm ci` + `npm run lint` + `npm run test` + `npm run typecheck` + `npm run build` + Playwright Chromium + `npm run test:e2e` | 无 |
 | `deploy.yml` | push `release` | 校验合并来源 → OIDC → 读 SSM → 构建 → 上传 hidden sourcemap artifact → `s3 sync`（排除 `.map`）→ 失效 CDN → 线上探测 → 写发布记录 | `environment: release` |
 
 分支模型：`feat/*` → PR 到 `release`（合并即上线）→ PR `release` → `main`（只归档）。禁止直推 `release`；`cloudjian_docs` 是接口与页面行为的唯一真源，涉及页面/交互变更需先有文档 PR。
