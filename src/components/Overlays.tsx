@@ -52,6 +52,9 @@ export function Modal({
       }}
     >
       <DialogContent
+        // 弹窗正文由调用方控制，不保证有独立的描述节点；显式声明无描述，避免 Radix 的
+        // "Missing Description or aria-describedby={undefined}" 控制台告警。
+        aria-describedby={undefined}
         hasCloseButton={dismissible ? true : undefined}
         className={className}
         data-floating-layer="modal"
@@ -81,7 +84,12 @@ export function Drawer({ open, title, children, footer, size = 'normal', onClose
   const width = size === 'narrow' ? 'w-[420px]' : size === 'wide' ? 'w-[720px]' : 'w-[520px]';
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent side="right" showCloseButton className={`${width} max-w-[calc(100vw-16px)]`}>
+      <SheetContent
+        side="right"
+        showCloseButton
+        aria-describedby={undefined}
+        className={`${width} max-w-[calc(100vw-16px)]`}
+      >
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
