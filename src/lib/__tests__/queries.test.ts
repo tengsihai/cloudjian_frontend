@@ -57,4 +57,19 @@ describe('fetchAllShares', () => {
     });
     await expect(fetchAllShares({ scope: 'incoming' })).resolves.toEqual([]);
   });
+
+  it('caps pagination at 50 pages when has_more never clears', async () => {
+    const spy = vi.spyOn(api, 'getShares').mockImplementation(async ({ page = 1 } = {}) => ({
+      items: [share(`s${page}`)],
+      page,
+      page_size: 100,
+      has_more: true,
+    }));
+
+    const result = await fetchAllShares({ scope: 'incoming' });
+
+    expect(spy).toHaveBeenCalledTimes(50);
+    expect(result).toHaveLength(50);
+    expect(result[49].share_id).toBe('s50');
+  });
 });
