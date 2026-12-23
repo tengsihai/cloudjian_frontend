@@ -171,3 +171,51 @@ describe('livePreview debounced rebuild', () => {
     }
   });
 });
+
+function initialRanges(doc: string) {
+  const parent = document.createElement('div');
+  document.body.appendChild(parent);
+  const extension = livePreview(handlers);
+  const state = EditorState.create({
+    doc: `${doc}\n`,
+    selection: EditorSelection.cursor(doc.length + 1),
+    extensions: [extension],
+  });
+  const view = new EditorView({ state, parent });
+  try {
+    return ranges(pluginFor(view, extension).decorations);
+  } finally {
+    view.destroy();
+  }
+}
+
+describe('livePreview syntax without lookbehind regexes', () => {
+  it('finds emphasis without treating snake_case underscores as markers', () => {
+    const doc = '*a* _b_ snake_case **c**';
+    const result = initialRanges(doc);
+    const em = result
+      .filter((range) => range.cls === 'cm-lp-em')
+      .map((range) => [range.from, range.to]);
+    expect(em).toEqual([
+      [1, 2],
+      [5, 6],
+    ]);
+    expect(result.filter((range) => range.cls === 'cm-lp-strong')).toHaveLength(1);
+  });
+
+  it('finds a later emphasis after skipping a lookbehind-rejected start', () => {
+    const doc = '**a* b*';
+    const em = initialRanges(doc)
+      .filter((range) => range.cls === 'cm-lp-em')
+      .map((range) => [range.from, range.to]);
+    expect(em).toEqual([[4, 6]]);
+  });
+
+  it('recognizes unescaped footnotes, inline math and standalone emoji widgets', () => {
+    const doc = '$x$ $ y$ $z $ \\$w$ [^1] \\[^2] :smile: x:smile: :smile::heart:';
+    const widgets = initialRanges(doc)
+      .filter((range) => range.widget)
+      .map((range) => doc.slice(range.from, range.to));
+    expect(widgets).toEqual(['$x$', '[^1]', ':smile:', ':smile:', ':heart:']);
+  });
+});

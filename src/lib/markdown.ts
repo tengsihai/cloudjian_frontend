@@ -29,7 +29,8 @@ const inlineMath = {
     return src.indexOf('$');
   },
   tokenizer(src: string) {
-    const match = /^\$(?![\s$])((?:\\.|[^$\n])+?)(?<![\s\\])\$(?!\$)/.exec(src);
+    // 不用 lookbehind：Safari 16.0–16.3 不支持 (?<!...)，正则字面量会在加载时抛 SyntaxError。
+    const match = /^\$(?![\s$])((?:\\.|[^$\n])*?(?:[^\s\\$]|\\[^\s\\]))\$(?!\$)/.exec(src);
     if (!match) return undefined;
     return { type: 'inlineMath', raw: match[0], text: match[1] };
   },
@@ -207,19 +208,37 @@ function patchMarkdownGrammar() {
   // highlight.js 编译正则时会丢弃 u 标志，需显式开启 unicodeRegex 才能使用 \p{L}。
   definition.unicodeRegex = true;
 
-  const patchVariants = (className: string, beginPattern: RegExp, begin: RegExp, end: RegExp) => {
+  type IgnoreCallback = (match: RegExpMatchArray, response: { ignoreMatch(): void }) => void;
+
+  const patchVariants = (
+    className: string,
+    beginPattern: RegExp,
+    begin: RegExp,
+    end: RegExp,
+    onBegin?: IgnoreCallback,
+  ) => {
     const mode = definition.contains.find((item) => item.className === className);
     for (const variant of mode?.variants ?? []) {
       if (beginPattern.test(String(variant.begin))) {
         variant.begin = begin;
         variant.end = end;
+        if (onBegin) variant['on:begin'] = onBegin;
       }
     }
   };
 
+  // 不用 lookbehind：Safari 16.0–16.3 解析 (?<!...) 会直接抛 SyntaxError（整站白屏）。
+  // 改为匹配 `_` 后在 on:begin 回调里检查前一个字符是否为 \p{L}/\p{N}/_。
+  const ignoreAfterWordChar: IgnoreCallback = (match, response) => {
+    const index = match.index ?? 0;
+    if (index > 0 && match.input && /[\p{L}\p{N}_]$/u.test(match.input.slice(0, index))) {
+      response.ignoreMatch();
+    }
+  };
+
   // 嵌套的 strong / emphasis 与顶层共用同一份 variants 引用，修补一处即可覆盖嵌套场景。
-  patchVariants('emphasis', /_\(\?!/, /(?<![\p{L}\p{N}_])_(?![\s_])/u, /_(?![\p{L}\p{N}_])/u);
-  patchVariants('strong', /_\{2\}/, /(?<![\p{L}\p{N}_])_{2}(?![\s_])/u, /_{2}(?![\p{L}\p{N}_])/u);
+  patchVariants('emphasis', /_\(\?!/, /_(?![\s_])/u, /_(?![\p{L}\p{N}_])/u, ignoreAfterWordChar);
+  patchVariants('strong', /_\{2\}/, /_{2}(?![\s_])/u, /_{2}(?![\p{L}\p{N}_])/u, ignoreAfterWordChar);
 
   hljs.registerLanguage('markdown', () => definition);
 }

@@ -30,6 +30,12 @@
 - 测试与静态检查：Vitest + Testing Library（jsdom）、ESLint + typescript-eslint + react-hooks
 - 构建环境：Node.js 24（CI 与发布流水线）
 
+## 浏览器支持
+
+- 支持范围遵循 `cloudjian_docs`：最近两个大版本 Chromium / Safari，Firefox 尽力兼容；仅支持 ≥1080px 的桌面视口。
+- 构建基线固定在 `vite.config.ts` 的 `build.target`：`safari16.4`、`chrome111`、`firefox113`（与 CSS `color-mix()` 的最低支持版本一致）。更旧浏览器不保证样式与交互正常。
+- 源码不使用正则 lookbehind（`(?<!…)`），避免 Safari 16.0–16.3 在解析阶段抛出 `SyntaxError` 导致整站白屏；新增正则时请保持该约束。
+
 ## 目录
 
 ```text
