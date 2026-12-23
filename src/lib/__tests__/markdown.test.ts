@@ -121,7 +121,7 @@ describe('Embed and style hardening', () => {
     expect(html).toContain('style="');
   });
 
-  it('strips dangerous link/media/SVG URLs', () => {
+  it('strips dangerous link/media/SVG URLs and unsafe data URIs', () => {
     const link = renderMarkdown('[x](javascript:alert(1))');
     expect(link).not.toContain('javascript:');
     expect(link).not.toContain('href');
@@ -132,6 +132,23 @@ describe('Embed and style hardening', () => {
     expect(video).not.toContain('javascript:');
     expect(video).not.toContain('src=');
     expect(video).not.toContain('poster=');
+
+    const safeImage = renderMarkdown('![x](data:image/png;base64,iVBORw0KGgo=)');
+    expect(safeImage).toContain('data:image/png;base64,iVBORw0KGgo=');
+    const unsafeImage = renderMarkdown(
+      '![x](data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==)',
+    );
+    expect(unsafeImage).not.toContain('data:text/html');
+    expect(unsafeImage).not.toContain('src=');
+    const svgImage = renderMarkdown(
+      '![x](data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+)',
+    );
+    expect(svgImage).not.toContain('data:image/svg+xml');
+
+    const dataLink = sanitizeInlineHtml(
+      '<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">x</a>',
+    );
+    expect(dataLink).not.toContain('data:text/html');
 
     const svg = sanitizeSvg(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><use href="https://evil.example/x"/><rect width="10" height="10" fill="url(https://evil.example/x)"/></svg>',

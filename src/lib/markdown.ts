@@ -602,6 +602,8 @@ export function sanitizeInlineStyle(style: string): string {
   return declarations.join('; ');
 }
 
+const SAFE_IMAGE_DATA_URI_RE = /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,[a-z0-9+/=\s]+$/i;
+
 function dropNode(node: Element) {
   node.parentNode?.removeChild(node);
 }
@@ -682,6 +684,12 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
       const tokens = (node.getAttribute('rel') ?? '').split(/\s+/).filter(Boolean);
       if (!tokens.some((token) => token.toLowerCase() === 'noopener')) tokens.push('noopener');
       node.setAttribute('rel', tokens.join(' '));
+    }
+  }
+  if (tag === 'img') {
+    const src = (node.getAttribute('src') ?? '').trim();
+    if (/^data:/i.test(src) && !SAFE_IMAGE_DATA_URI_RE.test(src)) {
+      node.removeAttribute('src');
     }
   }
   if (sanitizeEmbedNode(node, tag)) return;
