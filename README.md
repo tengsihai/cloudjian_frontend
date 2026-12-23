@@ -80,6 +80,7 @@ cloudjian_frontend/
 - `src/lib/config.ts`：设置 `VITE_API_URL` 时走 `realApi`，否则走 localStorage 的 mock 数据；`VITE_USER_POOL_ID` + `VITE_CLIENT_ID` 齐全时走 Cognito SRP，否则走演示账号。
 - `src/lib/http.ts`：解包 `{statuscode, body}` 信封并返回 `ETag`；附加 `Authorization: Bearer <AccessToken>`；401 先尝试恢复会话并重试一次，仍 401 跳登录；428 跳改密页；普通请求 30 秒超时（含读取响应正文），S3 直传 10 分钟超时。
 - 本地存储统一经 `src/lib/storage.ts` 容错访问，存储被禁用时页面降级运行；根路由 `errorElement` 提供渲染异常重试与诊断信息复制。
+- 全局异常上报：`src/lib/errorReporting.ts` 监听 `window` 的 `error` / `unhandledrejection`，路由错误页也通过同一通道上报；配置 `VITE_ERROR_REPORT_URL` 后以 `text/plain` JSON 正文优先 `navigator.sendBeacon`（回退 keepalive `fetch`）发送，自动去重并限制每页 20 条。载荷只含错误摘要 / 堆栈、当前路径、构建 SHA / 时间与 UA，剥离 URL 查询串与 Bearer token；未配置时不上报且不影响页面。
 - 只使用 AccessToken（`token_use=access`）；客户端自动续期，登录态多标签页同步。
 - 业务语义：`412` 进入三栏冲突合并面板，`202` 进入任务中心，`403` 展示服务端 `error_message`。
 - 本地 mock 演示账号（密码均为 `demo`）：`zhang.wei`（admin）、`li.na` / `wang.bo`（user）、`newbie`（需首次改密）。
@@ -106,6 +107,8 @@ npm run build      # tsc --noEmit && vite build
 VITE_API_URL=https://<api-id>.execute-api.ap-northeast-1.amazonaws.com/dev
 VITE_USER_POOL_ID=ap-northeast-1_xxxxxxx
 VITE_CLIENT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxx
+# 可选：前端错误上报接收地址；留空则不上报
+# VITE_ERROR_REPORT_URL=https://errors.example.com/collect
 ```
 
 API Stage 固定为 `dev`（接口基址的一部分，与分支/环境名无关）。`VITE_API_URL` 非空即走真实接口；`VITE_USER_POOL_ID` / `VITE_CLIENT_ID` 缺失时仍使用演示账号。本地不要向 S3 推送产物、不要手动失效 CDN：发布只能由 `deploy.yml` 执行。
@@ -115,7 +118,7 @@ API Stage 固定为 `dev`（接口基址的一部分，与分支/环境名无关
 | 工作流 | 触发 | 做什么 | 凭证 |
 |-|-|-|-|
 | `ci.yml` | PR → `release`、push `release` | Node 24：`npm ci` + `npm run lint` + `npm run test` + `npm run typecheck` + `npm run build` | 无 |
-| `deploy.yml` | push `release` | 校验合并来源 → OIDC → 读 SSM → 构建 → `s3 sync` → 失效 CDN → 线上探测 → 写发布记录 | `environment: release` |
+| `deploy.yml` | push `release` | 校验合并来源 → OIDC → 读 SSM → 构建 → 上传 hidden sourcemap artifact → `s3 sync`（排除 `.map`）→ 失效 CDN → 线上探测 → 写发布记录 | `environment: release` |
 
 分支模型：`feat/*` → PR 到 `release`（合并即上线）→ PR `release` → `main`（只归档）。禁止直推 `release`；`cloudjian_docs` 是接口与页面行为的唯一真源，涉及页面/交互变更需先有文档 PR。
 
@@ -124,6 +127,7 @@ API Stage 固定为 `dev`（接口基址的一部分，与分支/环境名无关
 | 变量 | 值 |
 | --- | --- |
 | `AWS_ROLE_ARN` | `arn:aws:iam::<account-id>:role/cloudjian-gha-frontend-role`（实际账户以 infra 输出为准） |
+| `ERROR_REPORT_URL` | 可选；前端错误上报接收地址，构建期注入 `VITE_ERROR_REPORT_URL` |
 
 该角色只能写 `s3://<bucket>/web/*`、只能失效指定分发、只能读 `/cloudjian/*` 参数，并写 `/cloudjian/release/frontend`。
 
@@ -138,7 +142,7 @@ API Stage 固定为 `dev`（接口基址的一部分，与分支/环境名无关
 | `/cloudjian/cdn-domain` | 发布后线上探测 |
 | `/cloudjian/cdn-arn` | 末段为分发 ID，用于 CDN 失效 |
 
-构建还注入 `VITE_BUILD_SHA` 与 `VITE_BUILD_TIME`。缓存策略：带 hash 的静态资源 `max-age=31536000, immutable`；`index.html` `no-cache,must-revalidate`；`favicon-v2.svg` 单独 1 小时短缓存。`s3 sync --delete` 会清理旧资源。
+构建还注入 `VITE_BUILD_SHA` 与 `VITE_BUILD_TIME`。`vite.config.ts` 使用 `sourcemap: 'hidden'` 生成不带 `sourceMappingURL` 的 map；发布流水线把它作为 `frontend-sourcemaps-<sha>` artifact 保留 30 天，并在 `s3 sync` 中排除 `*.map`，避免源码映射经 CDN 公开。缓存策略：带 hash 的静态资源 `max-age=31536000, immutable`；`index.html` `no-cache,must-revalidate`；`favicon-v2.svg` 单独 1 小时短缓存。`s3 sync --delete` 会清理旧资源。
 
 ## 发布路径约束
 

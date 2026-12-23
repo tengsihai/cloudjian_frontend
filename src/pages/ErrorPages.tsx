@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, isRouteErrorResponse, useLocation, useRouteError } from 'react-router-dom';
 import { useI18n } from '../app/useI18n';
+import { reportError } from '../lib/errorReporting';
 import { Button } from '../ui';
 
 export function NotFoundPage() {
@@ -70,6 +71,10 @@ export function RouteErrorPage() {
   const error = useRouteError();
   const { t } = useI18n();
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  useEffect(() => {
+    reportError(error, 'route-error');
+  }, [error]);
   const summary = errorSummary(error);
 
   async function handleCopy() {

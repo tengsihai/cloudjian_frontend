@@ -89,14 +89,25 @@ jobs:
           VITE_CLIENT_ID: ${{ env.CLIENT_ID }}
           VITE_BUILD_SHA: ${{ github.sha }}
           VITE_BUILD_TIME: ${{ github.event.head_commit.timestamp }}
+          VITE_ERROR_REPORT_URL: ${{ vars.ERROR_REPORT_URL }}
         run: npm run build
 
+      - name: Upload hidden sourcemaps
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-sourcemaps-${{ github.sha }}
+          path: dist/**/*.map
+          if-no-files-found: error
+          retention-days: 30
+
       # 带 hash 的资源长缓存；index.html 不缓存，保证发版即时生效。
+      # sourcemap 只留在 CI artifact，绝不上传到可经 CDN 访问的 web/ 前缀。
       - name: Upload to S3
         run: |
           aws s3 sync dist/ "s3://${BUCKET}/web/" --delete \
             --exclude "index.html" \
             --exclude "favicon-v2.svg" \
+            --exclude "*.map" \
             --cache-control "public,max-age=31536000,immutable"
           aws s3 cp dist/index.html "s3://${BUCKET}/web/index.html" \
             --cache-control "no-cache,must-revalidate" \

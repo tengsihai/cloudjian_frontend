@@ -12,7 +12,8 @@ export default defineConfig({
   define: { global: 'globalThis' },
   build: {
     outDir: 'dist',
-    sourcemap: false,
+    // 生成 hidden sourcemap：不写 sourceMappingURL，发布时从 S3 上传中排除，仅作为 CI artifact 保留用于堆栈还原。
+    sourcemap: 'hidden',
     // 与 README「浏览器支持」一致的最低基线：color-mix() 需要 Chromium 111 / Firefox 113 / Safari 16.2+，
     // 这里取 Safari 16.4（原 lookbehind 语法最早支持的 Safari 版本）作为统一基线。
     target: ['safari16.4', 'chrome111', 'firefox113'],
