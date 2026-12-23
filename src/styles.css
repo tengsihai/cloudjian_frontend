@@ -2346,10 +2346,18 @@ body.pane-resizing {
   opacity: 0.6;
 }
 
+.conflict-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgba(0, 0, 0, 0.32);
+}
+
 .conflict {
   position: fixed;
   inset: 24px;
   z-index: 45;
+  outline: none;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--subtle);
