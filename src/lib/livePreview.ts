@@ -956,11 +956,18 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     }
   }
 
-  const multiSpecs: Array<{ regex: RegExp; mark: string; marker: number; need: string }> = [
+  // 不使用 lookbehind（Safari 16.0–16.3 解析即报错）；前置字符不满足时手动回退到下一个起始位置。
+  const multiSpecs: Array<{
+    regex: RegExp;
+    mark: string;
+    marker: number;
+    need: string;
+    excludeBefore?: string;
+  }> = [
     { regex: /\*\*([^*]+?)\*\*/gs, mark: 'cm-lp-strong', marker: 2, need: '*' },
     { regex: /~~([^~]+?)~~/gs, mark: 'cm-lp-strike', marker: 2, need: '~' },
-    { regex: /(?<!\*)\*([^*]+?)\*(?!\*)/gs, mark: 'cm-lp-em', marker: 1, need: '*' },
-    { regex: /(?<!_)_([^_]+?)_(?!_)/gs, mark: 'cm-lp-em', marker: 1, need: '_' },
+    { regex: /\*([^*]+?)\*(?!\*)/gs, mark: 'cm-lp-em', marker: 1, need: '*', excludeBefore: '*' },
+    { regex: /_([^_]+?)_(?!_)/gs, mark: 'cm-lp-em', marker: 1, need: '_', excludeBefore: '_' },
   ];
   for (const spec of multiSpecs) {
     if (!fullText.includes(spec.need)) continue;
@@ -968,6 +975,10 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     let match: RegExpExecArray | null;
     while ((match = spec.regex.exec(fullText))) {
       const start = match.index;
+      if (spec.excludeBefore && start > 0 && fullText[start - 1] === spec.excludeBefore) {
+        spec.regex.lastIndex = start + 1;
+        continue;
+      }
       const end = start + match[0].length;
       if (!isMultiLineSafe(match[1])) continue;
       if (fences.some(([from, to]) => start >= from && start < to)) continue;
@@ -1324,8 +1335,12 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
     // 脚注引用
     if (text.includes('[^')) {
-    const footnoteRef = /(?<!\\)\[\^([^\]\n]+)\]/g;
+    const footnoteRef = /\[\^([^\]\n]+)\]/g;
     while ((match = footnoteRef.exec(text))) {
+      if (match.index > 0 && text[match.index - 1] === '\\') {
+        footnoteRef.lastIndex = match.index + 1;
+        continue;
+      }
       const from = line.from + match.index;
       const to = from + match[0].length;
       if (overlaps(claimedInline, from, to) || cursorIn(from, to)) continue;
@@ -1392,8 +1407,12 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
     // 行内公式
     if (text.includes('$')) {
-    const inlineMath = /(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g;
+    const inlineMath = /\$(?!\s)([^$\n]*?[^\s$])\$(?!\d)/g;
     while ((match = inlineMath.exec(text))) {
+      if (match.index > 0 && text[match.index - 1] === '\\') {
+        inlineMath.lastIndex = match.index + 1;
+        continue;
+      }
       const start = line.from + match.index;
       const end = start + match[0].length;
       if (overlaps(claimedInline, start, end) || cursorIn(start, end)) continue;
@@ -1427,19 +1446,28 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
     // 单行强调
     if (/[*~_`=]/.test(text)) {
-    const patterns: Array<{ regex: RegExp; mark: string }> = [
+    const patterns: Array<{ regex: RegExp; mark: string; excludeBefore?: string }> = [
       { regex: /\*\*\*([^*\n]+)\*\*\*/g, mark: 'cm-lp-strong cm-lp-em' },
       { regex: /\*\*([^*\n]+)\*\*/g, mark: 'cm-lp-strong' },
       { regex: /~~([^~\n]+)~~/g, mark: 'cm-lp-strike' },
       { regex: /==(?!=)([^=\n]+?)==(?!==)/g, mark: 'cm-lp-mark' },
-      { regex: /(?<!\*)\*([^*\n]+)\*(?!\*)/g, mark: 'cm-lp-em' },
-      { regex: /(?<!_)_([^_\n]+)_(?!_)/g, mark: 'cm-lp-em' },
+      { regex: /\*([^*\n]+)\*(?!\*)/g, mark: 'cm-lp-em', excludeBefore: '*' },
+      { regex: /_([^_\n]+)_(?!_)/g, mark: 'cm-lp-em', excludeBefore: '_' },
       { regex: /`([^`\n]+)`/g, mark: 'cm-lp-code' },
     ];
     for (const pattern of patterns) {
       pattern.regex.lastIndex = 0;
       while ((match = pattern.regex.exec(text))) {
-        const start = line.from + match.index;
+        const localStart = match.index;
+        if (
+          pattern.excludeBefore &&
+          localStart > 0 &&
+          text[localStart - 1] === pattern.excludeBefore
+        ) {
+          pattern.regex.lastIndex = localStart + 1;
+          continue;
+        }
+        const start = line.from + localStart;
         const end = start + match[0].length;
         if (
           overlaps(claimedInline, start, end) ||
@@ -1460,16 +1488,24 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     // Emoji 短码：:smile: → 😄；光标进入短码内时显示源码便于编辑。
     if (text.includes(':')) {
       const protectedSpans: Array<[number, number]> = [];
-      const protect = (regex: RegExp) => {
+      const protect = (regex: RegExp, excludeBefore?: string) => {
         regex.lastIndex = 0;
         let protectedMatch: RegExpExecArray | null;
         while ((protectedMatch = regex.exec(text))) {
+          if (
+            excludeBefore &&
+            protectedMatch.index > 0 &&
+            text[protectedMatch.index - 1] === excludeBefore
+          ) {
+            regex.lastIndex = protectedMatch.index + 1;
+            continue;
+          }
           const from = line.from + protectedMatch.index;
           protectedSpans.push([from, from + protectedMatch[0].length]);
         }
       };
       protect(/`[^`\n]+`/g);
-      protect(/(?<!\\)\$(?!\s)[^$\n]+?(?<!\s)\$(?!\d)/g);
+      protect(/\$(?!\s)[^$\n]*?[^\s$]\$(?!\d)/g, '\\');
       protect(/<[^<>\n]+>/g);
       protect(/https?:\/\/[^\s<>()]+/g);
       protect(/\]\([^)\n]*\)/g);

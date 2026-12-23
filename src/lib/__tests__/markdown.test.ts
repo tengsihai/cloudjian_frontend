@@ -22,3 +22,19 @@ describe('Markdown link sanitization', () => {
     expect(sameTab).not.toContain('noopener');
   });
 });
+
+describe('Markdown syntax without lookbehind regexes', () => {
+  it('renders inline math while ignoring spaced or currency-like dollars', () => {
+    expect(renderMarkdown('$a + b$')).toContain('class="katex"');
+    expect(renderMarkdown('$ a$')).not.toContain('class="katex"');
+    expect(renderMarkdown('$a $')).not.toContain('class="katex"');
+  });
+
+  it('highlights markdown code blocks without letting snake_case open emphasis', () => {
+    const html = renderMarkdown('```markdown\nsnake_case\n**bold**\n_italic_\n```');
+    expect(html).toContain('snake_case');
+    expect(html).not.toContain('<span class="hljs-emphasis">snake');
+    expect(html).toContain('<span class="hljs-strong">**bold**</span>');
+    expect(html).toContain('<span class="hljs-emphasis">_italic_</span>');
+  });
+});
