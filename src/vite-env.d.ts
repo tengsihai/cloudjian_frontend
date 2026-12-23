@@ -8,6 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_BUILD_SHA?: string;
   readonly VITE_BUILD_TIME?: string;
   readonly VITE_IFRAME_ALLOWED_HOSTS?: string;
+  readonly VITE_ERROR_REPORT_URL?: string;
 }
 
 interface ImportMeta {
