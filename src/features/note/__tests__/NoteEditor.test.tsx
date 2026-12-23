@@ -378,6 +378,36 @@ describe('NoteEditor save lifecycle', () => {
     await waitFor(() => expect(screen.getByText('已保存')).toBeTruthy());
   });
 
+  it('tells the user when manual save is pressed while a save is already in flight', async () => {
+    let resolveSave!: (value: { etag: string; version: number; updated_at: number }) => void;
+    h.api.saveNote.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    renderEditor();
+    const editor = await openEditor();
+
+    fireEvent.change(editor, { target: { value: '保存中内容' } });
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(h.api.saveNote).toHaveBeenCalledTimes(1));
+
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('正在保存，请稍候'));
+
+    resolveSave({ etag: '"v2"', version: 2, updated_at: 3 });
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('保存成功'));
+  });
+
+  it('exposes an accessible title input limited to 120 characters', async () => {
+    renderEditor();
+    await screen.findByRole('button', { name: '编辑' });
+
+    const titleInput = screen.getByLabelText('标题') as HTMLInputElement;
+    expect(titleInput.maxLength).toBe(120);
+  });
+
   it('writes the pending draft synchronously on unmount', async () => {
     const { unmount } = renderEditor();
     const editor = await openEditor();
@@ -505,6 +535,42 @@ describe('NoteEditor local conversion and uploads', () => {
       note_id: 'n-new',
       content: '本地更新',
     });
+  });
+
+  it('does not navigate back if the editor unmounts while creating a local note', async () => {
+    const local = createLocalNote('u1', '工作', null);
+    writeLocalNote('u1', { ...local, title: '本地标题', content: '本地正文' });
+    h.location.pathname = `/notes/${local.note_id}`;
+    let resolveCreate!: (value: { note_id: string; detail: ReturnType<typeof makeNote> }) => void;
+    h.api.createNote.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+    const createdDetail = makeNote({
+      note_id: 'n-new',
+      title: '本地标题',
+      content: '本地正文',
+      etag: '"new-1"',
+      version: 1,
+    });
+    const { client, unmount } = renderEditor(local.note_id);
+    await screen.findByLabelText('正文编辑器');
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(h.api.createNote).toHaveBeenCalledTimes(1));
+
+    unmount();
+    resolveCreate({ note_id: 'n-new', detail: createdDetail });
+
+    await waitFor(() =>
+      expect(client.getQueryData(['note', 'n-new'])).toMatchObject({
+        note_id: 'n-new',
+        content: '本地正文',
+      }),
+    );
+    expect(h.navigate).not.toHaveBeenCalled();
+    expect(readLocalNote('u1', local.note_id)).toBeNull();
   });
 
   it('keeps an untitled local note local when manually saved', async () => {

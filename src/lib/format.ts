@@ -90,3 +90,10 @@ export function downloadUrl(url: string, filename?: string) {
   anchor.rel = 'noopener';
   anchor.click();
 }
+
+/** 下载内存 Blob：延迟回收 Object URL，避免旧 Safari 在点击后立即释放导致取消下载。 */
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  downloadUrl(url, filename);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

@@ -32,7 +32,7 @@ import {
   mindmapSvgBlock,
   type MindMapDoc,
 } from '../../lib/mindmap';
-import { formatDateTime, downloadUrl, titleFromMarkdown } from '../../lib/format';
+import { formatDateTime, downloadBlob, downloadUrl, titleFromMarkdown } from '../../lib/format';
 import { clampImageWidth, parseImageSrc, replaceImageWidthInMarkdown, rewriteImageMarkdownWidth } from '../../lib/imageSize';
 import { extractOutlineHeadings, renderMarkdown, type OutlineHeading } from '../../lib/markdown';
 import { patchPreviewHtml } from '../../lib/previewPatch';
@@ -294,6 +294,14 @@ export function NoteEditor({
   const localConvertedRef = useRef<string | null>(null);
   // 自动保存只在输入停顿后才触发，避免在连续键入中途发起保存。
   const lastEditRef = useRef(0);
+  // 异步保存续体需要知道编辑器是否仍挂载：创建本地笔记期间用户切走后不能 navigate 拽回。
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const noteQuery = useQuery({
     queryKey: ['note', noteId],
@@ -1152,6 +1160,11 @@ export function NoteEditor({
       const synced = matchesDetail(latest);
       localConvertedRef.current = noteId;
       removeLocalNote(userUuid, noteId);
+      // 先把详情写进缓存：编辑器切到真实 id 时直接渲染，不会闪骨架屏。
+      queryClient.setQueryData(['note', created.note_id], detail);
+      // 创建请求期间用户切到别的笔记时编辑器已卸载：只落缓存并清理本地草稿，
+      // 不再 navigate 把用户拽回新建的笔记。
+      if (!mountedRef.current) return true;
       setEtag(detail.etag);
       setUpdatedAt(detail.updated_at);
       setVersion(detail.version);
@@ -1163,8 +1176,6 @@ export function NoteEditor({
       } else {
         setDirty(true);
       }
-      // 先把详情写进缓存：编辑器切到真实 id 时直接渲染，不会闪骨架屏。
-      queryClient.setQueryData(['note', created.note_id], detail);
       const base = location.pathname.split('/').slice(0, -1).join('/');
       navigate(`${base}/${created.note_id}${location.search}`, {
         replace: true,
@@ -1172,6 +1183,8 @@ export function NoteEditor({
       });
       return true;
     } catch (err) {
+      // 卸载后不要再写旧闭包里的本地草稿或提示，避免覆盖卸载前刚落的草稿。
+      if (!mountedRef.current) return false;
       const failure = toSaveFailure(err);
       setSaveError(failure);
       persistLocalDraft();
@@ -1179,12 +1192,15 @@ export function NoteEditor({
       return false;
     } finally {
       savingRef.current = false;
-      setSaving(false);
+      if (mountedRef.current) setSaving(false);
     }
   }
 
   async function saveNow(options: { manual?: boolean } = {}): Promise<boolean> {
-    if (savingRef.current) return false;
+    if (savingRef.current) {
+      if (options.manual) toast(t('正在保存，请稍候'));
+      return false;
+    }
     if (conflict) return false;
     // 409 暂缓自动保存；手动保存 / 重试仍允许立即试探。
     if (!options.manual && saveError?.status === 409) return false;
@@ -1443,12 +1459,8 @@ export function NoteEditor({
 
   function exportMarkdown() {
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${titleFromMarkdown(content, title.trim() || t('无标题文档')).replace(/[\\/:*?"<>|]/g, '-')}.md`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    const filename = `${titleFromMarkdown(content, title.trim() || t('无标题文档')).replace(/[\\/:*?"<>|]/g, '-')}.md`;
+    downloadBlob(blob, filename);
   }
 
   async function exportPdf() {
@@ -1707,6 +1719,8 @@ export function NoteEditor({
               ref={titleInputRef}
               className="editor-title"
               value={displayTitle}
+              aria-label={t('标题')}
+              maxLength={120}
               readOnly={!titleEditable}
               placeholder={t('无标题文档')}
               onChange={(event) => {
