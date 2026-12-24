@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { RefreshCw, Settings as SettingsGlyph, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { canNavigate } from '../../lib/events';
+import { usePendingNoteDeleteIds } from '../../app/usePendingNoteDelete';
 import type { FileItem, GraphNote } from '../../lib/types';
 import {
   colorForNote,
@@ -652,6 +653,7 @@ export function GraphOverlay({
   const { t } = useI18n();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const pendingDeleteIds = usePendingNoteDeleteIds();
   const [mode, setMode] = useState<GraphMode>(initialMode);
   const [localRootId, setLocalRootId] = useState(noteId);
   const [settings, setSettings] = useState<GraphSettings>(() => loadGraphSettings());
@@ -710,7 +712,10 @@ export function GraphOverlay({
     queryFn: ({ signal }) => api.getGraph({ signal }),
     staleTime: 30_000,
   });
-  const notes = useMemo(() => graphQuery.data?.notes ?? [], [graphQuery.data]);
+  const notes = useMemo(
+    () => (graphQuery.data?.notes ?? []).filter((note) => !pendingDeleteIds.has(note.note_id)),
+    [graphQuery.data, pendingDeleteIds],
+  );
 
   const filesQuery = useQuery({
     queryKey: ['files'],

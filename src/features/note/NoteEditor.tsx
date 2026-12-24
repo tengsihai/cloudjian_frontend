@@ -28,7 +28,9 @@ import { formatDateTime, downloadBlob, downloadUrl, titleFromMarkdown } from '..
 import { clampImageWidth, parseImageSrc, replaceImageWidthInMarkdown, rewriteImageMarkdownWidth } from '../../lib/imageSize';
 import { extractOutlineHeadings, renderMarkdown, type OutlineHeading } from '../../lib/markdown';
 import { patchPreviewHtml } from '../../lib/previewPatch';
-import { syncNoteCachesAfterDelete, syncNoteCachesAfterSave } from '../../lib/noteCache';
+import { syncNoteCachesAfterSave } from '../../lib/noteCache';
+import { isPendingNoteDelete } from '../../lib/noteDeleteQueue';
+import { startNoteDelete } from '../../lib/noteDeleteSync';
 import { hydrateMermaid } from '../../lib/mermaid';
 import { backlinks, resolveWikiLink } from '../../lib/wikiLinks';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
@@ -197,7 +199,6 @@ export function NoteEditor({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [exportConfirm, setExportConfirm] = useState(false);
   const [pdfConfirm, setPdfConfirm] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   // 保存串行守卫：state 更新是异步的，并发调用需要同步 ref 拦住第二个 PUT。
@@ -830,6 +831,7 @@ export function NoteEditor({
   ): Promise<boolean> {
     // 同一时刻只允许一个 PUT，避免并发请求携带同一旧 ETag 后触发误报 412。
     if (savingRef.current) return false;
+    if (!isLocalNew && isPendingNoteDelete(noteId, userUuid)) return false;
     savingRef.current = true;
     setSaving(true);
     setSaveError(null);
@@ -1311,20 +1313,14 @@ export function NoteEditor({
     if (failures.length) toast(failures[0], 'error');
   }
 
-  async function deleteNote() {
-    if (taskLocked) return;
-    setDeleting(true);
-    try {
-      await api.deleteNote(noteId);
-      syncNoteCachesAfterDelete(queryClient, noteId);
-      toast(t('笔记已移入回收站'));
-      setConfirmDelete(false);
-      onDeleted?.(note?.category_path ?? '');
-    } catch (err) {
-      toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
-    } finally {
-      setDeleting(false);
-    }
+  function deleteNote() {
+    if (taskLocked || isPendingNoteDelete(noteId, userUuid)) return;
+    setConfirmDelete(false);
+    setDirty(false);
+    dirtyRef.current = false;
+    storageRemove(draftKey);
+    startNoteDelete(queryClient, noteId, userUuid);
+    onDeleted?.(note?.category_path ?? '');
   }
 
   function exportMarkdown() {
@@ -2129,9 +2125,8 @@ export function NoteEditor({
         title={t('删除笔记')}
         body={t('「{title}」会移入回收站，14 天后自动清理。共享给其他成员的内容也会同步失效。', { title: displayTitle })}
         confirmText={t('删除')}
-        busy={deleting}
         onClose={() => setConfirmDelete(false)}
-        onConfirm={() => void deleteNote()}
+        onConfirm={deleteNote}
       />
     </>
   );

@@ -15,6 +15,7 @@ import { useI18n } from '../../app/useI18n';
 import { listLocalNotes } from '../../lib/localNotes';
 import { warmNoteOpen } from '../../lib/notePrefetch';
 import { storageGet, storageSet } from '../../lib/storage';
+import { usePendingNoteDeleteIds } from '../../app/usePendingNoteDelete';
 import { errorText } from '../../app/ToastContext';
 import { EmptyState } from '../../components/EmptyState';
 import { TransferNoteModal } from './TransferNoteModal';
@@ -42,6 +43,7 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
   const { uiLang } = usePreferences();
   const { session } = useAuth();
   const userUuid = session?.user.user_uuid ?? '';
+  const pendingDeleteIds = usePendingNoteDeleteIds();
   const { t } = useI18n();
   const [tab, setTab] = useState<HomeTab>(scope === 'shared' ? 'shared' : 'recent');
   const [view, setView] = useState<HomeView>(readView);
@@ -85,7 +87,9 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
   });
 
   const active = activeTab === 'recent' ? recent : shared;
-  const items = (active.data?.items ?? []).slice(0, view === 'card' ? 24 : 50);
+  const items = (active.data?.items ?? [])
+    .filter((item) => !pendingDeleteIds.has(item.note_id))
+    .slice(0, view === 'card' ? 24 : 50);
 
   function changeView(next: HomeView) {
     storageSet(VIEW_KEY, next);

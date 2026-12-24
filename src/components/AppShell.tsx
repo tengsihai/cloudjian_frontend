@@ -14,6 +14,7 @@ import { formatTime } from '../lib/format';
 import { LANG_LABEL } from '../lib/i18n';
 import type { Theme, UiLang } from '../lib/types';
 import { useAuth } from '../app/AuthContext';
+import { useNoteDeleteSync } from '../app/useNoteDeleteSync';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
 import { TaskCenterProvider, TaskCenterTrigger } from '../app/TaskCenter';
@@ -42,6 +43,7 @@ export function AppShell() {
   const { profile, uiLang, theme, applyTheme, applyLanguage, saveProfile, refreshProfile } = usePreferences();
   const { toast } = useToast();
   const { t } = useI18n();
+  useNoteDeleteSync();
   const navigate = useNavigate();
   const location = useLocation();
   const now = useNow();
