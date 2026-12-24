@@ -75,6 +75,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [previewTheme, setPreviewTheme] = useState<Theme | null>(null);
   // 偏好使用 ETag / If-Match 乐观锁；保存在 ref 中，避免连续/并发保存拿到过期闭包值。
   const profileEtagRef = useRef<string | null>(null);
+  // 连续快速切换语言/主题时串行落库：后一次保存等前一次返回并复用最新 ETag，
+  // 避免同一客户端并发 PUT 撞上乐观锁返回 412。
+  const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const applyTheme = useCallback((theme: Theme) => {
     storageSet(THEME_KEY, theme);
@@ -145,22 +148,26 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, [session, load]);
 
   const saveProfile = useCallback(
-    async (patch: Partial<Profile>) => {
-      const data = await api.updateProfile(patch, profileEtagRef.current);
-      const { etag, ...raw } = data;
-      const next = normalizeProfile(raw);
-      profileEtagRef.current = etag;
-      setProfile(next);
-      // 落库成功后以服务端值为准，撤掉即时预览
-      if (patch.theme) {
-        storageSet(THEME_KEY, next.theme);
-        setPreviewTheme(null);
-      }
-      if (patch.ui_lang) {
-        setPreviewLang(null);
-        document.documentElement.lang = next.ui_lang;
-      }
-      return next;
+    (patch: Partial<Profile>) => {
+      const task = saveQueueRef.current.catch(() => undefined).then(async () => {
+        const data = await api.updateProfile(patch, profileEtagRef.current);
+        const { etag, ...raw } = data;
+        const next = normalizeProfile(raw);
+        profileEtagRef.current = etag;
+        setProfile(next);
+        // 落库成功后以服务端值为准，撤掉即时预览
+        if (patch.theme) {
+          storageSet(THEME_KEY, next.theme);
+          setPreviewTheme(null);
+        }
+        if (patch.ui_lang) {
+          setPreviewLang(null);
+          document.documentElement.lang = next.ui_lang;
+        }
+        return next;
+      });
+      saveQueueRef.current = task;
+      return task;
     },
     [],
   );
