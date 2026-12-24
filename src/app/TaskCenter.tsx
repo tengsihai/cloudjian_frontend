@@ -527,7 +527,7 @@ export function TaskCenterTrigger() {
 
   return (
     <div className="task-anchor" ref={anchorRef}>
-      <Tooltip title={t('任务中心')} open={open ? false : undefined}>
+      <Tooltip title={t('任务中心')} disabled={open}>
         <button
           type="button"
           className="top-pref task-bell"
