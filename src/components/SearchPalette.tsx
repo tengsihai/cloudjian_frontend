@@ -12,8 +12,18 @@ import { useI18n } from '../app/useI18n';
 
 const RECENT_SEARCH_PREFIX = 'cloudjian.search.recent.';
 const MAX_RECENT_SEARCHES = 8;
+const MIN_QUERY_LENGTH = 2;
 const IS_MAC_PLATFORM =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(`${navigator.platform} ${navigator.userAgent}`);
+
+/** 与后端搜索关键词归一（NFC、全角空格转半角、去首尾空白）保持同一口径。 */
+export function normalizeSearchQuery(value: string): string {
+  return value.normalize('NFC').replace(/\u3000/g, ' ').trim();
+}
+
+export function isSearchQueryReady(value: string): boolean {
+  return Array.from(normalizeSearchQuery(value)).length >= MIN_QUERY_LENGTH;
+}
 
 function recentSearchKey(userUuid: string): string {
   return `${RECENT_SEARCH_PREFIX}${encodeURIComponent(userUuid || 'anonymous')}`;
@@ -83,13 +93,14 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
     return () => window.clearTimeout(id);
   }, [value]);
 
+  const searchReady = isSearchQueryReady(q);
   const search = useInfiniteQuery({
     queryKey: ['search', q],
     queryFn: ({ pageParam, signal }) => api.search(q, pageParam, { signal }),
     initialPageParam: 1,
     getNextPageParam: (last, allPages) =>
       last.has_more && last.items.length > 0 ? allPages.length + 1 : undefined,
-    enabled: open && q.length > 0,
+    enabled: open && searchReady,
     retry: false,
   });
 
@@ -236,11 +247,18 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
               </p>
             </div>
           )}
-          {q && search.isLoading && <p className="caption" style={{ padding: '18px 12px' }}>{t('搜索中…')}</p>}
-          {q && search.isError && !search.data && (
+          {q && !searchReady && (
+            <p className="caption palette-hint" style={{ padding: '18px 12px' }}>
+              {t('至少输入 2 个字符')}
+            </p>
+          )}
+          {searchReady && search.isLoading && (
+            <p className="caption" style={{ padding: '18px 12px' }}>{t('搜索中…')}</p>
+          )}
+          {searchReady && search.isError && !search.data && (
             <p className="caption" style={{ padding: '18px 12px', color: 'var(--danger)' }}>{t('搜索失败，请稍后重试')}</p>
           )}
-          {q && search.data && flat.length === 0 && (
+          {searchReady && search.data && flat.length === 0 && (
             <p className="caption" style={{ padding: '18px 12px' }}>{t('没有找到「{q}」相关的内容', { q })}</p>
           )}
           {flat.map((hit, index) => {
@@ -275,7 +293,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
               </div>
             );
           })}
-          {q && flat.length > 0 && search.hasNextPage && (
+          {searchReady && flat.length > 0 && search.hasNextPage && (
             <div className="palette-more">
               {search.isFetchNextPageError && (
                 <p className="caption palette-more-error">{t('搜索失败，请稍后重试')}</p>

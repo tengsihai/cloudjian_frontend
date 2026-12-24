@@ -681,6 +681,7 @@ const enExtra: Dict = {
   '输入「{text}」确认': 'Type “{text}” to confirm',
   '搜索标题和正文…': 'Search titles and content…',
   '输入关键词搜索我的、共享的和分享的笔记': 'Type a keyword to search your, shared and shared-link notes',
+  '至少输入 2 个字符': 'Enter at least 2 characters',
   '搜索中…': 'Searching…',
   '搜索失败，请稍后重试': 'Search failed. Please try again.',
   '没有找到「{q}」相关的内容': 'No results for “{q}”',
@@ -1265,6 +1266,7 @@ const jaExtra: Dict = {
   '搜索标题和正文…': 'タイトルと本文を検索…',
   '输入关键词搜索我的、共享的和分享的笔记':
     'キーワードを入力して自分のノート・共有ノート・共有リンクのノートを検索',
+  '至少输入 2 个字符': '2 文字以上入力してください',
   '搜索中…': '検索中…',
   '搜索失败，请稍后重试': '検索に失敗しました。後でもう一度お試しください。',
   '没有找到「{q}」相关的内容': '「{q}」に一致する内容はありません',
