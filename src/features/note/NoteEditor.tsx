@@ -28,7 +28,7 @@ import { formatDateTime, downloadBlob, downloadUrl, titleFromMarkdown } from '..
 import { clampImageWidth, parseImageSrc, replaceImageWidthInMarkdown, rewriteImageMarkdownWidth } from '../../lib/imageSize';
 import { extractOutlineHeadings, renderMarkdown, type OutlineHeading } from '../../lib/markdown';
 import { patchPreviewHtml } from '../../lib/previewPatch';
-import { syncNoteCachesAfterSave } from '../../lib/noteCache';
+import { syncNoteCachesAfterDelete, syncNoteCachesAfterSave } from '../../lib/noteCache';
 import { hydrateMermaid } from '../../lib/mermaid';
 import { backlinks, resolveWikiLink } from '../../lib/wikiLinks';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
@@ -1316,13 +1316,7 @@ export function NoteEditor({
     setDeleting(true);
     try {
       await api.deleteNote(noteId);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['note', noteId] }),
-        queryClient.invalidateQueries({ queryKey: ['notes'] }),
-        queryClient.invalidateQueries({ queryKey: ['dirs'] }),
-        queryClient.invalidateQueries({ queryKey: ['trash'] }),
-        queryClient.invalidateQueries({ queryKey: ['graph'] }),
-      ]);
+      syncNoteCachesAfterDelete(queryClient, noteId);
       toast(t('笔记已移入回收站'));
       setConfirmDelete(false);
       onDeleted?.(note?.category_path ?? '');
