@@ -14,6 +14,7 @@ import { EmptyState } from '../components/EmptyState';
 import { NoteListPane } from '../features/note/NoteListPane';
 import { NotesHome } from '../features/note/NotesHome';
 import { createLocalNote, isLocalNoteId } from '../lib/localNotes';
+import { prefetchNote } from '../lib/notePrefetch';
 import { usePaneWidth } from '../lib/usePaneWidth';
 
 // CodeMirror / KaTeX / 实时预览体积较大，只在真正打开笔记时加载。
@@ -54,6 +55,11 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   useEffect(() => {
     setDirty(false);
   }, [noteId]);
+
+  // 详情请求与 NoteEditor 懒加载并行，避免串行等待：编辑器挂载时可直接命中缓存。
+  useEffect(() => {
+    prefetchNote(queryClient, noteId);
+  }, [noteId, queryClient]);
 
   useEffect(() => {
     if (!dirty) return undefined;

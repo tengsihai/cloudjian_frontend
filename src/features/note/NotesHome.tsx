@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Dropdown, IconButton, Tooltip } from '../../ui';
 import type { MenuProps } from '../../ui';
@@ -13,6 +13,7 @@ import { useAuth } from '../../app/AuthContext';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { listLocalNotes } from '../../lib/localNotes';
+import { warmNoteOpen } from '../../lib/notePrefetch';
 import { storageGet, storageSet } from '../../lib/storage';
 import { errorText } from '../../app/ToastContext';
 import { EmptyState } from '../../components/EmptyState';
@@ -37,6 +38,7 @@ function noteLocation(item: NoteSummary, t: (zh: string) => string) {
 /** 初始页：最近 / 共享给我的，列表与画廊两种视图。 */
 export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: string }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { uiLang } = usePreferences();
   const { session } = useAuth();
   const userUuid = session?.user.user_uuid ?? '';
@@ -48,17 +50,35 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
   // 「共享给我」只有共享内容，不提供「最近」。
   const activeTab: HomeTab = scope === 'shared' ? 'shared' : tab;
 
+  // 列表视图不展示正文摘要：仅在画廊视图请求 include=snippet，避免首页默认
+  // 触发整页逐篇回读 S3；列表视图只读索引行。
+  const includeSnippet = view === 'card';
   const recent = useQuery({
-    queryKey: ['notes', 'home', 'recent'],
+    queryKey: ['notes', 'home', 'recent', view],
     queryFn: ({ signal }) =>
-      api.getNotes({ all: true, include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 }, { signal }),
+      api.getNotes(
+        {
+          all: true,
+          ...(includeSnippet ? { include: 'snippet' as const } : {}),
+          sort: 'updated',
+          sort_dir: 'desc',
+          page_size: 50,
+        },
+        { signal },
+      ),
     enabled: activeTab === 'recent',
   });
   const shared = useQuery({
-    queryKey: ['notes', 'home', 'shared'],
+    queryKey: ['notes', 'home', 'shared', view],
     queryFn: ({ signal }) =>
       api.getNotes(
-        { scope: 'shared', include: 'snippet', sort: 'updated', sort_dir: 'desc', page_size: 50 },
+        {
+          scope: 'shared',
+          ...(includeSnippet ? { include: 'snippet' as const } : {}),
+          sort: 'updated',
+          sort_dir: 'desc',
+          page_size: 50,
+        },
         { signal },
       ),
     enabled: activeTab === 'shared',
@@ -70,6 +90,10 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
   function changeView(next: HomeView) {
     storageSet(VIEW_KEY, next);
     setView(next);
+  }
+
+  function warm(item: NoteSummary) {
+    warmNoteOpen(queryClient, item.note_id);
   }
 
   function open(item: NoteSummary) {
@@ -241,7 +265,15 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
       ) : view === 'card' ? (
         <div className="note-gallery">
           {items.map((item) => (
-            <button key={item.note_id} type="button" className="note-tile" onClick={() => open(item)}>
+            <button
+              key={item.note_id}
+              type="button"
+              className="note-tile"
+              onClick={() => open(item)}
+              onPointerEnter={() => warm(item)}
+              onPointerDown={() => warm(item)}
+              onFocus={() => warm(item)}
+            >
               <span className="note-tile-icon">
                 <FileText size={18} />
               </span>
@@ -269,6 +301,9 @@ export function NotesHome({ scope, dir }: { scope: 'mine' | 'shared'; dir: strin
               role="button"
               tabIndex={0}
               onClick={() => open(item)}
+              onPointerEnter={() => warm(item)}
+              onPointerDown={() => warm(item)}
+              onFocus={() => warm(item)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();

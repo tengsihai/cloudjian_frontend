@@ -39,6 +39,9 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      // 会话内保留已打开笔记的缓存 30 分钟（切换账号时 AuthContext 会 clear），
+      // 返回列表再打开同一篇可直接命中内存缓存。
+      gcTime: 30 * 60_000,
       refetchOnWindowFocus: false,
       retry: (failureCount, error) => {
         const status = (error as { status?: number } | null)?.status;

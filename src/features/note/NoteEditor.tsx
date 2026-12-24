@@ -1,16 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, IconButton, Tooltip } from '../../ui';
-import CodeMirror from '@uiw/react-codemirror';
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { TableStyle, TableTheme, markdownTables } from 'codemirror-markdown-tables';
-import { localizeTableLabel } from '../../lib/tableLocale';
-import { findHighlight } from '../../lib/findHighlight';
-import { languages } from '@codemirror/language-data';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { tags as t } from '@lezer/highlight';
-import { EditorView } from '@codemirror/view';
+import type { EditorView } from '@codemirror/view';
 import type { MenuProps } from '../../ui';
 import { ArrowLeftRight, CloudCheck, CloudDownload, CloudUpload, Copy, Ellipsis, Eye, FileDown, Maximize2, Image, Info, Pencil, Share2, Trash2, Network, Users, Waypoints, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -40,7 +32,6 @@ import { syncNoteCachesAfterSave } from '../../lib/noteCache';
 import { hydrateMermaid } from '../../lib/mermaid';
 import { backlinks, resolveWikiLink } from '../../lib/wikiLinks';
 import { destroyMindMaps, mountMindMaps } from '../../lib/mindmapView';
-import { livePreview } from '../../lib/livePreview';
 import { buildMediaEmbedForFile, type EmbedKind } from '../../lib/embeds';
 import { hydrateFileMedia } from '../../lib/fileMedia';
 import { hydrateCodeCopyButtons } from '../../lib/codeCopy';
@@ -57,97 +48,30 @@ import { ConfirmDialog, Modal } from '../../components/Overlays';
 import { ConflictPanel } from './ConflictPanel';
 import { describeSaveStatus } from './saveStatus';
 import { DocStats } from './DocStats';
-import { EditorToolbar } from './EditorToolbar';
 import { FileDrawer } from './FileDrawer';
 import { NoteBacklinksFooter } from './NoteBacklinksFooter';
 import { NoteOutline } from './NoteOutline';
 import { EmbedDialog } from './EmbedDialog';
 import { BacklinksDrawer } from './BacklinksDrawer';
 import { GraphOverlay, type GraphMode } from '../graph/GraphOverlay';
-import { FindPopover } from './FindPopover';
-import { insertBlock, insertFileLink } from './editorCommands';
+import { insertBlock, insertFileLink } from './editorTextActions';
 import { PublicShareDialog } from './PublicShareDialog';
 import { ShareDrawer } from './ShareDrawer';
 import { VersionDrawer } from './VersionDrawer';
 import { ImageDrawer } from './ImageDrawer';
 import { MindMapModal } from './MindMapModal';
 import { TransferNoteModal } from './TransferNoteModal';
+import type { MarkdownEditorApi, ViewMode } from './MarkdownEditor';
 
-type ViewMode = 'wysiwyg' | 'split' | 'code' | 'preview';
-
-/** 表格编辑组件沿用应用主题变量，避免默认配色和明暗主题脱节。 */
-const tableTheme = TableTheme.light.with({
-  '--tbl-theme-row-background': 'var(--surface)',
-  '--tbl-theme-header-row-background': 'var(--hover)',
-  '--tbl-theme-even-row-background': 'var(--surface)',
-  '--tbl-theme-odd-row-background': 'var(--surface)',
-  '--tbl-theme-text-color': 'var(--ink-1)',
-  '--tbl-theme-border-color': 'var(--subtle)',
-  '--tbl-theme-border-hover-color': 'var(--ink-3)',
-  '--tbl-theme-border-active-color': 'var(--accent)',
-  '--tbl-theme-outline-color': 'var(--accent)',
-  '--tbl-theme-menu-background': 'var(--surface)',
-  '--tbl-theme-menu-text-color': 'var(--ink-1)',
-  '--tbl-theme-menu-border-color': 'var(--subtle)',
-  '--tbl-theme-menu-hover-background': 'var(--hover)',
-  '--tbl-theme-menu-hover-text-color': 'var(--ink-1)',
-});
-
-/** 表格与菜单沿用应用的字体和字号，避免默认 system-ui 与正文脱节。 */
-const tableStyle = TableStyle.default.with({
-  '--tbl-style-font-family': 'var(--font)',
-  '--tbl-style-font-size': '13px',
-  '--tbl-style-menu-font-family': 'var(--font)',
-  '--tbl-style-menu-font-size': '13px',
-  '--tbl-style-default-header-alignment': 'left',
-});
-
-const editorTheme = EditorView.theme({
-  '&': {
-    backgroundColor: 'transparent',
-    color: 'var(--ink-1)',
-    fontSize: '13px',
-    fontFamily: 'var(--mono)',
-  },
-  '.cm-content': { padding: '18px 20px', caretColor: 'var(--accent)' },
-  '.cm-gutters': {
-    backgroundColor: 'var(--surface)',
-    color: 'var(--ink-3)',
-    borderRight: '1px solid var(--subtle)',
-  },
-  // 当前行底色必须半透明：选区层在内容层下方（z-index: -1），不透明底色会把选中高亮整个盖住
-  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--hover) 40%, transparent)' },
-  '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--hover) 40%, transparent)' },
-  '.cm-scroller': { lineHeight: '1.75' },
-  '&.cm-focused': { outline: 'none' },
-});
-
-/** 代码块/内联代码的语法高亮：颜色走主题变量，明暗两套自动切换，避免默认浅色配色在暗色下看不清。 */
-const codeHighlight = HighlightStyle.define([
-  { tag: [t.keyword, t.modifier, t.self], color: 'var(--info)' },
-  { tag: [t.string, t.special(t.string), t.regexp], color: 'var(--success)' },
-  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--warning)' },
-  { tag: t.comment, color: 'var(--ink-3)', fontStyle: 'italic' },
-  { tag: [t.function(t.variableName), t.function(t.propertyName), t.function(t.definition(t.variableName))], color: 'var(--accent)' },
-  { tag: [t.typeName, t.className, t.namespace], color: 'var(--warning)' },
-  { tag: [t.tagName, t.invalid], color: 'var(--danger)' },
-  { tag: [t.attributeName, t.propertyName], color: 'var(--info)' },
-  { tag: [t.operator, t.punctuation, t.bracket, t.separator], color: 'var(--ink-2)' },
-  { tag: t.link, color: 'var(--info)', textDecoration: 'underline' },
-]);
+// 预览是默认打开方式：CodeMirror 及编辑相关面板拆成按需加载，默认路径只下载
+// 编辑器外壳与 Markdown 预览依赖。类型 import 在编译期擦除，不会带入运行时依赖。
+const MarkdownEditor = lazy(() => import('./MarkdownEditor').then((m) => ({ default: m.MarkdownEditor })));
+const EditorToolbar = lazy(() => import('./EditorToolbar').then((m) => ({ default: m.EditorToolbar })));
+const FindPopover = lazy(() => import('./FindPopover').then((m) => ({ default: m.FindPopover })));
 
 const LIGHTBOX_MIN_ZOOM = 0.25;
 const LIGHTBOX_MAX_ZOOM = 4;
 const LIGHTBOX_ZOOM_STEP = 0.25;
-
-// CodeMirror 配置里这些扩展对象必须保持引用稳定：@uiw/react-codemirror 会在
-// extensions / basicSetup / onChange 引用变化时 dispatch reconfigure，逐字重建
-// 整个编辑器配置（语法树、表格、所见即所得插件），输入会明显卡顿。
-const markdownExtension = markdown({ codeLanguages: languages, base: markdownLanguage });
-const highlightExtension = syntaxHighlighting(codeHighlight);
-const findHighlightExtension = findHighlight();
-const tablesExtension = markdownTables({ theme: tableTheme, style: tableStyle });
-const lineWrappingExtension = EditorView.lineWrapping;
 
 type LoadedNote = NoteDetail & { etag: string };
 
@@ -191,8 +115,8 @@ export function NoteEditor({
   const isLocalNew = isLocalNoteId(noteId);
   const draftKey = draftStorageKey(userUuid, noteId);
   const previewRef = useRef<HTMLDivElement>(null);
-  const editorWrapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const editorApiRef = useRef<MarkdownEditorApi | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const imagePickRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
@@ -477,30 +401,13 @@ export function NoteEditor({
     if (mode === 'preview') setFindOpen(false);
   }, [mode]);
 
-  // codemirror-markdown-tables 的菜单文案写死为英文，渲染后按当前界面语言替换。
-  useEffect(() => {
-    const root = editorWrapRef.current;
-    if (!root) return undefined;
-    const localize = () => {
-      root.querySelectorAll<HTMLElement>('.tbl-menu-item-text').forEach((node) => {
-        const next = localizeTableLabel(node.textContent ?? '', uiLang);
-        // 只改文本节点，保留 Svelte 的注释锚点，避免它后续更新时丢失引用。
-        const textNode = Array.from(node.childNodes).find(
-          (child) => child.nodeType === Node.TEXT_NODE,
-        );
-        if (next && textNode && textNode.textContent !== next) textNode.textContent = next;
-      });
-    };
-    localize();
-    const observer = new MutationObserver(localize);
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [uiLang, mode, canEdit]);
-
   const graphQuery = useQuery({
     queryKey: ['graph'],
     queryFn: ({ signal }) => api.getGraph({ signal }),
     staleTime: 30_000,
+    // 正文读取优先：等笔记详情就绪后再拉图谱，避免并发冷启动抢网络与
+    // DynamoDB 低预置容量；打开多篇笔记时图谱仍走 30s 共享缓存。
+    enabled: loaded && Boolean(note),
   });
   const graphNotes = graphQuery.data?.notes ?? [];
   const graphNote = graphNotes.find((entry) => entry.note_id === noteId);
@@ -885,50 +792,19 @@ export function NoteEditor({
   };
 
   // livePreview 的 handlers 走 ref 转发，保证扩展实例稳定、不随每次渲染或本地新笔记 id 切换重建。
-  const livePreviewExtension = useMemo(
-    () =>
-      livePreview({
-        getNoteId: () => noteIdRef.current,
-        onFullscreen: (src, alt) => openLightbox(src, alt),
-        onDelete: (src, _alt, assetId) => deleteImageRef.current(src, assetId),
-        canDelete: isOwner && canEdit,
-        onResize: (from, to, src, alt, width) => resizeImageRef.current(from, to, src, alt, width),
-        onEditMindmap: (source) => openMindmapRef.current(source),
-        onWikiLink: (target) => openWikiLinkRef.current(target),
-      }),
+  const livePreviewHandlers = useMemo(
+    () => ({
+      getNoteId: () => noteIdRef.current,
+      onFullscreen: (src: string, alt: string) => openLightbox(src, alt),
+      onDelete: (src: string, _alt: string, assetId: string | null) => deleteImageRef.current(src, assetId),
+      canDelete: isOwner && canEdit,
+      onResize: (from: number, to: number, src: string, alt: string, width: number) =>
+        resizeImageRef.current(from, to, src, alt, width),
+      onEditMindmap: (source: string) => openMindmapRef.current(source),
+      onWikiLink: (target: string) => openWikiLinkRef.current(target),
+    }),
     [openLightbox, isOwner, canEdit],
   );
-
-  const editorExtensions = useMemo(
-    () => [
-      findHighlightExtension,
-      markdownExtension,
-      highlightExtension,
-      lineWrappingExtension,
-      editorTheme,
-      // 只有所见即所得使用可交互表格；分屏左侧与代码模式都必须保持 Markdown 源码。
-      ...(mode === 'wysiwyg' ? [tablesExtension, livePreviewExtension] : []),
-    ],
-    [livePreviewExtension, mode],
-  );
-
-  const editorBasicSetup = useMemo(
-    () => ({
-      lineNumbers: mode !== 'wysiwyg',
-      foldGutter: false,
-      autocompletion: false,
-      highlightActiveLine: true,
-      bracketMatching: true,
-      closeBrackets: true,
-      // 正文搜索由自定义浮窗接管，禁用 CodeMirror 自带的 Mod-F 面板。
-      searchKeymap: false,
-    }),
-    [mode],
-  );
-
-  const handleCreateEditor = useCallback((view: EditorView) => {
-    viewRef.current = view;
-  }, []);
 
   const handleEditorChange = useCallback((value: string) => {
     lastEditRef.current = Date.now();
@@ -1615,10 +1491,8 @@ export function NoteEditor({
     if (!view) return;
     const docLine = view.state.doc.line(Math.min(Math.max(1, line), view.state.doc.lines));
     const prefix = mode === 'wysiwyg' ? /^ {0,3}#{1,6}(?:[ \t]+)?/.exec(docLine.text)?.[0].length ?? 0 : 0;
-    view.dispatch({
-      selection: { anchor: docLine.from + prefix },
-      effects: EditorView.scrollIntoView(docLine.from, { y: 'center' }),
-    });
+    view.dispatch({ selection: { anchor: docLine.from + prefix } });
+    editorApiRef.current?.scrollToPosition(docLine.from, 'center');
     view.focus();
   }
 
@@ -1639,10 +1513,8 @@ export function NoteEditor({
     if (showEdit) {
       const view = viewRef.current;
       if (view) {
-        view.dispatch({
-          selection: { anchor: 0 },
-          effects: EditorView.scrollIntoView(0, { y: 'start' }),
-        });
+        view.dispatch({ selection: { anchor: 0 } });
+        editorApiRef.current?.scrollToPosition(0, 'start');
         view.focus();
       }
       toolbarRef.current?.closest<HTMLElement>('.editor-scroll')?.scrollTo({ top: 0 });
@@ -1872,13 +1744,15 @@ export function NoteEditor({
 
             {showEdit && (
               <>
-                <EditorToolbar
-                  getView={() => viewRef.current}
-                  onImage={pickImages}
-                  onMindmap={() => openMindmap()}
-                  onFile={() => setFileOpen(true)}
-                  onEmbed={(kind) => setEmbedKind(kind)}
-                />
+                <Suspense fallback={null}>
+                  <EditorToolbar
+                    getView={() => viewRef.current}
+                    onImage={pickImages}
+                    onMindmap={() => openMindmap()}
+                    onFile={() => setFileOpen(true)}
+                    onEmbed={(kind) => setEmbedKind(kind)}
+                  />
+                </Suspense>
                 <input
                   ref={imagePickRef}
                   type="file"
@@ -1915,17 +1789,17 @@ export function NoteEditor({
             }}
           >
             {showEdit && (
-              <div ref={editorWrapRef} className={`md-cm${mode === 'wysiwyg' ? ' wysiwyg' : ''}`}>
-                <CodeMirror
+              <Suspense fallback={<div className="md-cm" aria-hidden="true" />}>
+                <MarkdownEditor
                   value={content}
-                  height="100%"
-                  theme="none"
-                  basicSetup={editorBasicSetup}
-                  extensions={editorExtensions}
-                  onCreateEditor={handleCreateEditor}
+                  mode={mode}
+                  viewRef={viewRef}
+                  apiRef={editorApiRef}
+                  livePreviewHandlers={livePreviewHandlers}
+                  uiLang={uiLang}
                   onChange={handleEditorChange}
                 />
-              </div>
+              </Suspense>
             )}
             {showPreview && (
               <div className="md-preview">
@@ -1944,12 +1818,14 @@ export function NoteEditor({
               </div>
             )}
             {showEdit && (
-              <FindPopover
-                open={findOpen}
-                view={viewRef.current}
-                content={content}
-                onClose={() => setFindOpen(false)}
-              />
+              <Suspense fallback={null}>
+                <FindPopover
+                  open={findOpen}
+                  view={viewRef.current}
+                  content={content}
+                  onClose={() => setFindOpen(false)}
+                />
+              </Suspense>
             )}
           </div>
 
