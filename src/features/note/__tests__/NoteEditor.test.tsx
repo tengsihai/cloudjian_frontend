@@ -712,3 +712,43 @@ describe('NoteEditor local conversion and uploads', () => {
     expect(h.uploadImage).not.toHaveBeenCalled();
   });
 });
+
+describe('NoteEditor preview image actions', () => {
+  async function findPreviewImage() {
+    return waitFor(() => {
+      const image = document.querySelector<HTMLImageElement>('.md-preview img');
+      if (!image) throw new Error('preview image not rendered');
+      return image;
+    });
+  }
+
+  it('only offers fullscreen preview when clicking an image in preview mode', async () => {
+    h.api.getNote.mockResolvedValue(
+      makeNote({ content: '![示例图片](https://cdn.example/photo.png)' }),
+    );
+    renderEditor();
+    const image = await findPreviewImage();
+
+    fireEvent.click(image);
+
+    expect(await screen.findByRole('button', { name: '全屏预览' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '删除图片' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '拖拽调整大小' })).toBeNull();
+  });
+
+  it('keeps delete and resize actions for owner in split preview', async () => {
+    h.api.getNote.mockResolvedValue(
+      makeNote({ content: '![示例图片](https://cdn.example/photo.png)' }),
+    );
+    renderEditor();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '分屏' }));
+    const image = await findPreviewImage();
+
+    fireEvent.click(image);
+
+    expect(await screen.findByRole('button', { name: '全屏预览' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '删除图片' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '拖拽调整大小' })).toBeTruthy();
+  });
+});

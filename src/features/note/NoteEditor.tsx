@@ -365,6 +365,8 @@ export function NoteEditor({
   const taskBusy = useTaskBusy({ path: note?.category_path ?? '', types: NOTEBOOK_SCOPE_JOB_TYPES });
   const taskLocked = Boolean(taskBusy);
   const canEdit = sharedCanEdit && !taskLocked;
+  // 预览模式正文只读：图片只提供全屏预览，不提供删除与拖拽调整。
+  const canEditImage = canEdit && mode !== 'preview';
 
   // 新建笔记进入编辑器后光标落在标题上，直接输入笔记名。
   useEffect(() => {
@@ -518,7 +520,7 @@ export function NoteEditor({
     return () => destroyMindMaps(container);
   }, [showPreviewHtml, loaded]);
 
-  // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏与删除按钮。
+  // 预览 / 分屏里的图片可选中：点图片后在图片上方显示全屏按钮；分屏编辑态还提供删除按钮。
   useEffect(() => {
     const node = previewRef.current;
     if (!node) return undefined;
@@ -680,7 +682,7 @@ export function NoteEditor({
   }
 
   function resizePreviewImage(src: string, alt: string, width: number) {
-    if (!canEdit) return;
+    if (!canEditImage) return;
     const result = replaceImageWidthInMarkdown(content, src, alt, width);
     if (!result) return;
     setContent(result.next);
@@ -691,7 +693,7 @@ export function NoteEditor({
     event: ReactPointerEvent<HTMLButtonElement>,
     active: NonNullable<typeof activeImage>,
   ) {
-    if (event.button !== 0) return;
+    if (!canEditImage || event.button !== 0) return;
     const image = activeImageElRef.current;
     if (!image) return;
     event.preventDefault();
@@ -729,7 +731,7 @@ export function NoteEditor({
   }
 
   async function deleteImageReference(src: string, assetId: string | null) {
-    if (!isOwner || !canEdit || imageBusy || conflict) return;
+    if (!isOwner || !canEditImage || imageBusy || conflict) return;
     const next = removeImageReference(content, src);
     if (next === content) {
       toast(t('没有找到图片引用'), 'error');
@@ -798,13 +800,15 @@ export function NoteEditor({
       getNoteId: () => noteIdRef.current,
       onFullscreen: (src: string, alt: string) => openLightbox(src, alt),
       onDelete: (src: string, _alt: string, assetId: string | null) => deleteImageRef.current(src, assetId),
-      canDelete: isOwner && canEdit,
-      onResize: (from: number, to: number, src: string, alt: string, width: number) =>
-        resizeImageRef.current(from, to, src, alt, width),
+      canDelete: isOwner && canEditImage,
+      onResize: canEditImage
+        ? (from: number, to: number, src: string, alt: string, width: number) =>
+            resizeImageRef.current(from, to, src, alt, width)
+        : undefined,
       onEditMindmap: (source: string) => openMindmapRef.current(source),
       onWikiLink: (target: string) => openWikiLinkRef.current(target),
     }),
-    [openLightbox, isOwner, canEdit],
+    [openLightbox, isOwner, canEditImage],
   );
 
   const handleEditorChange = useCallback((value: string) => {
@@ -1869,7 +1873,7 @@ export function NoteEditor({
               <Maximize2 size={15} />
             </button>
           </Tooltip>
-          {isOwner && canEdit && (
+          {isOwner && canEditImage && (
             <Tooltip title={t('删除图片')}>
               <button
                 type="button"
@@ -1884,7 +1888,7 @@ export function NoteEditor({
         </div>
       )}
 
-      {activeImage && canEdit && (
+      {activeImage && canEditImage && (
         <button
           type="button"
           className="md-image-resize"
