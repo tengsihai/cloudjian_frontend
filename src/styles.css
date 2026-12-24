@@ -1237,14 +1237,6 @@ body.pane-resizing {
   white-space: nowrap;
 }
 
-.note-row-text .snippet {
-  overflow: hidden;
-  color: var(--ink-2);
-  font-size: var(--text-callout);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .note-row-side {
   display: flex;
   flex: none;
