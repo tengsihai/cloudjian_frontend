@@ -13,6 +13,7 @@ import { useI18n } from '../app/useI18n';
 import { NOTEBOOK_SCOPE_JOB_TYPES, TRASH_JOB_TYPES, useTaskBusy, useTaskCenter } from '../app/TaskCenter';
 import { errorText, useToast } from '../app/ToastContext';
 import { isJobConflictError } from '../lib/jobs';
+import { ApiError } from '../lib/errors';
 import { fetchAllShares } from '../lib/queries';
 import { throwIfAborted } from '../lib/http';
 import { clearDirCache } from '../lib/dirCache';
@@ -28,8 +29,21 @@ type TrashSortKey = 'name' | 'deleted_at';
 
 const ICON_PRESETS = ['📁', '📘', '📗', '📙', '🗂️', '📌', '⭐', '🧭', '💼', '🧪', '🎨', '🏷️'];
 
-/** 按当前 path 每层最多拉 3 层；更深且有子项的笔记本继续按自身 path 逐级加载。 */
-async function fetchTrashTree(rootPath: string, options?: ApiOptions): Promise<TrashPage> {
+function isRelatedDir(dirPath: string, rootPath: string): boolean {
+  return (
+    dirPath === rootPath ||
+    dirPath.startsWith(`${rootPath}/`) ||
+    rootPath.startsWith(`${dirPath}/`)
+  );
+}
+
+/**
+ * 拉取本笔记本的回收站条目：从回收站根每层最多拉 3 层，更深且有子项的目录按自身 path 逐级加载，
+ * 最后过滤出该笔记本路径下的条目。
+ * 不直接请求 GET /trash?path=<本笔记本>：回收站里没有该路径时后端按契约返回
+ * 404 TRASH_PATH_NOT_FOUND（不返回空数组顶替），而管理页空回收站应展示空态。
+ */
+export async function fetchTrashTree(rootPath: string, options?: ApiOptions): Promise<TrashPage> {
   const collected = new Map<string, TrashItem>();
   const visited = new Set<string>();
   let total = 0;
@@ -38,13 +52,21 @@ async function fetchTrashTree(rootPath: string, options?: ApiOptions): Promise<T
     if (visited.has(path)) return;
     throwIfAborted(options?.signal);
     visited.add(path);
-    const page = await api.getTrash({ path, depth: 3 }, options);
+    let page: TrashPage;
+    try {
+      page = await api.getTrash({ path: path || undefined, depth: 3 }, options);
+    } catch (error) {
+      // 展开子目录期间条目被恢复/彻底删除，该子树已不存在；跳过继续展开其他目录。
+      if (path && error instanceof ApiError && error.status === 404) return;
+      throw error;
+    }
     total = Math.max(total, page.total);
     for (const item of page.items) {
       collected.set(`${item.type}:${item.path}`, item);
     }
     const deeperDirs = page.items.filter((item) => {
       if (item.type !== 'dir' || !item.has_children) return false;
+      if (rootPath && !isRelatedDir(item.path, rootPath)) return false;
       const relative = path ? item.path.slice(path.length + 1) : item.path;
       return relative.split('/').filter(Boolean).length >= 3;
     });
@@ -53,8 +75,10 @@ async function fetchTrashTree(rootPath: string, options?: ApiOptions): Promise<T
     }
   }
 
-  await visit(rootPath);
-  return { items: [...collected.values()], total };
+  await visit('');
+  const prefix = rootPath ? `${rootPath}/` : '';
+  const items = [...collected.values()].filter((item) => !prefix || item.path.startsWith(prefix));
+  return { items, total };
 }
 
 export function NotebookManagePage() {
