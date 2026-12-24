@@ -11,6 +11,7 @@ import { downloadUrl, formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import { fetchAllIncomingShares } from '../../lib/queries';
 import { warmNoteOpen } from '../../lib/notePrefetch';
+import { syncNoteCachesAfterDelete } from '../../lib/noteCache';
 import { storageGet, storageSet } from '../../lib/storage';
 import type { DirItem, NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -267,12 +268,7 @@ export function NoteListPane({
     setDeleteBusy(true);
     try {
       await api.deleteNote(deleteTarget.note_id);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['notes'] }),
-        queryClient.invalidateQueries({ queryKey: ['dirs'] }),
-        queryClient.invalidateQueries({ queryKey: ['trash'] }),
-        queryClient.invalidateQueries({ queryKey: ['graph'] }),
-      ]);
+      syncNoteCachesAfterDelete(queryClient, deleteTarget.note_id);
       toast(t('笔记已移入回收站'));
       if (activeNoteId === deleteTarget.note_id) {
         const query = new URLSearchParams();

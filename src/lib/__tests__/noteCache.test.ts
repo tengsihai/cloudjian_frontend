@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-import { snippetFromContent, syncNoteCachesAfterSave, type SavedNoteSnapshot } from '../noteCache';
+import {
+  snippetFromContent,
+  syncNoteCachesAfterDelete,
+  syncNoteCachesAfterSave,
+  type SavedNoteSnapshot,
+} from '../noteCache';
 import type { DirItem, GraphData, NotePage, NoteSummary } from '../types';
 
 function summary(noteId: string, overrides: Partial<NoteSummary> = {}): NoteSummary {
@@ -263,6 +268,41 @@ describe('syncNoteCachesAfterSave', () => {
 
     const data = client.getQueryData<{ items: DirItem[] }>(key);
     expect(data?.items.map((item) => item.note_id)).toEqual(['n1', 'n2']);
+  });
+});
+
+describe('syncNoteCachesAfterDelete', () => {
+  it('removes the deleted note from list caches and drops its detail cache immediately', () => {
+    const { client, paneQueryKey } = setupClient();
+    client.setQueryData(['note', 'n1'], { note_id: 'n1', title: '旧标题', content: '正文' });
+    client.setQueryData(['note', 'n2'], { note_id: 'n2', title: '其他笔记', content: '正文' });
+
+    syncNoteCachesAfterDelete(client, 'n1');
+
+    const pane = client.getQueryData<{ pages: NotePage[] }>(paneQueryKey);
+    expect(pane?.pages[0].items.map((item) => item.note_id)).toEqual(['n2']);
+    const recent = client.getQueryData<NotePage>(['notes', 'home', 'recent']);
+    expect(recent?.items.map((item) => item.note_id)).toEqual(['n2']);
+    expect(client.getQueryData(['note', 'n1'])).toBeUndefined();
+    expect(client.getQueryData(['note', 'n2'])).toBeDefined();
+  });
+
+  it('marks related caches stale without blocking on refetches', () => {
+    const { client } = setupClient();
+    syncNoteCachesAfterDelete(client, 'n1');
+
+    const dirsQueries = client.getQueryCache().findAll({ queryKey: ['dirs'] });
+    expect(dirsQueries.length).toBeGreaterThan(0);
+    expect(dirsQueries.every((query) => query.state.isInvalidated)).toBe(true);
+    const graphQueries = client.getQueryCache().findAll({ queryKey: ['graph'] });
+    expect(graphQueries.length).toBe(1);
+    expect(graphQueries.every((query) => query.state.isInvalidated)).toBe(true);
+  });
+
+  it('handles caches without pages or items gracefully', () => {
+    const client = new QueryClient();
+    client.setQueryData(['notes', 'other'], { ok: true });
+    expect(() => syncNoteCachesAfterDelete(client, 'n1')).not.toThrow();
   });
 });
 

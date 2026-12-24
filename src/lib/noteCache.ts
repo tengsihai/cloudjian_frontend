@@ -224,6 +224,44 @@ function updateGraphData(
   return graphLinksChanged;
 }
 
+function removeNoteFromListData(data: unknown, noteId: string): unknown {
+  if (!isRecord(data)) return data;
+  if (Array.isArray(data.pages)) {
+    let changed = false;
+    const pages = data.pages.map((page) => {
+      if (!isRecord(page) || !Array.isArray(page.items)) return page;
+      const items = (page.items as NoteSummary[]).filter((item) => item.note_id !== noteId);
+      if (items.length === page.items.length) return page;
+      changed = true;
+      return { ...page, items };
+    });
+    return changed ? { ...data, pages } : data;
+  }
+  if (Array.isArray(data.items)) {
+    const items = (data.items as NoteSummary[]).filter((item) => item.note_id !== noteId);
+    return items.length === data.items.length ? data : { ...data, items };
+  }
+  return data;
+}
+
+/**
+ * 删除成功后同步清理缓存：
+ * - 立即从笔记列表移除条目并丢弃详情缓存，避免刷新前仍显示已删除笔记；
+ * - 列表 / 目录 / 回收站 / 图谱在后台刷新，不阻塞弹窗关闭与页面跳转。
+ */
+export function syncNoteCachesAfterDelete(queryClient: QueryClient, noteId: string): void {
+  for (const query of queryClient.getQueryCache().findAll({ queryKey: ['notes'] })) {
+    const data = query.state.data;
+    if (data === undefined) continue;
+    const next = removeNoteFromListData(data, noteId);
+    if (next !== data) queryClient.setQueryData(query.queryKey, next);
+  }
+  queryClient.removeQueries({ queryKey: ['note', noteId] });
+  for (const prefix of [['notes'], ['dirs'], ['trash'], ['graph']] as const) {
+    void queryClient.invalidateQueries({ queryKey: prefix }).catch(() => undefined);
+  }
+}
+
 /**
  * 自动保存成功后增量同步列表 / 目录 / 图谱缓存，避免每次保存都重取全量接口。
  * 返回图谱引用（双链或附件）是否发生变化，调用方只在变化时再刷新图谱。
