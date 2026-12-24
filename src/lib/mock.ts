@@ -1689,8 +1689,8 @@ export const mockApi = {
   ): Promise<{ items: SearchHit[]; has_more: boolean; total_hint: number }> {
     await delay(180);
     const db = loadDb();
-    const needle = q.trim().toLowerCase();
-    if (needle.length < 1) {
+    const needle = q.normalize('NFC').replace(/\u3000/g, ' ').trim().toLowerCase();
+    if (Array.from(needle).length < 2) {
       throw new ApiError(400, '关键词太短', 'SEARCH_QUERY_TOO_SHORT');
     }
     const hits: SearchHit[] = [];
