@@ -8,12 +8,14 @@ import { api } from '../lib/api';
 import { downloadUrl, formatDateTime } from '../lib/format';
 import type { DirItem, ShareItem, TrashItem, TrashPage } from '../lib/types';
 import { usePreferences } from '../app/PreferencesContext';
+import { useAuth } from '../app/AuthContext';
 import { useI18n } from '../app/useI18n';
 import { NOTEBOOK_SCOPE_JOB_TYPES, TRASH_JOB_TYPES, useTaskBusy, useTaskCenter } from '../app/TaskCenter';
 import { errorText, useToast } from '../app/ToastContext';
 import { isJobConflictError } from '../lib/jobs';
 import { fetchAllShares } from '../lib/queries';
 import { throwIfAborted } from '../lib/http';
+import { clearDirCache } from '../lib/dirCache';
 import type { ApiOptions } from '../lib/types';
 import { EmptyState } from '../components/EmptyState';
 import { TaskBusyOverlay, TaskInlineProgress } from '../components/TaskBusyOverlay';
@@ -21,7 +23,7 @@ import { ConfirmDialog } from '../components/Overlays';
 import { ShareDrawer } from '../features/note/ShareDrawer';
 import { NotebookStatsPanel } from '../features/notebook/NotebookStatsPanel';
 
-type Tab = 'info' | 'stats' | 'share' | 'export' | 'trash';
+type Tab = 'info' | 'stats' | 'share' | 'export' | 'trash' | 'delete';
 type TrashSortKey = 'name' | 'deleted_at';
 
 const ICON_PRESETS = ['📁', '📘', '📗', '📙', '🗂️', '📌', '⭐', '🧭', '💼', '🧪', '🎨', '🏷️'];
@@ -60,6 +62,8 @@ export function NotebookManagePage() {
   const navigate = useNavigate();
   const { t } = useI18n();
   const { uiLang } = usePreferences();
+  const { session } = useAuth();
+  const userUuid = session?.user.user_uuid ?? 'anonymous';
   const { toast } = useToast();
   const { jobs, track } = useTaskCenter();
   const queryClient = useQueryClient();
@@ -90,6 +94,9 @@ export function NotebookManagePage() {
   const [saving, setSaving] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [exportConfirming, setExportConfirming] = useState(false);
+  const [deleteConfirming, setDeleteConfirming] = useState(false);
+  const [deleteTyped, setDeleteTyped] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [leaveConfirming, setLeaveConfirming] = useState(false);
 
   useEffect(() => {
@@ -173,6 +180,7 @@ export function NotebookManagePage() {
   }
 
   function refreshAll() {
+    clearDirCache(userUuid);
     void queryClient.invalidateQueries({ queryKey: ['dirs'] });
     void queryClient.invalidateQueries({ queryKey: ['notes'] });
     void queryClient.invalidateQueries({ queryKey: ['trash'] });
@@ -271,6 +279,37 @@ export function NotebookManagePage() {
     }
   }
 
+  async function removeNotebook() {
+    if (notebookBusy || deleting) return;
+    setDeleting(true);
+    const oldPath = path;
+    const targetName = name;
+    try {
+      const { job_id } = await api.deleteDir({ path: oldPath });
+      setDeleteConfirming(false);
+      setDeleteTyped('');
+      track(job_id, {
+        type: 'delete_dir',
+        target: targetName,
+        paths: [oldPath],
+        onFinish: (job) => {
+          refreshAll();
+          if (job.status !== 'done') return;
+          navigate('/notes');
+        },
+        retry: async () => {
+          const retried = await api.deleteDir({ path: oldPath });
+          return retried.job_id;
+        },
+      });
+      toast(t('已提交删除任务，进度见任务中心'));
+    } catch (err) {
+      toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function restore(item: TrashItem) {
     if (notebookBusy || trashBusy) return;
     setBusy(true);
@@ -360,6 +399,17 @@ export function NotebookManagePage() {
               <span>{entry.label}</span>
             </button>
           ))}
+        </nav>
+        <p className="manage-section">{t('危险操作')}</p>
+        <nav className="manage-nav">
+          <button
+            type="button"
+            className={`manage-nav-item danger${tab === 'delete' ? ' on' : ''}`}
+            onClick={() => setTab('delete')}
+          >
+            <Trash2 size={15} />
+            <span>{t('删除笔记本')}</span>
+          </button>
         </nav>
       </aside>
 
@@ -458,6 +508,30 @@ export function NotebookManagePage() {
               </Button>
             </div>
             {exportBusy && <TaskInlineProgress job={exportBusy} />}
+          </div>
+        )}
+
+        {tab === 'delete' && (
+          <div className="manage-card">
+            <h2>{t('删除笔记本')}</h2>
+            <p className="caption">
+              {t('删除后无法恢复：笔记本及其中的全部笔记会被永久删除，不会进入回收站。')}
+            </p>
+            <div className="manage-actions">
+              <Button
+                type="button"
+                variant="danger"
+                disabled={deleting || notebookLocked}
+                onClick={() => {
+                  if (notebookLocked) return;
+                  setDeleteTyped('');
+                  setDeleteConfirming(true);
+                }}
+              >
+                <Trash2 size={15} />
+                {deleting ? t('处理中…') : t('删除笔记本')}
+              </Button>
+            </div>
           </div>
         )}
 
@@ -604,6 +678,21 @@ export function NotebookManagePage() {
         onConfirm={() => {
           setExportConfirming(false);
           void exportNotebook();
+        }}
+      />
+      <ConfirmDialog
+        open={deleteConfirming}
+        title={t('删除笔记本')}
+        body={t('「{name}」及其中的全部笔记会被永久删除，不会进入回收站。请输入笔记本名称确认。', { name })}
+        confirmText={t('永久删除')}
+        busy={deleting}
+        requireText={name}
+        typed={deleteTyped}
+        onTyped={setDeleteTyped}
+        onConfirm={() => void removeNotebook()}
+        onClose={() => {
+          setDeleteConfirming(false);
+          setDeleteTyped('');
         }}
       />
     </div>

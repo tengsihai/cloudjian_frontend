@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { Button, Dropdown, Tooltip } from '../ui';
 import type { MenuProps } from '../ui';
-import { ArrowUpDown, ChevronDown, ChevronRight, CloudDownload, Ellipsis, FilePlus, FileText, Settings, Notebook, Pencil, Plus, Share2, Trash2, Inbox, Upload } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, ChevronRight, CloudDownload, Ellipsis, FilePlus, FileText, Settings, Notebook, Pencil, Plus, Share2, Inbox, Upload } from 'lucide-react';
 import { api } from '../lib/api';
 import { MenuLabel } from './MenuLabel';
 import { useAuth } from '../app/AuthContext';
@@ -243,9 +243,6 @@ function MineDirNode({
   const [open, setOpen] = useState(currentDir === item.path || currentDir.startsWith(`${item.path}/`));
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(item.name);
-  const [deleting, setDeleting] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [deleteTyped, setDeleteTyped] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const [exportConfirming, setExportConfirming] = useState(false);
   const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -388,8 +385,6 @@ function MineDirNode({
         disabled: !!notebookBusy || !!exportBusy,
       },
       { key: 'share', icon: <Share2 size={14} />, label: t('分享'), disabled: !!notebookBusy },
-      { type: 'divider' },
-      { key: 'delete', icon: <Trash2 size={14} />, label: t('删除'), danger: true, disabled: !!notebookBusy },
     ],
     onClick: ({ key, domEvent }) => {
       domEvent.stopPropagation();
@@ -406,10 +401,6 @@ function MineDirNode({
       if (key === 'upload-file') uploadInputRef.current?.click();
       if (key === 'rename') startRename();
       if (key === 'share') setShareOpen(true);
-      if (key === 'delete') {
-        setDeleteTyped('');
-        setConfirming(true);
-      }
     },
   };
 
@@ -442,36 +433,6 @@ function MineDirNode({
       }
     } catch (err) {
       toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
-    }
-  }
-
-  async function removeDir() {
-    if (notebookBusy) return;
-    setDeleting(true);
-    const oldPath = item.path;
-    try {
-      const { job_id } = await api.deleteDir({ path: oldPath });
-      setConfirming(false);
-      track(job_id, {
-        type: 'delete_dir',
-        target: item.name,
-        paths: [oldPath],
-        onFinish: (job) => {
-          refreshTree();
-          if (job.status === 'done' && (currentDir === oldPath || currentDir.startsWith(`${oldPath}/`))) {
-            go('/notes');
-          }
-        },
-        retry: async () => {
-          const retried = await api.deleteDir({ path: oldPath });
-          return retried.job_id;
-        },
-      });
-      toast(t('已提交删除任务，进度见任务中心'));
-    } catch (err) {
-      toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
-    } finally {
-      setDeleting(false);
     }
   }
 
@@ -561,21 +522,6 @@ function MineDirNode({
             sortDir={sortDir}
           />
         ))}
-        <ConfirmDialog
-          open={confirming}
-          title={t('删除笔记本')}
-          body={t('「{name}」及其中的全部笔记会被永久删除，不会进入回收站。请输入笔记本名称确认。', { name: item.name })}
-          confirmText={t('永久删除')}
-          busy={deleting}
-          requireText={item.name}
-          typed={deleteTyped}
-          onTyped={setDeleteTyped}
-          onConfirm={() => void removeDir()}
-          onClose={() => {
-            setConfirming(false);
-            setDeleteTyped('');
-          }}
-        />
       <ShareDrawer
         open={shareOpen}
         target={{ type: 'dir', dir: item.path, title: item.name }}

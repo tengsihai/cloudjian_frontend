@@ -138,6 +138,9 @@ const en: Dict = {
   '在「{name}」下新建笔记': 'New note under “{name}”',
   '在当前笔记本新建笔记': 'New note here',
   '删除笔记本': 'Delete notebook',
+  '危险操作': 'Danger zone',
+  '删除后无法恢复：笔记本及其中的全部笔记会被永久删除，不会进入回收站。':
+    'This cannot be undone: the notebook and all its notes will be permanently deleted and will not go to Trash.',
   '笔记本名不能为空，不能含 / 或 \\，也不能以 . 开头':
     'Notebook name cannot be empty, contain / or \\, or start with a dot',
   '已开始重命名笔记本': 'Renaming notebook…',
@@ -424,6 +427,9 @@ const ja: Dict = {
   '在「{name}」下新建笔记': '「{name}」の下にノートを作成',
   '在当前笔记本新建笔记': 'このノートブックにノートを作成',
   '删除笔记本': 'ノートブックを削除',
+  '危险操作': '危険な操作',
+  '删除后无法恢复：笔记本及其中的全部笔记会被永久删除，不会进入回收站。':
+    '削除すると元に戻せません。このノートブックとその中のノートはすべて完全に削除され、ゴミ箱には入りません。',
   '笔记本名不能为空，不能含 / 或 \\，也不能以 . 开头':
     'ノートブック名は空にできず、/ や \\ を含めたり . で始めたりできません',
   '已开始重命名笔记本': 'ノートブックの名前を変更しています…',
