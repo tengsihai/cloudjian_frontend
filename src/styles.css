@@ -3155,6 +3155,19 @@ body.pane-resizing {
   color: var(--accent-ink);
 }
 
+.manage-nav-item.danger {
+  color: var(--danger);
+}
+
+.manage-nav-item.danger:hover {
+  background: var(--danger-soft);
+}
+
+.manage-nav-item.danger.on {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+
 .manage-main {
   overflow: auto;
   padding: 32px 40px 64px;
