@@ -357,7 +357,7 @@ export function AppShell() {
             <TaskCenterTrigger />
             <Tooltip
               title={t('界面语言：{lang}', { lang: LANG_LABEL[uiLang] })}
-              open={langMenuOpen ? false : undefined}
+              disabled={langMenuOpen}
             >
               <span>
                 <Dropdown
@@ -374,7 +374,7 @@ export function AppShell() {
                 </Dropdown>
               </span>
             </Tooltip>
-            <Tooltip title={t('主题')} open={themeMenuOpen ? false : undefined}>
+            <Tooltip title={t('主题')} disabled={themeMenuOpen}>
               <span>
                 <Dropdown
                   menu={themeMenu}
