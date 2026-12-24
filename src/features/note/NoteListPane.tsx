@@ -11,9 +11,10 @@ import { downloadUrl, formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import { fetchAllIncomingShares } from '../../lib/queries';
 import { warmNoteOpen } from '../../lib/notePrefetch';
-import { syncNoteCachesAfterDelete } from '../../lib/noteCache';
+import { startNoteDelete } from '../../lib/noteDeleteSync';
 import { storageGet, storageSet } from '../../lib/storage';
 import type { DirItem, NoteSummary } from '../../lib/types';
+import { usePendingNoteDeleteIds } from '../../app/usePendingNoteDelete';
 import { usePreferences } from '../../app/PreferencesContext';
 import { useI18n } from '../../app/useI18n';
 import { NOTEBOOK_SCOPE_JOB_TYPES, useTaskBusy, useTaskCenter } from '../../app/TaskCenter';
@@ -60,6 +61,7 @@ export function NoteListPane({
   const { toast } = useToast();
   const { track } = useTaskCenter();
   const queryClient = useQueryClient();
+  const pendingDeleteIds = usePendingNoteDeleteIds();
   const busyScope = scope === 'mine' ? dir : '';
   const taskBusy = useTaskBusy({ path: busyScope, types: NOTEBOOK_SCOPE_JOB_TYPES });
   const notebookBusy = scope === 'mine' ? taskBusy : null;
@@ -72,7 +74,6 @@ export function NoteListPane({
   const [renameDraft, setRenameDraft] = useState('');
   const [renameBusy, setRenameBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<NoteSummary | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -164,7 +165,13 @@ export function NoteListPane({
     [sharedDirs.data, dir, shareId],
   );
 
-  const items = scope === 'shared' ? sharedItems : mineItems;
+  const items = useMemo(
+    () =>
+      (scope === 'shared' ? sharedItems : mineItems).filter(
+        (item) => !pendingDeleteIds.has(item.note_id),
+      ),
+    [scope, sharedItems, mineItems, pendingDeleteIds],
+  );
   const listLoading = scope === 'shared' ? sharedDirs.isLoading : notes.isLoading;
   const listError =
     scope === 'shared'
@@ -263,28 +270,20 @@ export function NoteListPane({
     }
   }
 
-  async function removeNote() {
-    if (!deleteTarget || deleteBusy || notebookBusy) return;
-    setDeleteBusy(true);
-    try {
-      await api.deleteNote(deleteTarget.note_id);
-      syncNoteCachesAfterDelete(queryClient, deleteTarget.note_id);
-      toast(t('笔记已移入回收站'));
-      if (activeNoteId === deleteTarget.note_id) {
-        const query = new URLSearchParams();
-        if (scope === 'shared') {
-          if (shareId) query.set('share', shareId);
-          query.set('dir', dir);
-          navigate(`/shared?${query.toString()}`);
-        } else {
-          navigate(`/notes?dir=${encodeURIComponent(dir)}`);
-        }
+  function removeNote() {
+    if (!deleteTarget || notebookBusy) return;
+    const noteId = deleteTarget.note_id;
+    startNoteDelete(queryClient, noteId);
+    setDeleteTarget(null);
+    if (activeNoteId === noteId) {
+      const query = new URLSearchParams();
+      if (scope === 'shared') {
+        if (shareId) query.set('share', shareId);
+        query.set('dir', dir);
+        navigate(`/shared?${query.toString()}`);
+      } else {
+        navigate(`/notes?dir=${encodeURIComponent(dir)}`);
       }
-      setDeleteTarget(null);
-    } catch (err) {
-      toast(t('删除失败：{msg}', { msg: errorText(err) }), 'error');
-    } finally {
-      setDeleteBusy(false);
     }
   }
 
@@ -724,8 +723,7 @@ export function NoteListPane({
           title: deleteTarget?.title || t('无标题文档'),
         })}
         confirmText={t('删除')}
-        busy={deleteBusy}
-        onConfirm={() => void removeNote()}
+        onConfirm={removeNote}
         onClose={() => setDeleteTarget(null)}
       />
     </div>

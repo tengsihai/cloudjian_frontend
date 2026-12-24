@@ -244,20 +244,62 @@ function removeNoteFromListData(data: unknown, noteId: string): unknown {
   return data;
 }
 
+function removeNoteFromDirListData(data: unknown, noteId: string): unknown {
+  if (!isRecord(data) || !Array.isArray(data.items)) return data;
+  const items = data.items as Array<Record<string, unknown>>;
+  const next = items.filter((item) => !(item.type === 'note' && item.note_id === noteId));
+  return next.length === items.length ? data : { ...data, items: next };
+}
+
+function removeNoteFromGraphData(queryClient: QueryClient, noteId: string): void {
+  for (const query of queryClient.getQueryCache().findAll({ queryKey: ['graph'] })) {
+    const data = query.state.data;
+    if (!isRecord(data) || !Array.isArray(data.notes)) continue;
+    const graph = data as unknown as GraphData;
+    const notes = graph.notes.filter((note) => note.note_id !== noteId);
+    if (notes.length === graph.notes.length) continue;
+    queryClient.setQueryData(query.queryKey, { ...graph, notes });
+  }
+}
+
 /**
- * 删除成功后同步清理缓存：
- * - 立即从笔记列表移除条目并丢弃详情缓存，避免刷新前仍显示已删除笔记；
- * - 列表 / 目录 / 回收站 / 图谱在后台刷新，不阻塞弹窗关闭与页面跳转。
+ * 本地乐观删除：立即从列表 / 目录 / 图谱移除条目并丢弃详情缓存。
+ * 不在这里刷新查询，避免后台同步完成前重新拉回仍处于 active 的笔记。
  */
-export function syncNoteCachesAfterDelete(queryClient: QueryClient, noteId: string): void {
+export function applyNoteDeleteLocally(queryClient: QueryClient, noteId: string): void {
   for (const query of queryClient.getQueryCache().findAll({ queryKey: ['notes'] })) {
     const data = query.state.data;
     if (data === undefined) continue;
     const next = removeNoteFromListData(data, noteId);
     if (next !== data) queryClient.setQueryData(query.queryKey, next);
   }
+  for (const query of queryClient.getQueryCache().findAll({ queryKey: ['dirs'] })) {
+    const data = query.state.data;
+    if (data === undefined) continue;
+    const next = removeNoteFromDirListData(data, noteId);
+    if (next !== data) queryClient.setQueryData(query.queryKey, next);
+  }
+  removeNoteFromGraphData(queryClient, noteId);
   queryClient.removeQueries({ queryKey: ['note', noteId] });
+}
+
+/**
+ * 后台删除同步成功后清理缓存并刷新关联查询。
+ * 列表 / 目录 / 回收站 / 图谱在后台刷新，不阻塞提示与页面切换。
+ */
+export function syncNoteCachesAfterDelete(queryClient: QueryClient, noteId: string): void {
+  applyNoteDeleteLocally(queryClient, noteId);
   for (const prefix of [['notes'], ['dirs'], ['trash'], ['graph']] as const) {
+    void queryClient.invalidateQueries({ queryKey: prefix }).catch(() => undefined);
+  }
+}
+
+/** 后台删除遇到不可重试失败：重新拉取服务端数据，恢复被乐观移除的笔记。 */
+export function invalidateNoteCachesAfterDeleteFailure(
+  queryClient: QueryClient,
+  noteId: string,
+): void {
+  for (const prefix of [['notes'], ['dirs'], ['trash'], ['graph'], ['note', noteId]] as const) {
     void queryClient.invalidateQueries({ queryKey: prefix }).catch(() => undefined);
   }
 }

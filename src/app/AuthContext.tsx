@@ -128,6 +128,11 @@ export function useAuth() {
   return value;
 }
 
+/** 允许在无 AuthProvider 的独立组件测试中读取会话（仅用于纯展示辅助 hook）。 */
+export function useOptionalAuth() {
+  return useContext(AuthContext);
+}
+
 export function RequireAuth() {
   const { session } = useAuth();
   const location = useLocation();

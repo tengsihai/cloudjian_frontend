@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { api } from '../lib/api';
 import { canNavigate, onNewNote, onNewNotebook, setNavGuard } from '../lib/events';
 import { useAuth } from '../app/AuthContext';
+import { usePendingNoteDeleteIds } from '../app/usePendingNoteDelete';
 import { errorText, useToast } from '../app/ToastContext';
 import { useI18n } from '../app/useI18n';
 import { Modal } from '../components/Overlays';
@@ -35,6 +36,7 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
   const { t } = useI18n();
   const { session } = useAuth();
   const userUuid = session?.user.user_uuid ?? '';
+  const pendingDeleteIds = usePendingNoteDeleteIds();
   const noteId = params.noteId ?? null;
   // 本地新笔记首次保存后 URL 从 local-* 换成真实 id：沿用原来的 key 保持编辑器实例，
   // 避免重挂载导致正在输入的内容丢失或焦点被抢回标题。
@@ -102,6 +104,16 @@ export function NotesPage({ scope }: { scope: 'mine' | 'shared' }) {
     const suffix = query.toString();
     navigate(`/${scope === 'mine' ? 'notes' : 'shared'}${suffix ? `?${suffix}` : ''}`);
   }
+
+  // 刷新或重新打开页面时若停留在待同步删除的笔记直链上，直接回到列表并让后台继续同步。
+  useEffect(() => {
+    if (!noteId || isLocalNoteId(noteId) || !pendingDeleteIds.has(noteId)) return;
+    const query = new URLSearchParams();
+    if (scope === 'shared' && shareId) query.set('share', shareId);
+    if (dir) query.set('dir', dir);
+    const suffix = query.toString();
+    navigate(`/${scope === 'mine' ? 'notes' : 'shared'}${suffix ? `?${suffix}` : ''}`);
+  }, [noteId, dir, shareId, scope, pendingDeleteIds, navigate]);
 
   const createNotebook = useMutation({
     mutationFn: (input: { name: string; path: string }) => api.createDir(input),
