@@ -10,6 +10,7 @@ import { canNavigate, requestNewNote } from '../../lib/events';
 import { downloadUrl, formatDateTime } from '../../lib/format';
 import { baseName } from '../../lib/paths';
 import { fetchAllIncomingShares } from '../../lib/queries';
+import { warmNoteOpen } from '../../lib/notePrefetch';
 import { storageGet, storageSet } from '../../lib/storage';
 import type { DirItem, NoteSummary } from '../../lib/types';
 import { usePreferences } from '../../app/PreferencesContext';
@@ -570,6 +571,15 @@ export function NoteListPane({
                 selecting ? ' selecting' : ''
               }${selecting && selectedIds.includes(item.note_id) ? ' selected' : ''}`}
               onClick={() => (selecting ? toggleSelected(item.note_id) : open(item.note_id))}
+              onPointerEnter={() => {
+                if (!selecting) warmNoteOpen(queryClient, item.note_id);
+              }}
+              onPointerDown={() => {
+                if (!selecting) warmNoteOpen(queryClient, item.note_id);
+              }}
+              onFocus={() => {
+                if (!selecting) warmNoteOpen(queryClient, item.note_id);
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
