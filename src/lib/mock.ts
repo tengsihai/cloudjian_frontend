@@ -2070,8 +2070,8 @@ export const mockApi = {
     _options?: ApiOptions,
   ): Promise<{
     upload_url: string;
-    method: 'PUT';
-    headers: Record<string, string>;
+    method: 'POST';
+    fields: Record<string, string>;
     key: string;
     asset_id: string;
     expires_in: number;
@@ -2083,8 +2083,8 @@ export const mockApi = {
     const safeName = input.filename.replace(/[\\/:*?"<>|]/g, '-').slice(0, 120) || 'image';
     return {
       upload_url: `mock://upload/${assetId}`,
-      method: 'PUT',
-      headers: { 'Content-Type': input.content_type },
+      method: 'POST',
+      fields: {},
       key: `${db.me.user_uuid}/${input.note_id}/${assetId}/${safeName}`,
       asset_id: assetId,
       expires_in: 300,
@@ -2277,8 +2277,8 @@ export const mockApi = {
     file_id: string;
     key: string;
     upload_url: string;
-    method: 'PUT';
-    headers: Record<string, string>;
+    method: 'POST';
+    fields: Record<string, string>;
     expires_in: number;
     expires_at: number;
   }> {
@@ -2288,8 +2288,8 @@ export const mockApi = {
       file_id,
       key: `mock/${file_id}/${input.filename}`,
       upload_url: 'mock://upload',
-      method: 'PUT',
-      headers: { 'Content-Type': input.content_type },
+      method: 'POST',
+      fields: {},
       expires_in: 300,
       expires_at: Date.now() + 300_000,
     };
