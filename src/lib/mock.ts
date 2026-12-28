@@ -5,6 +5,13 @@ import { fileIdsInContent } from './embeds';
 import { storageRead, storageSet } from './storage';
 import type {
   AccessLogItem,
+  ApiKeyCreateInput,
+  ApiKeyCreated,
+  ApiKeyExpiresIn,
+  ApiKeyItem,
+  ApiKeyListResult,
+  ApiKeyScope,
+  ApiKeyUpdateInput,
   ApiOptions,
   AssetItem,
   AdminUser,
@@ -90,6 +97,8 @@ interface MockDb {
   jobs: Job[];
   /** 笔记访问记录（安全设置页展示）。 */
   accessLogs: AccessLogItem[];
+  /** MCP API Key（个人设置展示；mock 不保存明文）。 */
+  apiKeys?: ApiKeyItem[];
 }
 
 interface MockAsset {
@@ -505,6 +514,7 @@ function hydrateDb(db: MockDb): MockDb {
     note.public_expires_at ??= null;
   }
   if (!db.accessLogs?.length) db.accessLogs = defaultAccessLogs();
+  db.apiKeys ??= [];
   db.profile.nickname ??= null;
   db.profileVersion ??= 1;
   for (const asset of Object.values(db.assets ?? {})) {
@@ -566,6 +576,58 @@ function mockUlid() {
     out += ULID_ALPHABET[Math.floor(Math.random() * ULID_ALPHABET.length)];
   }
   return out;
+}
+
+const API_KEY_EXPIRY_DAYS: Record<Exclude<ApiKeyExpiresIn, 'never'>, number> = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+  '180d': 180,
+  '365d': 365,
+};
+
+function mockApiKeyId() {
+  let out = '';
+  for (let i = 0; i < 16; i += 1) out += Math.floor(Math.random() * 16).toString(16);
+  return out;
+}
+
+function mockApiKeySecret() {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  let out = '';
+  for (let i = 0; i < 32; i += 1) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return out;
+}
+
+function validateMockApiKeyName(value: unknown): string {
+  if (typeof value !== 'string') throw new ApiError(400, 'API Key 设置不合法', 'API_KEY_FIELD_INVALID');
+  const name = value.trim();
+  // eslint-disable-next-line no-control-regex
+  if (!name || name.length > 64 || /[\u0000-\u001f\u007f]/.test(name)) {
+    throw new ApiError(400, 'API Key 设置不合法', 'API_KEY_FIELD_INVALID');
+  }
+  return name;
+}
+
+function validateMockApiKeyScopes(value: unknown): ApiKeyScope[] {
+  if (Array.isArray(value) && value.length === 1 && value[0] === 'read') return ['read'];
+  if (Array.isArray(value) && value.length === 2 && value[0] === 'read' && value[1] === 'write') {
+    return ['read', 'write'];
+  }
+  throw new ApiError(400, 'API Key 设置不合法', 'API_KEY_FIELD_INVALID');
+}
+
+function validateMockApiKeyExpiresIn(value: unknown): ApiKeyExpiresIn {
+  if (value === 'never' || (typeof value === 'string' && value in API_KEY_EXPIRY_DAYS)) {
+    return value as ApiKeyExpiresIn;
+  }
+  throw new ApiError(400, 'API Key 设置不合法', 'API_KEY_FIELD_INVALID');
+}
+
+function mockApiKeyExpiresAt(expiresIn: ApiKeyExpiresIn, now: number, current: number | null): number | null {
+  if (expiresIn === 'never') return null;
+  const base = current !== null && current > now ? current : now;
+  return base + API_KEY_EXPIRY_DAYS[expiresIn] * DAY;
 }
 
 const MOCK_CDN_BASE = 'https://cdn.cloudjian.mock';
@@ -1536,6 +1598,73 @@ export const mockApi = {
       current: { ip, location: regionOfIp(ip) },
       items: [...(db.accessLogs ?? [])].sort((a, b) => b.accessed_at - a.accessed_at),
     };
+  },
+
+  async listApiKeys(_options?: ApiOptions): Promise<ApiKeyListResult> {
+    await delay(140);
+    const db = loadDb();
+    return {
+      items: [...(db.apiKeys ?? [])].sort((a, b) => b.created_at - a.created_at),
+    };
+  },
+
+  async createApiKey(input: ApiKeyCreateInput): Promise<ApiKeyCreated> {
+    await delay(200);
+    const db = loadDb();
+    const name = validateMockApiKeyName(input.name);
+    const scopes = validateMockApiKeyScopes(input.scopes);
+    const expiresIn = validateMockApiKeyExpiresIn(input.expires_in);
+    db.apiKeys ??= [];
+    if (db.apiKeys.length >= 20) {
+      throw new ApiError(409, 'API Key 数量已达上限', 'API_KEY_LIMIT_EXCEEDED');
+    }
+    const now = Date.now();
+    const keyId = mockApiKeyId();
+    const secret = mockApiKeySecret();
+    const item: ApiKeyItem = {
+      key_id: keyId,
+      name,
+      prefix: `cjmcp_${keyId.slice(0, 8)}`,
+      scopes,
+      created_at: now,
+      expires_at: mockApiKeyExpiresAt(expiresIn, now, null),
+      last_used_at: null,
+    };
+    db.apiKeys.push(item);
+    saveDb(db);
+    return { ...item, key: `cjmcp_${keyId}_${secret}` };
+  },
+
+  async updateApiKey(keyId: string, patch: ApiKeyUpdateInput): Promise<ApiKeyItem> {
+    await delay(180);
+    const db = loadDb();
+    const index = (db.apiKeys ?? []).findIndex((item) => item.key_id === keyId);
+    if (index < 0) throw new ApiError(404, 'API Key 不存在', 'API_KEY_NOT_FOUND');
+    const next = { ...db.apiKeys![index] };
+    let changed = false;
+    if (patch.name !== undefined) {
+      next.name = validateMockApiKeyName(patch.name);
+      changed = true;
+    }
+    if (patch.expires_in !== undefined) {
+      const expiresIn = validateMockApiKeyExpiresIn(patch.expires_in);
+      next.expires_at = mockApiKeyExpiresAt(expiresIn, Date.now(), next.expires_at);
+      changed = true;
+    }
+    if (!changed) throw new ApiError(400, 'API Key 设置不合法', 'API_KEY_FIELD_INVALID');
+    db.apiKeys![index] = next;
+    saveDb(db);
+    return next;
+  },
+
+  async deleteApiKey(keyId: string): Promise<{ key_id: string; revoked: boolean }> {
+    await delay(160);
+    const db = loadDb();
+    const index = (db.apiKeys ?? []).findIndex((item) => item.key_id === keyId);
+    if (index < 0) throw new ApiError(404, 'API Key 不存在', 'API_KEY_NOT_FOUND');
+    db.apiKeys!.splice(index, 1);
+    saveDb(db);
+    return { key_id: keyId, revoked: true };
   },
 
   async setShareLink(

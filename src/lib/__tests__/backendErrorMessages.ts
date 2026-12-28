@@ -1,6 +1,6 @@
 /**
- * cloudjian_backend 的全部业务错误文案快照（const.ERRORS 的 87 条唯一文案 + src/ 中
- * 字面量 ApiError 文案，去重后共 93 条）。i18n 字典必须逐字覆盖这里的每一条，
+ * cloudjian_backend 的全部业务错误文案快照（const.ERRORS 的 94 条唯一文案 + src/ 中
+ * 字面量 ApiError 文案，去重后共 100 条）。i18n 字典必须逐字覆盖这里的每一条，
  * 否则 errorText()/localize() 会回退中文。
  *
  * 来源：cloudjian_backend/layers/cloudjian-common/python/cloudjian_common/const.py 的 ERRORS
@@ -8,6 +8,12 @@
  * 后端新增或修改错误文案时同步更新本清单与 i18n.ts 的 en/ja 翻译。
  */
 export const BACKEND_ERROR_MESSAGES: readonly string[] = [
+  'API Key 不存在',
+  'API Key 权限不足',
+  'API Key 无效',
+  'API Key 已过期',
+  'API Key 设置不合法',
+  'API Key 数量已达上限',
   '下载链接已过期',
   '不支持的图片类型',
   '不能停用最后一个管理员',
@@ -81,6 +87,7 @@ export const BACKEND_ERROR_MESSAGES: readonly string[] = [
   '笔记不存在或已删除',
   '笔记已在该笔记本中',
   '笔记已被他人修改，请处理冲突后再保存',
+  '笔记已被修改，请重新读取后再保存',
   '笔记已被删除，无法继续操作',
   '笔记本不存在',
   '笔记本不支持嵌套',

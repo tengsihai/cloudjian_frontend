@@ -194,6 +194,45 @@ export interface AccessLogItem {
   location: string;
 }
 
+/** MCP API Key 的权限范围：read 只读；["read", "write"] 表示读写。 */
+export type ApiKeyScope = 'read' | 'write';
+/** API Key 有效期枚举。 */
+export type ApiKeyExpiresIn = '7d' | '30d' | '90d' | '180d' | '365d' | 'never';
+
+/** 个人设置里的 API Key 列表项（不含明文 Key 与哈希）。 */
+export interface ApiKeyItem {
+  key_id: string;
+  name: string;
+  /** 展示前缀 cjmcp_<key_id 前 8 位>，仅用于辨认，不可用于鉴权。 */
+  prefix: string;
+  scopes: ApiKeyScope[];
+  created_at: number;
+  /** null 表示永不过期。 */
+  expires_at: number | null;
+  /** null 表示从未使用。 */
+  last_used_at: number | null;
+}
+
+/** 创建 API Key 的响应：key 为明文 cjmcp_<key_id>_<secret>，只在本次响应返回一次。 */
+export interface ApiKeyCreated extends ApiKeyItem {
+  key: string;
+}
+
+export interface ApiKeyListResult {
+  items: ApiKeyItem[];
+}
+
+export interface ApiKeyCreateInput {
+  name: string;
+  scopes: ApiKeyScope[];
+  expires_in: ApiKeyExpiresIn;
+}
+
+export interface ApiKeyUpdateInput {
+  name?: string;
+  expires_in?: ApiKeyExpiresIn;
+}
+
 export interface JobError {
   code?: string;
   message?: string;

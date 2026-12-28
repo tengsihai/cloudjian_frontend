@@ -2,6 +2,11 @@ import { fetchWithTimeout, request, UPLOAD_TIMEOUT_MS } from './http';
 import { localizeVars } from './i18n';
 import type {
   AdminUser,
+  ApiKeyCreateInput,
+  ApiKeyCreated,
+  ApiKeyItem,
+  ApiKeyListResult,
+  ApiKeyUpdateInput,
   ApiOptions,
   AssetItem,
   DirItem,
@@ -292,6 +297,35 @@ export const realApi = {
       current: { ip: string; location: string };
       items: Array<{ log_id: string; app: string; accessed_at: number; ip: string; location: string }>;
     }>('GET', '/profile/access-logs', { signal: options?.signal });
+    return res.data;
+  },
+
+  async listApiKeys(options?: ApiOptions): Promise<ApiKeyListResult> {
+    const res = await request<ApiKeyListResult>('GET', '/profile/api-keys', {
+      signal: options?.signal,
+    });
+    return res.data;
+  },
+
+  async createApiKey(input: ApiKeyCreateInput): Promise<ApiKeyCreated> {
+    const res = await request<ApiKeyCreated>('POST', '/profile/api-keys', { body: input });
+    return res.data;
+  },
+
+  async updateApiKey(keyId: string, patch: ApiKeyUpdateInput): Promise<ApiKeyItem> {
+    const res = await request<ApiKeyItem>(
+      'PATCH',
+      `/profile/api-keys/${encodeURIComponent(keyId)}`,
+      { body: patch },
+    );
+    return res.data;
+  },
+
+  async deleteApiKey(keyId: string): Promise<{ key_id: string; revoked: boolean }> {
+    const res = await request<{ key_id: string; revoked: boolean }>(
+      'DELETE',
+      `/profile/api-keys/${encodeURIComponent(keyId)}`,
+    );
     return res.data;
   },
 

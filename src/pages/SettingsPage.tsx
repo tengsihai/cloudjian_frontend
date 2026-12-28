@@ -1,25 +1,38 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useBlocker, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, SelectField, Table, Tooltip } from '../ui';
 import { Input } from 'vitrea-ui/form';
 import type { TableColumnsType } from '../ui';
-import { Settings, LockKeyhole, CircleHelp, Type } from 'lucide-react';
+import { Settings, LockKeyhole, CircleHelp, Type, KeyRound } from 'lucide-react';
 import { api } from '../lib/api';
 import { ApiError } from '../lib/errors';
 import { formatDateTime } from '../lib/format';
-import type { AccessLogItem, EditorMode, ListSort, Profile, Theme, UiLang } from '../lib/types';
+import type {
+  AccessLogItem,
+  ApiKeyCreateInput,
+  ApiKeyCreated,
+  ApiKeyExpiresIn,
+  ApiKeyItem,
+  ApiKeyScope,
+  ApiKeyUpdateInput,
+  EditorMode,
+  ListSort,
+  Profile,
+  Theme,
+  UiLang,
+} from '../lib/types';
 import { useAuth } from '../app/AuthContext';
 import { usePreferences } from '../app/PreferencesContext';
 import { useI18n } from '../app/useI18n';
 import { errorText, useToast } from '../app/ToastContext';
 import { fileToAvatar } from '../lib/avatar';
 import { getSession } from '../lib/auth';
-import { ConfirmDialog } from '../components/Overlays';
+import { ConfirmDialog, Modal } from '../components/Overlays';
 import { PasswordRules } from '../components/PasswordRules';
 import { evaluatePasswordRules, passwordPolicyOk } from '../lib/passwordRules';
 
-type Tab = 'general' | 'editor' | 'security';
+type Tab = 'general' | 'editor' | 'security' | 'mcp';
 
 const LANG_OPTIONS: Array<{ value: UiLang; label: string }> = [
   { value: 'zh-CN', label: '中文' },
@@ -203,6 +216,10 @@ export function SettingsPage() {
             <LockKeyhole size={16} />
             <span>{t('安全设置')}</span>
           </button>
+          <button type="button" className={tab === 'mcp' ? 'on' : ''} onClick={() => setTab('mcp')}>
+            <KeyRound size={16} />
+            <span>{t('MCP 接入')}</span>
+          </button>
         </nav>
 
         <div className="settings-pane">
@@ -360,6 +377,8 @@ export function SettingsPage() {
               }}
             />
           )}
+
+          {tab === 'mcp' && <McpSettings />}
         </div>
       </div>
 
@@ -581,3 +600,395 @@ function PasswordForm({ onDone }: { onDone: () => Promise<void> | void }) {
   );
 }
 
+
+
+/** 个人设置 · MCP 接入：API Key 列表、创建（明文仅显示一次）、编辑 / 续期与撤销。 */
+function McpSettings() {
+  const { t } = useI18n();
+  const { uiLang } = usePreferences();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const keys = useQuery({
+    queryKey: ['api-keys'],
+    queryFn: ({ signal }) => api.listApiKeys({ signal }),
+  });
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createName, setCreateName] = useState('');
+  const [createScope, setCreateScope] = useState<'read' | 'write'>('read');
+  const [createExpiresIn, setCreateExpiresIn] = useState<ApiKeyExpiresIn>('90d');
+  const [creating, setCreating] = useState(false);
+  const [createdKey, setCreatedKey] = useState<ApiKeyCreated | null>(null);
+
+  const [editTarget, setEditTarget] = useState<ApiKeyItem | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editExpiresIn, setEditExpiresIn] = useState<'' | ApiKeyExpiresIn>('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [revokeTarget, setRevokeTarget] = useState<ApiKeyItem | null>(null);
+  const [revoking, setRevoking] = useState(false);
+
+  const expiryOptions: Array<{ value: ApiKeyExpiresIn; label: string }> = [
+    { value: '7d', label: t('7 天') },
+    { value: '30d', label: t('30 天') },
+    { value: '90d', label: t('90 天') },
+    { value: '180d', label: t('180 天') },
+    { value: '365d', label: t('365 天') },
+    { value: 'never', label: t('永不过期') },
+  ];
+
+  function openCreate() {
+    setCreateName('');
+    setCreateScope('read');
+    setCreateExpiresIn('90d');
+    setCreateOpen(true);
+  }
+
+  async function submitCreate() {
+    const name = createName.trim();
+    if (!name || creating) return;
+    setCreating(true);
+    try {
+      const input: ApiKeyCreateInput = {
+        name,
+        scopes: createScope === 'write' ? ['read', 'write'] : ['read'],
+        expires_in: createExpiresIn,
+      };
+      const created = await api.createApiKey(input);
+      setCreateOpen(false);
+      setCreatedKey(created);
+      void queryClient.invalidateQueries({ queryKey: ['api-keys'] });
+    } catch (err) {
+      toast(t('创建失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function copyKey() {
+    if (!createdKey) return;
+    try {
+      await navigator.clipboard.writeText(createdKey.key);
+      toast(t('API Key 已复制'));
+    } catch {
+      toast(t('复制失败，请手动选择 Key'), 'error');
+    }
+  }
+
+  function openEdit(item: ApiKeyItem) {
+    setEditTarget(item);
+    setEditName(item.name);
+    setEditExpiresIn('');
+  }
+
+  const editDirty =
+    !!editTarget &&
+    !!editName.trim() &&
+    (editName.trim() !== editTarget.name || editExpiresIn !== '');
+
+  async function submitEdit() {
+    if (!editTarget || !editDirty || savingEdit) return;
+    const patch: ApiKeyUpdateInput = {};
+    if (editName.trim() !== editTarget.name) patch.name = editName.trim();
+    if (editExpiresIn !== '') patch.expires_in = editExpiresIn;
+    if (!patch.name && !patch.expires_in) return;
+    setSavingEdit(true);
+    try {
+      await api.updateApiKey(editTarget.key_id, patch);
+      setEditTarget(null);
+      toast(t('API Key 已更新'));
+      void queryClient.invalidateQueries({ queryKey: ['api-keys'] });
+    } catch (err) {
+      toast(t('修改失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function confirmRevoke() {
+    if (!revokeTarget || revoking) return;
+    setRevoking(true);
+    try {
+      await api.deleteApiKey(revokeTarget.key_id);
+      setRevokeTarget(null);
+      toast(t('API Key 已撤销'));
+      void queryClient.invalidateQueries({ queryKey: ['api-keys'] });
+    } catch (err) {
+      toast(t('撤销失败：{msg}', { msg: errorText(err) }), 'error');
+    } finally {
+      setRevoking(false);
+    }
+  }
+
+  const columns: TableColumnsType<ApiKeyItem> = [
+    {
+      title: t('名称'),
+      dataIndex: 'name',
+      render: (_value: string, row: ApiKeyItem) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span>{row.name}</span>
+          <span className="caption" style={{ fontFamily: 'var(--mono)' }}>{row.prefix}</span>
+        </div>
+      ),
+    },
+    {
+      title: t('权限'),
+      dataIndex: 'scopes',
+      width: 72,
+      render: (_value: ApiKeyScope[], row: ApiKeyItem) => (
+        <span>{row.scopes.includes('write') ? t('读写') : t('只读')}</span>
+      ),
+    },
+    {
+      title: t('到期时间'),
+      dataIndex: 'expires_at',
+      width: 150,
+      render: (value: number | null) => (
+        <span className="caption">{value === null ? t('永不过期') : formatDateTime(value, uiLang)}</span>
+      ),
+    },
+    {
+      title: t('最近使用'),
+      dataIndex: 'last_used_at',
+      width: 150,
+      render: (value: number | null) => (
+        <span className="caption">{value === null ? t('从未使用') : formatDateTime(value, uiLang)}</span>
+      ),
+    },
+    {
+      title: t('操作'),
+      width: 108,
+      render: (_value: unknown, row: ApiKeyItem) => (
+        <div style={{ display: 'flex', gap: 4 }}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => openEdit(row)}>{t('编辑')}</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setRevokeTarget(row)}>{t('撤销')}</Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <section className="settings-group">
+        <h2>{t('MCP 接入')}</h2>
+        <div className="card">
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="card-title" style={{ marginBottom: 4 }}>{t('API Key')}</div>
+              <p className="caption" style={{ lineHeight: 1.7 }}>
+                {t('创建 API Key 后，Claude Code、Cursor 等支持远程 MCP 的 Agent 可通过 POST /mcp 访问你的笔记。明文 Key 仅在创建时显示一次，请立即保存。')}
+              </p>
+            </div>
+            <Button type="button" variant="primary" onClick={openCreate}>{t('新建 API Key')}</Button>
+          </div>
+          {keys.isError ? (
+            <p className="caption" style={{ color: 'var(--danger)' }}>{errorText(keys.error)}</p>
+          ) : (
+            <Table
+              rowKey="key_id"
+              columns={columns}
+              dataSource={keys.data?.items ?? []}
+              loading={keys.isLoading}
+              pagination={false}
+              size="middle"
+              locale={{ emptyText: t('还没有 API Key') }}
+            />
+          )}
+          <p className="caption" style={{ marginTop: 12, lineHeight: 1.7 }}>
+            {t('只读 Key 只能列出、搜索和读取笔记；读写 Key 还可以新建与更新笔记。每个用户最多创建 20 个 Key，每个 Key 每 60 秒最多 120 次请求。')}
+          </p>
+        </div>
+      </section>
+
+      <Modal
+        open={createOpen}
+        title={t('新建 API Key')}
+        onClose={() => {
+          if (!creating) setCreateOpen(false);
+        }}
+        dismissible={!creating}
+        footer={
+          <>
+            <Button type="button" variant="secondary" disabled={creating} onClick={() => setCreateOpen(false)}>
+              {t('取消')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={!createName.trim() || creating}
+              onClick={() => void submitCreate()}
+            >
+              {creating ? t('创建中…') : t('创建')}
+            </Button>
+          </>
+        }
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitCreate();
+          }}
+          style={{ display: 'grid', gap: 14 }}
+        >
+          <div>
+            <label className="label" htmlFor="mcp-key-name">{t('名称')}</label>
+            <Input
+              id="mcp-key-name"
+              className="w-full"
+              value={createName}
+              maxLength={64}
+              placeholder={t('例如：Claude Code')}
+              onChange={(event) => setCreateName(event.target.value)}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="mcp-key-scope">{t('权限')}</label>
+            <SelectField
+              id="mcp-key-scope"
+              className="lq-field w-full"
+              value={createScope}
+              onChange={(event) => setCreateScope(event.target.value as 'read' | 'write')}
+            >
+              <option value="read">{t('只读')}</option>
+              <option value="write">{t('读写')}</option>
+            </SelectField>
+            <p className="caption" style={{ marginTop: 5 }}>
+              {t('只读：仅可列出、搜索、读取笔记；读写：还可新建与更新笔记。')}
+            </p>
+          </div>
+          <div>
+            <label className="label" htmlFor="mcp-key-expiry">{t('有效期')}</label>
+            <SelectField
+              id="mcp-key-expiry"
+              className="lq-field w-full"
+              value={createExpiresIn}
+              onChange={(event) => setCreateExpiresIn(event.target.value as ApiKeyExpiresIn)}
+            >
+              {expiryOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </SelectField>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={!!createdKey}
+        title={t('API Key 已创建')}
+        width={520}
+        onClose={() => setCreatedKey(null)}
+        footer={
+          <Button type="button" variant="primary" onClick={() => setCreatedKey(null)}>
+            {t('我已保存')}
+          </Button>
+        }
+      >
+        {createdKey && (
+          <div style={{ display: 'grid', gap: 12 }}>
+            <p className="caption" style={{ lineHeight: 1.7, color: 'var(--danger)' }}>
+              {t('此 Key 仅显示一次，请立即复制保存；关闭后无法再次查看。')}
+            </p>
+            <div
+              style={{
+                padding: '10px 12px',
+                border: '1px solid var(--subtle)',
+                borderRadius: 'var(--r-sm)',
+                background: 'var(--base)',
+                fontFamily: 'var(--mono)',
+                fontSize: 13,
+                wordBreak: 'break-all',
+              }}
+            >
+              {createdKey.key}
+            </div>
+            <div>
+              <Button type="button" variant="secondary" onClick={() => void copyKey()}>
+                {t('复制 API Key')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={!!editTarget}
+        title={t('编辑 API Key')}
+        onClose={() => {
+          if (!savingEdit) setEditTarget(null);
+        }}
+        dismissible={!savingEdit}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={savingEdit}
+              onClick={() => setEditTarget(null)}
+            >
+              {t('取消')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={!editDirty || savingEdit}
+              onClick={() => void submitEdit()}
+            >
+              {savingEdit ? t('保存中…') : t('保存')}
+            </Button>
+          </>
+        }
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitEdit();
+          }}
+          style={{ display: 'grid', gap: 14 }}
+        >
+          <div>
+            <label className="label" htmlFor="mcp-key-edit-name">{t('名称')}</label>
+            <Input
+              id="mcp-key-edit-name"
+              className="w-full"
+              value={editName}
+              maxLength={64}
+              onChange={(event) => setEditName(event.target.value)}
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="mcp-key-edit-expiry">{t('有效期')}</label>
+            <SelectField
+              id="mcp-key-edit-expiry"
+              className="lq-field w-full"
+              value={editExpiresIn}
+              onChange={(event) => setEditExpiresIn(event.target.value as '' | ApiKeyExpiresIn)}
+            >
+              <option value="">{t('保持不变')}</option>
+              {expiryOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </SelectField>
+            <p className="caption" style={{ marginTop: 5 }}>
+              {t('修改有效期会按当前到期时间续期；已过期或永不过期的 Key 从当前时间起算。')}
+            </p>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!revokeTarget}
+        title={t('撤销 API Key')}
+        body={t('撤销「{name}」后，使用该 Key 的 Agent 将立即无法访问你的笔记，且无法恢复。', {
+          name: revokeTarget?.name ?? '',
+        })}
+        confirmText={t('撤销')}
+        busy={revoking}
+        onConfirm={() => void confirmRevoke()}
+        onClose={() => {
+          if (!revoking) setRevokeTarget(null);
+        }}
+      />
+    </>
+  );
+}
