@@ -752,3 +752,59 @@ describe('NoteEditor preview image actions', () => {
     expect(screen.getByRole('button', { name: '拖拽调整大小' })).toBeTruthy();
   });
 });
+
+describe('NoteEditor preview task checkboxes', () => {
+  async function findTaskCheckboxes() {
+    return waitFor(() => {
+      const inputs = Array.from(
+        document.querySelectorAll<HTMLInputElement>('.md-preview input.md-task-checkbox'),
+      );
+      if (inputs.length === 0) throw new Error('preview task checkboxes not rendered');
+      return inputs;
+    });
+  }
+
+  it('toggles a task item from preview mode and saves the updated content', async () => {
+    h.api.getNote.mockResolvedValue(makeNote({ content: '- [ ] 待办\n- [x] 已完成' }));
+    renderEditor();
+    const [first] = await findTaskCheckboxes();
+    expect(first.disabled).toBe(false);
+
+    fireEvent.click(first);
+
+    await waitFor(() => {
+      const inputs = Array.from(
+        document.querySelectorAll<HTMLInputElement>('.md-preview input.md-task-checkbox'),
+      );
+      expect(inputs[0]?.checked).toBe(true);
+    });
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    await waitFor(() =>
+      expect(h.api.saveNote).toHaveBeenCalledWith('n-1', {
+        title: '原标题',
+        content: '- [x] 待办\n- [x] 已完成',
+        tags: [],
+        etag: '"v1"',
+      }),
+    );
+  });
+
+  it('toggles task items in split preview and syncs the source editor', async () => {
+    h.api.getNote.mockResolvedValue(makeNote({ content: '- [ ] 父项\n  - [x] 子项' }));
+    renderEditor();
+    const editor = await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '分屏' }));
+    const inputs = await findTaskCheckboxes();
+
+    fireEvent.click(inputs[1]);
+
+    await waitFor(() => expect(editor.value).toBe('- [ ] 父项\n  - [ ] 子项'));
+  });
+
+  it('keeps task checkboxes disabled for read-only shares', async () => {
+    h.api.getNote.mockResolvedValue(makeNote({ level: 'read', content: '- [ ] 待办' }));
+    renderEditor();
+    const [checkbox] = await findTaskCheckboxes();
+    expect(checkbox.disabled).toBe(true);
+  });
+});

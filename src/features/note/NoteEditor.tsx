@@ -28,6 +28,7 @@ import { formatDateTime, downloadBlob, downloadUrl, titleFromMarkdown } from '..
 import { clampImageWidth, parseImageSrc, replaceImageWidthInMarkdown, rewriteImageMarkdownWidth } from '../../lib/imageSize';
 import { extractOutlineHeadings, renderMarkdown, type OutlineHeading } from '../../lib/markdown';
 import { patchPreviewHtml } from '../../lib/previewPatch';
+import { toggleTaskListItem } from '../../lib/taskList';
 import { syncNoteCachesAfterSave } from '../../lib/noteCache';
 import { isPendingNoteDelete } from '../../lib/noteDeleteQueue';
 import { startNoteDelete } from '../../lib/noteDeleteSync';
@@ -467,8 +468,11 @@ export function NoteEditor({
   }, [outlinePinned, outlineHeadings.length]);
 
   const previewHtml = useMemo(
-    () => (showPreviewHtml ? renderMarkdown(previewText || t('_还没有内容_')) : ''),
-    [showPreviewHtml, previewText, t],
+    () =>
+      showPreviewHtml
+        ? renderMarkdown(previewText || t('_还没有内容_'), { interactiveTasks: canEdit })
+        : '',
+    [showPreviewHtml, previewText, canEdit, t],
   );
 
   // 分屏 / 预览的 HTML 增量打补丁：只替换真正变化的节点，避免每次刷新重建整块预览造成闪屏。
@@ -816,6 +820,22 @@ export function NoteEditor({
     setContent(value);
     setDirty(true);
   }, []);
+
+  // 预览 / 分屏右侧点击任务复选框：按渲染顺序定位正文对应任务行，只改写 `[ ]` ↔ `[x]`。
+  function togglePreviewTask(input: HTMLInputElement) {
+    if (!canEdit) return;
+    const container = previewRef.current;
+    if (!container) return;
+    const checkboxes = Array.from(container.querySelectorAll<HTMLInputElement>('li input.md-task-checkbox'));
+    const index = checkboxes.indexOf(input);
+    if (index < 0) return;
+    const next = toggleTaskListItem(content, index, input.checked);
+    if (next === null) return;
+    lastEditRef.current = Date.now();
+    setContent(next);
+    setDirty(true);
+    if (mode === 'split') setPreviewSource(next);
+  }
 
   async function refetchServer() {
     const fresh = await api.getNote(noteId);
@@ -1800,7 +1820,16 @@ export function NoteEditor({
                 <div
                   ref={previewRef}
                   onClick={(event) => {
-                    const link = (event.target as HTMLElement).closest<HTMLElement>('[data-wiki-target]');
+                    const target = event.target as HTMLElement;
+                    if (
+                      target instanceof HTMLInputElement &&
+                      target.classList.contains('md-task-checkbox') &&
+                      target.closest('li')
+                    ) {
+                      togglePreviewTask(target);
+                      return;
+                    }
+                    const link = target.closest<HTMLElement>('[data-wiki-target]');
                     if (!link) return;
                     event.preventDefault();
                     openWikiLinkRef.current(link.dataset.wikiTarget ?? '');

@@ -223,3 +223,19 @@ describe('Nested list rendering', () => {
     expect(fence).not.toContain('<ol>');
   });
 });
+
+describe('Task list rendering', () => {
+  it('renders disabled task checkboxes by default', () => {
+    const html = renderMarkdown('- [ ] a\n- [x] b');
+    expect(html).toContain('class="md-task-checkbox"');
+    expect(html.match(/disabled=""/g)).toHaveLength(2);
+    expect(html.match(/checked=""/g)).toHaveLength(1);
+  });
+
+  it('renders clickable task checkboxes when interactive tasks are enabled', () => {
+    const html = renderMarkdown('- [ ] a\n- [x] b', { interactiveTasks: true });
+    expect(html).toContain('class="md-task-checkbox"');
+    expect(html).not.toContain('disabled');
+    expect(html.match(/checked=""/g)).toHaveLength(1);
+  });
+});
