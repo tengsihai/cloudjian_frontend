@@ -1735,7 +1735,8 @@ body.pane-resizing {
 
 /* 提示块：GitHub Alerts 风格，预览 / 分屏 / 公开分享页与所见即所得共用配色。 */
 .md-callout,
-.cm-lp-callout {
+.cm-lp-callout,
+.callout-menu-icon {
   --callout-note: #0969da;
   --callout-tip: #1a7f37;
   --callout-important: #8250df;
@@ -1744,12 +1745,38 @@ body.pane-resizing {
 }
 
 .dark .md-callout,
-.dark .cm-lp-callout {
+.dark .cm-lp-callout,
+.dark .callout-menu-icon {
   --callout-note: #2f81f7;
   --callout-tip: #3fb950;
   --callout-important: #a371f7;
   --callout-warning: #d29922;
   --callout-caution: #f85149;
+}
+
+.callout-menu-icon {
+  display: block;
+  flex: none;
+}
+
+.callout-menu-icon-note {
+  color: var(--callout-note);
+}
+
+.callout-menu-icon-tip {
+  color: var(--callout-tip);
+}
+
+.callout-menu-icon-important {
+  color: var(--callout-important);
+}
+
+.callout-menu-icon-warning {
+  color: var(--callout-warning);
+}
+
+.callout-menu-icon-caution {
+  color: var(--callout-caution);
 }
 
 .md-callout-note,

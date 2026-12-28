@@ -94,3 +94,24 @@ describe('EditorToolbar highlight colors and sup/sub', () => {
     expect(subView.state.sliceDoc(subSelection.from, subSelection.to)).toBe('文本');
   });
 });
+
+describe('EditorToolbar callout menu', () => {
+  it('offers five callout types and inserts a selected placeholder', () => {
+    const view = setup('');
+    fireEvent.click(screen.getByRole('button', { name: '提示块' }));
+    const items = screen.getAllByRole('menuitem');
+    expect(items).toHaveLength(5);
+    expect(items.map((item) => item.textContent)).toEqual(['说明', '提示', '重要', '警告', '注意']);
+    fireEvent.click(screen.getByRole('menuitem', { name: '警告' }));
+    expect(view.state.doc.toString()).toBe('> [!WARNING]\n> 提示内容\n');
+    const { from, to } = view.state.selection.main;
+    expect(view.state.sliceDoc(from, to)).toBe('提示内容');
+  });
+
+  it('wraps selected lines as the callout body', () => {
+    const view = setup('第一行\n第二行');
+    fireEvent.click(screen.getByRole('button', { name: '提示块' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '提示' }));
+    expect(view.state.doc.toString()).toBe('> [!TIP]\n> 第一行\n> 第二行');
+  });
+});
