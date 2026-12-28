@@ -2,8 +2,9 @@ import { useState, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Subscript, Superscript, Table, Underline, Video, WandSparkles, Waypoints, Workflow } from 'lucide-react';
-import { formatMarkdownDocument, insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
+import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MessageSquareText, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Subscript, Superscript, Table, Underline, Video, WandSparkles, Waypoints, Workflow } from 'lucide-react';
+import { formatMarkdownDocument, insertCallout, insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
+import { CALLOUT_TYPES, calloutIconPath, type CalloutType } from '../../lib/callouts';
 import { MERMAID_TEMPLATES } from '../../lib/mermaidTemplates';
 import { MARK_COLORS, type MarkColor } from '../../lib/markdown';
 import type { EmbedKind } from '../../lib/embeds';
@@ -35,6 +36,29 @@ const HEADING_OPTIONS = [
   { level: 5, label: '五级标题', icon: <Heading5 size={14} /> },
   { level: 6, label: '六级标题', icon: <Heading6 size={14} /> },
 ];
+
+const CALLOUT_LABELS: Record<CalloutType, string> = {
+  note: '说明',
+  tip: '提示',
+  important: '重要',
+  warning: '警告',
+  caution: '注意',
+};
+
+function CalloutMenuIcon({ type }: { type: CalloutType }) {
+  return (
+    <svg
+      className={`callout-menu-icon callout-menu-icon-${type}`}
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d={calloutIconPath(type)} />
+    </svg>
+  );
+}
 
 const DIAGRAM_ICONS: Record<string, ReactNode> = {
   flowchart: <Workflow size={14} />,
@@ -104,6 +128,7 @@ export function EditorToolbar({
   const { t } = useI18n();
   const [markOpen, setMarkOpen] = useState(false);
   const [headingOpen, setHeadingOpen] = useState(false);
+  const [calloutOpen, setCalloutOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   const [diagramOpen, setDiagramOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
@@ -147,6 +172,8 @@ export function EditorToolbar({
     // 标题按钮使用 H1–H6 下拉菜单，action 仅用于保持按钮数组形状一致。
     { key: 'heading', title: t('标题级别'), icon: <Heading size={15} />, action: () => {} },
     { key: 'quote', title: t('引用'), icon: <Quote size={15} />, action: run((view) => toggleLinePrefix(view, '> ')) },
+    // 提示块按钮使用类型下拉菜单，action 仅用于保持按钮数组形状一致。
+    { key: 'callout', title: t('提示块'), icon: <MessageSquareText size={15} />, action: () => {} },
     { key: 'sep2', separator: true },
     {
       key: 'ul',
@@ -295,6 +322,49 @@ export function EditorToolbar({
                     onMouseDown={(event) => event.preventDefault()}
                   >
                     <Heading size={15} />
+                  </Button>
+                </Dropdown>
+              </span>
+            </Tooltip>
+          );
+        }
+        if (button.key === 'callout') {
+          return (
+            <Tooltip
+              key="callout"
+              title={button.title}
+              mouseEnterDelay={0.4}
+              side="bottom"
+              open={calloutOpen ? false : undefined}
+            >
+              <span>
+                <Dropdown
+                  open={calloutOpen}
+                  onOpenChange={setCalloutOpen}
+                  placement="bottomLeft"
+                  menu={{
+                    items: CALLOUT_TYPES.map((type) => ({
+                      key: type,
+                      label: t(CALLOUT_LABELS[type]),
+                      icon: <CalloutMenuIcon type={type} />,
+                    })),
+                    onClick: ({ key }) => {
+                      const view = getView();
+                      setCalloutOpen(false);
+                      if (!view) return;
+                      insertCallout(view, key as CalloutType, t('提示内容'));
+                    },
+                  }}
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="!h-6 !w-6 !p-0"
+                    aria-label={button.title}
+                    onMouseDown={(event) => event.preventDefault()}
+                  >
+                    <MessageSquareText size={15} />
                   </Button>
                 </Dropdown>
               </span>

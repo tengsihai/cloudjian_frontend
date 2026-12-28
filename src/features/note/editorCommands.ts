@@ -1,5 +1,6 @@
 import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import type { CalloutType } from '../../lib/callouts';
 import { mermaidTemplateBlock } from '../../lib/mermaidTemplates';
 import { formatMarkdownWithMeta } from '../../lib/markdownFormat';
 
@@ -112,6 +113,50 @@ export function insertBlock(view: EditorView, block: string) {
   view.dispatch({
     changes: { from, to, insert: content },
     selection: { anchor: from + content.length },
+  });
+  view.focus();
+}
+
+/**
+ * 提示块：无选区在光标处插入 `> [!TYPE]` 与占位文本并选中占位；
+ * 有选区把选中文本逐行加 `> ` 前缀作为提示块正文，前后按块级元素补空行隔离。
+ */
+export function insertCallout(view: EditorView, type: CalloutType, placeholder = '提示内容') {
+  const header = `> [!${type.toUpperCase()}]`;
+  const { from, to } = view.state.selection.main;
+  const selected = view.state.sliceDoc(from, to);
+  if (selected) {
+    const body = selected.replace(/\n+$/, '');
+    const quoted = body
+      .split('\n')
+      .map((line) => (line ? `> ${line}` : '>'))
+      .join('\n');
+    const block = `${header}\n${quoted}`;
+    const before = from > 0 ? view.state.sliceDoc(from - 1, from) : '';
+    const after = to < view.state.doc.length ? view.state.sliceDoc(to, to + 1) : '';
+    const prefix = before && before !== '\n' ? '\n\n' : '';
+    let suffix = '';
+    if (after) {
+      if (after !== '\n') suffix = '\n\n';
+      else {
+        const next = to + 1 < view.state.doc.length ? view.state.sliceDoc(to + 1, to + 2) : '';
+        suffix = next && next !== '\n' ? '\n' : '';
+      }
+    }
+    view.dispatch({
+      changes: { from, to, insert: `${prefix}${block}${suffix}` },
+      selection: { anchor: from + prefix.length + block.length },
+    });
+    view.focus();
+    return;
+  }
+  const { from: start, to: end, prefix, suffix } = blockPadding(view);
+  const block = `${header}\n> ${placeholder}`;
+  const insert = `${prefix}${block}${suffix}`;
+  const placeholderStart = start + prefix.length + header.length + 3;
+  view.dispatch({
+    changes: { from: start, to: end, insert },
+    selection: { anchor: placeholderStart, head: placeholderStart + placeholder.length },
   });
   view.focus();
 }
