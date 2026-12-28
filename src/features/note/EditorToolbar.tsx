@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { insertEmptyMarkdownTable } from 'codemirror-markdown-tables';
 import { Button, Dropdown, Tooltip } from '../../ui';
-import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Table, Underline, Video, WandSparkles, Waypoints, Workflow } from 'lucide-react';
+import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Subscript, Superscript, Table, Underline, Video, WandSparkles, Waypoints, Workflow } from 'lucide-react';
 import { formatMarkdownDocument, insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
 import { MERMAID_TEMPLATES } from '../../lib/mermaidTemplates';
 import type { EmbedKind } from '../../lib/embeds';
@@ -85,6 +85,7 @@ export function EditorToolbar({
   onEmbed: (kind: EmbedKind) => void;
 }) {
   const { t } = useI18n();
+  const [markOpen, setMarkOpen] = useState(false);
   const [headingOpen, setHeadingOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   const [diagramOpen, setDiagramOpen] = useState(false);
@@ -111,11 +112,19 @@ export function EditorToolbar({
       icon: <Strikethrough size={15} />,
       action: run((view) => wrapInline(view, '~~', '~~', t('文本'))),
     },
+    // 文字高亮使用颜色下拉菜单，action 仅用于保持按钮数组形状一致。
+    { key: 'mark', title: t('文字高亮'), icon: <Highlighter size={15} />, action: () => {} },
     {
-      key: 'mark',
-      title: t('文字高亮'),
-      icon: <Highlighter size={15} />,
-      action: run((view) => wrapInline(view, '==', '==', t('文本'))),
+      key: 'sup',
+      title: t('上标'),
+      icon: <Superscript size={15} />,
+      action: run((view) => wrapInline(view, '<sup>', '</sup>', t('文本'))),
+    },
+    {
+      key: 'sub',
+      title: t('下标'),
+      icon: <Subscript size={15} />,
+      action: run((view) => wrapInline(view, '<sub>', '</sub>', t('文本'))),
     },
     { key: 'sep1', separator: true },
     // 标题按钮使用 H1–H6 下拉菜单，action 仅用于保持按钮数组形状一致。
@@ -184,6 +193,53 @@ export function EditorToolbar({
       {buttons.map((button) => {
         if ('separator' in button && button.separator) {
           return <span key={button.key} className="fmt-sep" aria-hidden="true" />;
+        }
+        if (button.key === 'mark') {
+          return (
+            <Tooltip
+              key="mark"
+              title={button.title}
+              mouseEnterDelay={0.4}
+              side="bottom"
+              open={markOpen ? false : undefined}
+            >
+              <span>
+                <Dropdown
+                  open={markOpen}
+                  onOpenChange={setMarkOpen}
+                  placement="bottomLeft"
+                  menu={{
+                    items: [
+                      { key: 'yellow', label: t('黄色'), icon: <span className="mark-swatch mark-swatch-yellow" aria-hidden="true" /> },
+                      { key: 'green', label: t('绿色'), icon: <span className="mark-swatch mark-swatch-green" aria-hidden="true" /> },
+                      { key: 'blue', label: t('蓝色'), icon: <span className="mark-swatch mark-swatch-blue" aria-hidden="true" /> },
+                      { key: 'purple', label: t('紫色'), icon: <span className="mark-swatch mark-swatch-purple" aria-hidden="true" /> },
+                      { key: 'red', label: t('红色'), icon: <span className="mark-swatch mark-swatch-red" aria-hidden="true" /> },
+                    ],
+                    onClick: ({ key }) => {
+                      const view = getView();
+                      setMarkOpen(false);
+                      if (!view) return;
+                      const placeholder = t('文本');
+                      if (key === 'yellow') wrapInline(view, '==', '==', placeholder);
+                      else wrapInline(view, `=={${key}}`, '==', placeholder);
+                    },
+                  }}
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="!h-6 !w-6 !p-0"
+                    aria-label={button.title}
+                    onMouseDown={(event) => event.preventDefault()}
+                  >
+                    <Highlighter size={15} />
+                  </Button>
+                </Dropdown>
+              </span>
+            </Tooltip>
+          );
         }
         if (button.key === 'heading') {
           return (

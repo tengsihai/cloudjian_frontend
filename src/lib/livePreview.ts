@@ -1514,6 +1514,31 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
 
     // 单行强调
     if (/[*~_`=]/.test(text)) {
+    // 彩色文字高亮：=={color}文字==；先于普通 ==文字== 处理并占用范围，避免被按默认黄色解析。
+    const coloredHighlight = /==(?!=)\{(yellow|green|blue|purple|red)\}((?:\\.|[^=\n])+?)==(?!==)/g;
+    while ((match = coloredHighlight.exec(text))) {
+      const start = line.from + match.index;
+      const end = start + match[0].length;
+      if (
+        overlaps(claimedInline, start, end) ||
+        overlaps(multiClaims, start, end) ||
+        cursorIn(start, end)
+      ) {
+        continue;
+      }
+      const color = match[1];
+      const openEnd = start + color.length + 4;
+      const contentEnd = end - 2;
+      if (contentEnd <= openEnd) continue;
+      addReplace(start, openEnd);
+      addReplace(contentEnd, end);
+      addMark(
+        openEnd,
+        contentEnd,
+        color === 'yellow' ? 'cm-lp-mark' : `cm-lp-mark cm-lp-mark-${color}`,
+      );
+      claim(start, end);
+    }
     const patterns: Array<{ regex: RegExp; mark: string; excludeBefore?: string }> = [
       { regex: /\*\*\*([^*\n]+)\*\*\*/g, mark: 'cm-lp-strong cm-lp-em' },
       { regex: /\*\*([^*\n]+)\*\*/g, mark: 'cm-lp-strong' },
