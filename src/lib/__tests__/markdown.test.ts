@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  normalizeListIndent,
   renderMarkdown,
   sanitizeEmbedHtml,
   sanitizeInlineHtml,
@@ -180,5 +181,45 @@ describe('Colored highlight and sup/sub', () => {
     expect(renderMarkdown('H<sub>2</sub>O')).toContain('H<sub>2</sub>O');
     expect(renderMarkdown('x<sup>2</sup>')).toContain('x<sup>2</sup>');
     expect(sanitizeInlineHtml('<sup>2</sup><sub>3</sub>')).toBe('<sup>2</sup><sub>3</sub>');
+  });
+});
+
+describe('Nested list rendering', () => {
+  it('normalizes sub-item indentation to the parent content column', () => {
+    expect(normalizeListIndent('1. a\n  1. b\n2. c\n')).toBe('1. a\n   1. b\n2. c\n');
+    expect(normalizeListIndent('10. a\n   1. b\n')).toBe('10. a\n    1. b\n');
+    expect(normalizeListIndent('1. a\n   1. b\n')).toBe('1. a\n   1. b\n');
+    expect(normalizeListIndent('```\n1. a\n  1. b\n```\n')).toBe('```\n1. a\n  1. b\n```\n');
+  });
+
+  it('renders ordered sub-items indented by two spaces as a nested list', () => {
+    const html = renderMarkdown(
+      '1. Node.js\n  1. Express\n  2. Koa\n  3. Sails\n2. Go\n3. Java\n',
+    );
+    expect(html).toMatch(
+      /<ol>\s*<li>Node\.js<ol>\s*<li>Express<\/li>\s*<li>Koa<\/li>\s*<li>Sails<\/li>\s*<\/ol>\s*<\/li>\s*<li>Go<\/li>\s*<li>Java<\/li>\s*<\/ol>/,
+    );
+  });
+
+  it('supports deeper nesting and mixed ordered / unordered lists', () => {
+    const deep = renderMarkdown('1. a\n  1. b\n    1. c\n');
+    expect(deep).toContain('<li>a<ol>');
+    expect(deep).toContain('<li>b<ol>');
+    expect(deep).toContain('<li>c</li>');
+
+    const mixed = renderMarkdown('1. A\n  - B\n    - C\n2. D\n');
+    expect(mixed).toContain('<li>A<ul>');
+    expect(mixed).toContain('<li>B<ul>');
+    expect(mixed).toContain('<li>D</li>');
+  });
+
+  it('keeps same-indent items as siblings and leaves fenced code untouched', () => {
+    const siblings = renderMarkdown('1. a\n2. b\n');
+    expect(siblings).not.toContain('<li>a<ol>');
+    expect(siblings.match(/<li>/g)).toHaveLength(2);
+
+    const fence = renderMarkdown('```\n1. a\n  1. b\n```\n');
+    expect(fence).toContain('1. a\n  1. b');
+    expect(fence).not.toContain('<ol>');
   });
 });

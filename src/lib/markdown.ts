@@ -836,8 +836,70 @@ export function sanitizeInlineHtml(html: string) {
   });
 }
 
+const FENCE_OPEN_RE = /^[ \t]*(`{3,}|~{3,})/;
+const FENCE_CLOSE_RE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
+const THEMATIC_BREAK_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}$/;
+
+function leadingSpaces(line: string) {
+  return /^ */.exec(line)?.[0].length ?? 0;
+}
+
+/**
+ * 嵌套列表缩进归一化：GFM 要求子列表缩进到父项内容列（`1. ` 后需 3 个空格），
+ * 但编辑器里 2 空格缩进更常见；渲染前把「比父项缩进更深但未到父项内容列」的列表项
+ * 补齐到父项内容列，使预览 / 分屏 / 公开分享页与所见即所得的缩进层级一致。
+ * 与父项同缩进的条目保持同级；围栏代码块内不处理。
+ */
+export function normalizeListIndent(source: string) {
+  const lines = source.split('\n');
+  const result: string[] = [];
+  const stack: Array<{ indent: number; contentCol: number }> = [];
+  let fence: { char: string; len: number } | null = null;
+  for (const line of lines) {
+    if (fence) {
+      result.push(line);
+      const close = FENCE_CLOSE_RE.exec(line);
+      if (close && close[1][0] === fence.char && close[1].length >= fence.len) fence = null;
+      continue;
+    }
+    const fenceOpen = FENCE_OPEN_RE.exec(line);
+    if (fenceOpen) {
+      fence = { char: fenceOpen[1][0], len: fenceOpen[1].length };
+      const indent = leadingSpaces(line);
+      while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+      result.push(line);
+      continue;
+    }
+    if (line.trim() === '') {
+      result.push(line);
+      continue;
+    }
+    const indent = leadingSpaces(line);
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    // 顶层缩进 ≥4 空格是缩进代码块，不改写其中的列表样式文本。
+    if (THEMATIC_BREAK_RE.test(line) || (!stack.length && indent >= 4)) {
+      result.push(line);
+      continue;
+    }
+    const item = /^( *)(\d{1,9}[.)]|[-*+])(?:([ \t]+)(.*))?$/.exec(line);
+    if (!item) {
+      result.push(line);
+      continue;
+    }
+    const markerLen = item[2].length;
+    const gapRaw = item[3]?.length ?? 0;
+    const gap = gapRaw >= 1 && gapRaw <= 4 ? gapRaw : 1;
+    const parent = stack[stack.length - 1];
+    const outIndent =
+      parent && indent > parent.indent && indent < parent.contentCol ? parent.contentCol : indent;
+    stack.push({ indent, contentCol: outIndent + markerLen + gap });
+    result.push(outIndent === indent ? line : `${' '.repeat(outIndent)}${line.slice(indent)}`);
+  }
+  return result.join('\n');
+}
+
 export function renderMarkdown(source: string) {
-  const raw = marked.parse(source ?? '', { async: false, renderer: svgRenderer });
+  const raw = marked.parse(normalizeListIndent(source ?? ''), { async: false, renderer: svgRenderer });
   return DOMPurify.sanitize(raw, MARKDOWN_SANITIZE_CONFIG);
 }
 
