@@ -65,8 +65,6 @@ export function NoteListPane({
   const busyScope = scope === 'mine' ? dir : '';
   const taskBusy = useTaskBusy({ path: busyScope, types: NOTEBOOK_SCOPE_JOB_TYPES });
   const notebookBusy = scope === 'mine' ? taskBusy : null;
-  const taskExportBusy = useTaskBusy({ path: busyScope, types: ['export_dir'] });
-  const exportBusy = scope === 'mine' ? taskExportBusy : null;
   const [sortState, setSortState] = useState(readSort);
   const { sort, sortDir } = sortState;
   const [transfer, setTransfer] = useState<{ mode: 'move' | 'copy'; note: NoteSummary } | null>(null);
@@ -74,7 +72,6 @@ export function NoteListPane({
   const [renameDraft, setRenameDraft] = useState('');
   const [renameBusy, setRenameBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<NoteSummary | null>(null);
-  const [exporting, setExporting] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [exportingSelected, setExportingSelected] = useState(false);
@@ -82,7 +79,6 @@ export function NoteListPane({
     | { kind: 'note'; note: NoteSummary }
     | { kind: 'note-pdf'; note: NoteSummary }
     | { kind: 'selected' }
-    | { kind: 'notebook' }
     | null
   >(null);
 
@@ -392,43 +388,6 @@ export function NoteListPane({
     }
   }
 
-  async function exportNotebook() {
-    if (exporting || notebookBusy || exportBusy) return;
-    const dirPath = dir;
-    const targetName = baseName(dirPath) || t('笔记本');
-    setExporting(true);
-    try {
-      const result = await api.createExport({ category_path: dirPath, recursive: true });
-      if (result.job_id) {
-        track(result.job_id, {
-          type: 'export_dir',
-          target: targetName,
-          paths: [dirPath],
-          onFinish: (job) => {
-            if (job.status !== 'done') return;
-            void api
-              .getExport(job.job_id)
-              .then((done) => {
-                if (done.download_url) downloadUrl(done.download_url);
-              })
-              .catch(() => undefined);
-          },
-          retry: async () => {
-            const retried = await api.createExport({ category_path: dirPath, recursive: true });
-            return retried.job_id;
-          },
-        });
-        toast(t('已开始导出笔记本'));
-      } else if (result.download_url) {
-        downloadUrl(result.download_url);
-      }
-    } catch (err) {
-      toast(t('导出失败：{msg}', { msg: errorText(err) }), 'error');
-    } finally {
-      setExporting(false);
-    }
-  }
-
   function confirmExport() {
     const request = exportRequest;
     setExportRequest(null);
@@ -436,7 +395,6 @@ export function NoteListPane({
     if (request.kind === 'note') exportNote(request.note);
     else if (request.kind === 'note-pdf') void exportNotePdf(request.note);
     else if (request.kind === 'selected') void exportSelected();
-    else void exportNotebook();
   }
 
   return (
@@ -475,27 +433,6 @@ export function NoteListPane({
               onClick={() => (selecting ? exitSelecting() : enterSelecting())}
             >
               <SquareCheck size={15} />
-            </IconButton>
-          </Tooltip>
-        )}
-        {scope === 'mine' && (
-          <Tooltip
-            title={
-              notebookBusy
-                ? t('笔记本任务进行中，当前笔记本只读')
-                : exportBusy
-                  ? t('正在导出…')
-                  : t('导出笔记本')
-            }
-          >
-            <IconButton
-              label={t('导出笔记本')}
-              disabled={exporting || selecting || !!notebookBusy || !!exportBusy}
-              onClick={() => {
-                if (!notebookBusy && !exportBusy) setExportRequest({ kind: 'notebook' });
-              }}
-            >
-              <CloudDownload size={15} />
             </IconButton>
           </Tooltip>
         )}
