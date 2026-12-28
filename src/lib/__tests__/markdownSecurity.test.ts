@@ -56,13 +56,13 @@ describe('Markdown sanitization security suite', () => {
 
   it('keeps only allowlisted mark colors and drops unknown values', () => {
     const html = renderMarkdown(
-      '<mark data-mark-color="green">g</mark><mark data-mark-color="pink">p</mark><mark data-mark-color="RED" onclick="alert(1)">r</mark><mark data-mark-color="yellow">y</mark>',
+      '<mark data-mark-color="green">g</mark><mark data-mark-color="silver">p</mark><mark data-mark-color="RED" onclick="alert(1)">r</mark><mark data-mark-color="yellow">y</mark>',
     );
     expect(html).toContain('<mark data-mark-color="green">g</mark>');
     expect(html).toContain('<mark>p</mark>');
     expect(html).toContain('<mark data-mark-color="red">r</mark>');
     expect(html).toContain('<mark>y</mark>');
     expect(html).not.toContain('onclick');
-    expect(html).not.toContain('pink');
+    expect(html).not.toContain('silver');
   });
 });

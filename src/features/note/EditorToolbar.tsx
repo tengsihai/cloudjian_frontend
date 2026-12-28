@@ -5,10 +5,27 @@ import { Button, Dropdown, Tooltip } from '../../ui';
 import { ArrowLeftRight, Blocks, Bold, Cable, ChartColumn, ChartNoAxesColumn, ChartPie, Code, FileChartColumn, FlaskConical, GanttChart, GitBranch, GitFork, Globe, Heading, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Image, Italic, Link, List, ListOrdered, ListTodo, MonitorPlay, Music, Network, Package, Paperclip, Presentation, Quote, Shapes, Sigma, SquareCode, Strikethrough, Subscript, Superscript, Table, Underline, Video, WandSparkles, Waypoints, Workflow } from 'lucide-react';
 import { formatMarkdownDocument, insertChemistryFormula, insertCodeBlock, insertDiagram, insertLink, insertMathFormula, toggleHeading, toggleLinePrefix, toggleTaskList, wrapInline } from './editorCommands';
 import { MERMAID_TEMPLATES } from '../../lib/mermaidTemplates';
+import { MARK_COLORS, type MarkColor } from '../../lib/markdown';
 import type { EmbedKind } from '../../lib/embeds';
 import { useI18n } from '../../app/useI18n';
 
 const TABLE_GRID_MAX = 8;
+
+const MARK_COLOR_LABELS: Record<MarkColor, string> = {
+  yellow: '黄色',
+  green: '绿色',
+  blue: '蓝色',
+  purple: '紫色',
+  red: '红色',
+  orange: '橙色',
+  pink: '粉色',
+  cyan: '青色',
+  teal: '青绿色',
+  lime: '黄绿色',
+  indigo: '靛蓝色',
+  brown: '棕色',
+  gray: '灰色',
+};
 
 const HEADING_OPTIONS = [
   { level: 1, label: '一级标题', icon: <Heading1 size={14} /> },
@@ -209,13 +226,12 @@ export function EditorToolbar({
                   onOpenChange={setMarkOpen}
                   placement="bottomLeft"
                   menu={{
-                    items: [
-                      { key: 'yellow', label: t('黄色'), icon: <span className="mark-swatch mark-swatch-yellow" aria-hidden="true" /> },
-                      { key: 'green', label: t('绿色'), icon: <span className="mark-swatch mark-swatch-green" aria-hidden="true" /> },
-                      { key: 'blue', label: t('蓝色'), icon: <span className="mark-swatch mark-swatch-blue" aria-hidden="true" /> },
-                      { key: 'purple', label: t('紫色'), icon: <span className="mark-swatch mark-swatch-purple" aria-hidden="true" /> },
-                      { key: 'red', label: t('红色'), icon: <span className="mark-swatch mark-swatch-red" aria-hidden="true" /> },
-                    ],
+                    scrollable: true,
+                    items: MARK_COLORS.map((color) => ({
+                      key: color,
+                      label: t(MARK_COLOR_LABELS[color]),
+                      icon: <span className={`mark-swatch mark-swatch-${color}`} aria-hidden="true" />,
+                    })),
                     onClick: ({ key }) => {
                       const view = getView();
                       setMarkOpen(false);

@@ -16,7 +16,7 @@ import { assetIdForUrl, resolveAssetPreview } from './assets';
 import { useRealApi } from './config';
 import { clampImageWidth, parseImageSrc } from './imageSize';
 import { hydrateFileMedia } from './fileMedia';
-import { sanitizeEmbedHtml, sanitizeInlineHtml } from './markdown';
+import { MARK_COLOR_PATTERN, sanitizeEmbedHtml, sanitizeInlineHtml } from './markdown';
 import { CALLOUT_META, calloutIconPath, parseCalloutHeader, type CalloutType } from './callouts';
 import { findEmojiShortcodes } from './emoji';
 import { parseMindMapSource, sanitizeMindMapDoc } from './mindmap';
@@ -1515,7 +1515,10 @@ function buildDecorations(view: EditorView, handlers: LivePreviewHandlers): Deco
     // 单行强调
     if (/[*~_`=]/.test(text)) {
     // 彩色文字高亮：=={color}文字==；先于普通 ==文字== 处理并占用范围，避免被按默认黄色解析。
-    const coloredHighlight = /==(?!=)\{(yellow|green|blue|purple|red)\}((?:\\.|[^=\n])+?)==(?!==)/g;
+    const coloredHighlight = new RegExp(
+      `==(?!=)\\{(${MARK_COLOR_PATTERN})\\}((?:\\\\.|[^=\\n])+?)==(?!==)`,
+      'g',
+    );
     while ((match = coloredHighlight.exec(text))) {
       const start = line.from + match.index;
       const end = start + match[0].length;

@@ -132,8 +132,28 @@ const wikiLink = {
 };
 
 /** 文字高亮可选颜色；`yellow` 为默认色（不输出 data-mark-color）。 */
-export const MARK_COLORS = ['yellow', 'green', 'blue', 'purple', 'red'] as const;
+export const MARK_COLORS = [
+  'yellow',
+  'green',
+  'blue',
+  'purple',
+  'red',
+  'orange',
+  'pink',
+  'cyan',
+  'teal',
+  'lime',
+  'indigo',
+  'brown',
+  'gray',
+] as const;
 export type MarkColor = (typeof MARK_COLORS)[number];
+/** 颜色名正则片段，供预览与所见即所得共用，避免多处维护颜色列表。 */
+export const MARK_COLOR_PATTERN = MARK_COLORS.join('|');
+
+const HIGHLIGHT_MARK_RE = new RegExp(
+  `^==(?!=)(?:\\{(${MARK_COLOR_PATTERN})\\})?((?:\\\\.|[^=\\n])+?)==(?!==)`,
+);
 
 /** 文字高亮 ==文字==（默认黄色）/ =={color}文字==；三连等号（Setext 标题下划线）不匹配。 */
 const highlightMark = {
@@ -143,7 +163,7 @@ const highlightMark = {
     return src.indexOf('==');
   },
   tokenizer(this: TokenizerThis, src: string) {
-    const match = /^==(?!=)(?:\{(yellow|green|blue|purple|red)\})?((?:\\.|[^=\n])+?)==(?!==)/.exec(src);
+    const match = HIGHLIGHT_MARK_RE.exec(src);
     if (!match) return undefined;
     const color = match[1] as MarkColor | undefined;
     return {

@@ -4510,6 +4510,46 @@ input[type="checkbox"] {
 .cm-lp-html mark[data-mark-color="red"] {
   --mark-color: var(--red);
 }
+.cm-lp-mark-orange,
+.md-preview mark[data-mark-color="orange"],
+.cm-lp-html mark[data-mark-color="orange"] {
+  --mark-color: #ff6b00;
+}
+.cm-lp-mark-pink,
+.md-preview mark[data-mark-color="pink"],
+.cm-lp-html mark[data-mark-color="pink"] {
+  --mark-color: #ff69b4;
+}
+.cm-lp-mark-cyan,
+.md-preview mark[data-mark-color="cyan"],
+.cm-lp-html mark[data-mark-color="cyan"] {
+  --mark-color: #00bcd4;
+}
+.cm-lp-mark-teal,
+.md-preview mark[data-mark-color="teal"],
+.cm-lp-html mark[data-mark-color="teal"] {
+  --mark-color: #00a896;
+}
+.cm-lp-mark-lime,
+.md-preview mark[data-mark-color="lime"],
+.cm-lp-html mark[data-mark-color="lime"] {
+  --mark-color: #9acd32;
+}
+.cm-lp-mark-indigo,
+.md-preview mark[data-mark-color="indigo"],
+.cm-lp-html mark[data-mark-color="indigo"] {
+  --mark-color: #5856d6;
+}
+.cm-lp-mark-brown,
+.md-preview mark[data-mark-color="brown"],
+.cm-lp-html mark[data-mark-color="brown"] {
+  --mark-color: #a0522d;
+}
+.cm-lp-mark-gray,
+.md-preview mark[data-mark-color="gray"],
+.cm-lp-html mark[data-mark-color="gray"] {
+  --mark-color: #8e8e93;
+}
 .mark-swatch {
   display: inline-block;
   width: 12px;
@@ -4522,6 +4562,14 @@ input[type="checkbox"] {
 .mark-swatch-blue { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .mark-swatch-purple { background: color-mix(in srgb, var(--purple-text) 55%, transparent); }
 .mark-swatch-red { background: color-mix(in srgb, var(--red) 55%, transparent); }
+.mark-swatch-orange { background: color-mix(in srgb, #ff6b00 55%, transparent); }
+.mark-swatch-pink { background: color-mix(in srgb, #ff69b4 55%, transparent); }
+.mark-swatch-cyan { background: color-mix(in srgb, #00bcd4 55%, transparent); }
+.mark-swatch-teal { background: color-mix(in srgb, #00a896 55%, transparent); }
+.mark-swatch-lime { background: color-mix(in srgb, #9acd32 55%, transparent); }
+.mark-swatch-indigo { background: color-mix(in srgb, #5856d6 55%, transparent); }
+.mark-swatch-brown { background: color-mix(in srgb, #a0522d 55%, transparent); }
+.mark-swatch-gray { background: color-mix(in srgb, #8e8e93 55%, transparent); }
 .cm-lp-code {
   padding: 1px 4px;
   border-radius: 4px;
