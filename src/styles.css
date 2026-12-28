@@ -4487,9 +4487,41 @@ input[type="checkbox"] {
 .cm-lp-html mark {
   border-radius: 3px;
   padding: 0 2px;
-  background: color-mix(in srgb, var(--warning) 30%, transparent);
+  background: color-mix(in srgb, var(--mark-color, var(--warning)) 30%, transparent);
   color: var(--ink-1);
 }
+.cm-lp-mark-green,
+.md-preview mark[data-mark-color="green"],
+.cm-lp-html mark[data-mark-color="green"] {
+  --mark-color: var(--green);
+}
+.cm-lp-mark-blue,
+.md-preview mark[data-mark-color="blue"],
+.cm-lp-html mark[data-mark-color="blue"] {
+  --mark-color: var(--accent);
+}
+.cm-lp-mark-purple,
+.md-preview mark[data-mark-color="purple"],
+.cm-lp-html mark[data-mark-color="purple"] {
+  --mark-color: var(--purple-text);
+}
+.cm-lp-mark-red,
+.md-preview mark[data-mark-color="red"],
+.cm-lp-html mark[data-mark-color="red"] {
+  --mark-color: var(--red);
+}
+.mark-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--ink-3) 25%, transparent);
+}
+.mark-swatch-yellow { background: color-mix(in srgb, var(--warning) 55%, transparent); }
+.mark-swatch-green { background: color-mix(in srgb, var(--green) 55%, transparent); }
+.mark-swatch-blue { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.mark-swatch-purple { background: color-mix(in srgb, var(--purple-text) 55%, transparent); }
+.mark-swatch-red { background: color-mix(in srgb, var(--red) 55%, transparent); }
 .cm-lp-code {
   padding: 1px 4px;
   border-radius: 4px;

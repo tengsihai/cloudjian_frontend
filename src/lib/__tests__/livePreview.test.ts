@@ -266,4 +266,22 @@ describe('livePreview edge cases', () => {
     const doc = `[[${'a'.repeat(301)}]]`;
     expect(initialRanges(doc).filter((range) => range.widget)).toHaveLength(0);
   });
+
+  it('renders colored highlight with per-color marks and default yellow', () => {
+    const marks = (doc: string) =>
+      initialRanges(doc)
+        .filter((range) => range.cls?.includes('cm-lp-mark'))
+        .map((range) => [range.from, range.to, range.cls]);
+    expect(marks('=={green}文字==')).toEqual([[9, 11, 'cm-lp-mark cm-lp-mark-green']]);
+    expect(marks('=={yellow}文字==')).toEqual([[10, 12, 'cm-lp-mark']]);
+    expect(marks('=={pink}文字==')).toEqual([[2, 10, 'cm-lp-mark']]);
+  });
+
+  it('renders inline sup and sub HTML as widgets', () => {
+    const doc = 'H<sub>2</sub>O x<sup>2</sup>';
+    const widgets = initialRanges(doc)
+      .filter((range) => range.widget)
+      .map((range) => doc.slice(range.from, range.to));
+    expect(widgets).toEqual(['<sub>2</sub>', '<sup>2</sup>']);
+  });
 });

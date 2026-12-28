@@ -157,3 +157,28 @@ describe('Embed and style hardening', () => {
     expect(svg).not.toContain('url(');
   });
 });
+
+describe('Colored highlight and sup/sub', () => {
+  it('renders default and colored highlights', () => {
+    expect(renderMarkdown('==文字==')).toContain('<mark>文字</mark>');
+    expect(renderMarkdown('=={yellow}文字==')).toContain('<mark>文字</mark>');
+    expect(renderMarkdown('=={green}文字==')).toContain('<mark data-mark-color="green">文字</mark>');
+    expect(renderMarkdown('=={blue}**粗**==')).toContain(
+      '<mark data-mark-color="blue"><strong>粗</strong></mark>',
+    );
+    expect(renderMarkdown('=={purple}文字==')).toContain(
+      '<mark data-mark-color="purple">文字</mark>',
+    );
+    expect(renderMarkdown('=={red}文字==')).toContain('<mark data-mark-color="red">文字</mark>');
+  });
+
+  it('keeps unknown colors as default yellow highlight text', () => {
+    expect(renderMarkdown('=={pink}文字==')).toContain('<mark>{pink}文字</mark>');
+  });
+
+  it('renders superscript and subscript inline HTML', () => {
+    expect(renderMarkdown('H<sub>2</sub>O')).toContain('H<sub>2</sub>O');
+    expect(renderMarkdown('x<sup>2</sup>')).toContain('x<sup>2</sup>');
+    expect(sanitizeInlineHtml('<sup>2</sup><sub>3</sub>')).toBe('<sup>2</sup><sub>3</sub>');
+  });
+});

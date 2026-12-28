@@ -131,7 +131,11 @@ const wikiLink = {
   },
 };
 
-/** 文字高亮 ==文字==；三连等号（Setext 标题下划线）不匹配。 */
+/** 文字高亮可选颜色；`yellow` 为默认色（不输出 data-mark-color）。 */
+export const MARK_COLORS = ['yellow', 'green', 'blue', 'purple', 'red'] as const;
+export type MarkColor = (typeof MARK_COLORS)[number];
+
+/** 文字高亮 ==文字==（默认黄色）/ =={color}文字==；三连等号（Setext 标题下划线）不匹配。 */
 const highlightMark = {
   name: 'highlightMark',
   level: 'inline' as const,
@@ -139,17 +143,21 @@ const highlightMark = {
     return src.indexOf('==');
   },
   tokenizer(this: TokenizerThis, src: string) {
-    const match = /^==(?!=)((?:\\.|[^=\n])+?)==(?!==)/.exec(src);
+    const match = /^==(?!=)(?:\{(yellow|green|blue|purple|red)\})?((?:\\.|[^=\n])+?)==(?!==)/.exec(src);
     if (!match) return undefined;
+    const color = match[1] as MarkColor | undefined;
     return {
       type: 'highlightMark',
       raw: match[0],
-      text: match[1],
-      tokens: this.lexer.inlineTokens(match[1]),
+      text: match[2],
+      markColor: color && color !== 'yellow' ? color : undefined,
+      tokens: this.lexer.inlineTokens(match[2]),
     };
   },
   renderer(this: RendererThis, token: Tokens.Generic) {
-    return `<mark>${this.parser.parseInline(token.tokens ?? [])}</mark>`;
+    const color = token.markColor as MarkColor | undefined;
+    const attr = color ? ` data-mark-color="${color}"` : '';
+    return `<mark${attr}>${this.parser.parseInline(token.tokens ?? [])}</mark>`;
   },
 };
 
@@ -388,6 +396,8 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'u',
     'del',
     'mark',
+    'sub',
+    'sup',
     'code',
     'pre',
     'blockquote',
@@ -458,6 +468,7 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'data-asset-id',
     'data-asset-src',
     'data-mindmap',
+    'data-mark-color',
     ...EMBED_ATTRS,
     'style',
     'encoding',
@@ -693,6 +704,14 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
       node.removeAttribute('src');
     }
   }
+  if (tag === 'mark') {
+    const color = (node.getAttribute('data-mark-color') ?? '').trim().toLowerCase();
+    if (!color || color === 'yellow' || !(MARK_COLORS as readonly string[]).includes(color)) {
+      node.removeAttribute('data-mark-color');
+    } else if (color !== node.getAttribute('data-mark-color')) {
+      node.setAttribute('data-mark-color', color);
+    }
+  }
   if (sanitizeEmbedNode(node, tag)) return;
   if (!(node instanceof SVGElement)) return;
 
@@ -813,7 +832,7 @@ export function sanitizeInlineHtml(html: string) {
       'a', 'b', 'strong', 'i', 'em', 'u', 's', 'del', 'mark', 'sub', 'sup',
       'kbd', 'code', 'br', 'span', 'small', 'abbr', 'cite', 'q',
     ],
-    ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'class', 'style', 'aria-label'],
+    ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'class', 'style', 'aria-label', 'data-mark-color'],
   });
 }
 
