@@ -1904,6 +1904,7 @@ export function NoteEditor({
         title={lightbox?.alt || t('图片')}
         className="lightbox-modal"
         width="96vw"
+        bare
         onClose={closeLightbox}
       >
         {lightbox && (

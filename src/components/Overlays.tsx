@@ -29,6 +29,8 @@ interface ModalProps {
   dismissible?: boolean;
   /** 允许弹窗忽略来自浮层（下拉菜单、嵌套弹窗）的 outside 交互。 */
   onInteractOutside?: ComponentProps<typeof DialogContent>['onInteractOutside'];
+  /** 全屏内容层（图片灯箱）：隐藏标题栏与正文内边距，标题只保留给屏幕阅读器。 */
+  bare?: boolean;
 }
 
 export function Modal({
@@ -43,7 +45,9 @@ export function Modal({
   onClose,
   dismissible = true,
   onInteractOutside,
+  bare = false,
 }: ModalProps) {
+  const contentClassName = [className, bare ? 'modal-bare' : ''].filter(Boolean).join(' ') || undefined;
   return (
     <Dialog
       open={open}
@@ -56,15 +60,21 @@ export function Modal({
         // "Missing Description or aria-describedby={undefined}" 控制台告警。
         aria-describedby={undefined}
         hasCloseButton={dismissible ? true : undefined}
-        className={className}
+        className={contentClassName}
         data-floating-layer="modal"
         onInteractOutside={onInteractOutside}
         style={{ width, maxWidth: 'calc(100vw - 32px)', zIndex: layer }}
       >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <div className="min-h-0 flex-1 overflow-auto px-6 py-4">{children}</div>
+        {bare ? (
+          <DialogTitle className="sr-only">{title}</DialogTitle>
+        ) : (
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+        )}
+        <div className={bare ? 'modal-bare-body' : 'min-h-0 flex-1 overflow-auto px-6 py-4'}>
+          {children}
+        </div>
         {footer ? <DialogFooter>{footer}</DialogFooter> : null}
       </DialogContent>
     </Dialog>

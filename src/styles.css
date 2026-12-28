@@ -4789,14 +4789,42 @@ input[type="checkbox"] {
   touch-action: none;
 }
 
-/* 全屏看图：铺满视口可用区域，图片按比例尽量放大（小图同样放大，不受正文 #width 限制）。 */
+/* 全屏看图：铺满视口可用区域（约 96vw × 94vh），图片按比例尽量放大（小图同样放大，不受正文 #width 限制）。 */
+.lightbox-modal {
+  display: flex;
+  flex-direction: column;
+  height: 94vh;
+  max-height: 94vh;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: rgba(0, 0, 0, 0.86);
+}
+
+.lightbox-modal::before {
+  content: none;
+}
+
+.modal-bare-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
 
 .image-lightbox-toolbar {
+  position: absolute;
+  top: 12px;
+  right: 56px;
+  z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 4px;
-  margin-bottom: 8px;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.5);
 }
 
 .image-lightbox-toolbar button {
@@ -4807,13 +4835,13 @@ input[type="checkbox"] {
   justify-content: center;
   padding: 0 6px;
   border-radius: 6px;
-  color: var(--ink-2);
+  color: rgba(255, 255, 255, 0.88);
   font-size: var(--text-callout);
 }
 
 .image-lightbox-toolbar button:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--ink-1);
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
 }
 
 .image-lightbox-toolbar button:disabled {
@@ -4828,10 +4856,10 @@ input[type="checkbox"] {
 
 .image-lightbox-viewport {
   display: flex;
+  flex: 1 1 auto;
   width: 100%;
-  height: max(200px, calc(96vh - 170px));
+  min-height: 0;
   overflow: auto;
-  border-radius: var(--r-sm);
   overscroll-behavior: contain;
   touch-action: none;
   user-select: none;
@@ -4853,7 +4881,6 @@ input[type="checkbox"] {
   max-height: none;
   object-fit: contain;
   object-position: center;
-  border-radius: var(--r-sm);
 }
 
 /* ── 媒体嵌入（iframe / video / audio） ─────────────────────── */
