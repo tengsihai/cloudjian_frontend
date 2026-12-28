@@ -171,10 +171,15 @@ describe('Colored highlight and sup/sub', () => {
       '<mark data-mark-color="purple">文字</mark>',
     );
     expect(renderMarkdown('=={red}文字==')).toContain('<mark data-mark-color="red">文字</mark>');
+    for (const color of ['orange', 'pink', 'cyan', 'teal', 'lime', 'indigo', 'brown', 'gray']) {
+      expect(renderMarkdown(`=={${color}}文字==`)).toContain(
+        `<mark data-mark-color="${color}">文字</mark>`,
+      );
+    }
   });
 
   it('keeps unknown colors as default yellow highlight text', () => {
-    expect(renderMarkdown('=={pink}文字==')).toContain('<mark>{pink}文字</mark>');
+    expect(renderMarkdown('=={silver}文字==')).toContain('<mark>{silver}文字</mark>');
   });
 
   it('renders superscript and subscript inline HTML', () => {

@@ -66,6 +66,19 @@ describe('EditorToolbar highlight colors and sup/sub', () => {
     expect(redView.state.sliceDoc(redSelection.from, redSelection.to)).toBe('文本');
   });
 
+  it('offers the additional highlight colors in the menu', () => {
+    const view = setup('文字');
+    fireEvent.click(screen.getByRole('button', { name: '文字高亮' }));
+    expect(screen.getAllByRole('menuitem')).toHaveLength(13);
+    fireEvent.click(screen.getByRole('menuitem', { name: '橙色' }));
+    expect(view.state.doc.toString()).toBe('=={orange}文字==');
+
+    cleanup();
+    const pinkView = setup('文字');
+    pickMarkColor('粉色');
+    expect(pinkView.state.doc.toString()).toBe('=={pink}文字==');
+  });
+
   it('wraps with sup and sub tags and selects the placeholder', () => {
     const supView = setup('');
     fireEvent.click(screen.getByRole('button', { name: '上标' }));
