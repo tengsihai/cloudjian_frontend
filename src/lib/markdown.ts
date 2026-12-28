@@ -833,6 +833,16 @@ svgRenderer.image = ({ href, title, text }) => {
   return `<img src="${escapeHtml(src)}" alt="${alt}"${label} />`;
 };
 
+// 任务列表复选框统一带 md-task-checkbox 类，便于预览按渲染顺序定位对应任务行。
+svgRenderer.checkbox = ({ checked }) =>
+  `<input class="md-task-checkbox"${checked ? ' checked=""' : ''} disabled="" type="checkbox"> `;
+
+// 有编辑权限的预览使用：去掉 disabled 允许点击勾选，其余渲染口径与 svgRenderer 一致。
+const interactiveTaskRenderer = new Renderer();
+Object.assign(interactiveTaskRenderer, svgRenderer);
+interactiveTaskRenderer.checkbox = ({ checked }) =>
+  `<input class="md-task-checkbox"${checked ? ' checked=""' : ''} type="checkbox"> `;
+
 export function sanitizeSvg(source: string) {
   return DOMPurify.sanitize(source, SVG_SANITIZE_CONFIG);
 }
@@ -918,8 +928,14 @@ export function normalizeListIndent(source: string) {
   return result.join('\n');
 }
 
-export function renderMarkdown(source: string) {
-  const raw = marked.parse(normalizeListIndent(source ?? ''), { async: false, renderer: svgRenderer });
+export interface RenderMarkdownOptions {
+  /** 任务列表复选框可点击：不输出 disabled，由调用方监听 change 并写回正文。 */
+  interactiveTasks?: boolean;
+}
+
+export function renderMarkdown(source: string, options: RenderMarkdownOptions = {}) {
+  const renderer = options.interactiveTasks ? interactiveTaskRenderer : svgRenderer;
+  const raw = marked.parse(normalizeListIndent(source ?? ''), { async: false, renderer });
   return DOMPurify.sanitize(raw, MARKDOWN_SANITIZE_CONFIG);
 }
 

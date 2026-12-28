@@ -1721,6 +1721,10 @@ body.pane-resizing {
   vertical-align: middle;
 }
 
+.md-preview input.md-task-checkbox:not(:disabled) {
+  cursor: pointer;
+}
+
 .md-preview blockquote {
   margin: 1em 0;
   padding: 6px 14px;
